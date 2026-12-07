@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#0A0A0A" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="BusaSW" />
+
+  <title>BusaSW Tracker</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" href="./icons/icon-192.png" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="./styles.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="top-bar">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span class="brand-title">BUSA<span class="accent">SW</span></span>
+        <span class="brand-tag">196CM</span>
+      </div>
+      <div class="top-actions">
+        <button id="btnSync" class="sync-pill" type="button" title="Sincronizza con Google Sheet">
+          <span class="sync-dot"></span>
+          <span id="syncLabel">Locale</span>
+        </button>
+        <button id="btnSettings" class="icon-btn" type="button" aria-label="Impostazioni">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Rest Timer Sticky Banner -->
+    <section id="restBanner" class="rest-banner hidden" aria-live="polite">
+      <div class="rest-progress-bg"><div id="restProgressBar" class="rest-progress-fill"></div></div>
+      <div class="rest-content">
+        <div class="rest-left">
+          <span class="rest-tag">RECUPERO</span>
+          <span id="restDisplay" class="rest-time mono">03:00</span>
+        </div>
+        <div class="rest-controls">
+          <button class="chip-sm" data-rest-add="30" type="button">+30s</button>
+          <button class="chip-sm" id="btnRestToggle" type="button">Pausa</button>
+          <button class="chip-sm danger" id="btnRestStop" type="button">Stop</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Scrollable Content -->
+    <main class="main-content">
+      <!-- ==================== TAB 1: ALLENAMENTI ==================== -->
+      <section id="tab-workouts" class="tab-panel active">
+        <!-- Session Strip -->
+        <div class="session-bar card">
+          <div class="session-row">
+            <input type="date" id="workoutDate" class="date-input mono" />
+            <div class="seg-control" id="sessionTypeGroup">
+              <button type="button" class="seg-btn active" data-session="SA">SA</button>
+              <button type="button" class="seg-btn" data-session="BA">BA</button>
+              <button type="button" class="seg-btn" data-session="Mix">Mix</button>
+            </div>
+            <button type="button" id="btnRepeatLast" class="btn-ghost-sm" title="Carica gli esercizi dell'ultima sessione">
+              ↻ Ripeti ultimo
+            </button>
+          </div>
+          <div id="repeatBanner" class="repeat-chips hidden"></div>
+        </div>
+
+        <!-- 1-Tap Core Skills + DB Search -->
+        <div class="presets-wrap">
+          <div class="section-head">
+            <span class="section-label">1-TAP SKILL</span>
+            <button type="button" id="btnOpenExerciseModal" class="link-btn">Cerca nel DB (<span id="dbCount">185</span>) →</button>
+          </div>
+          <div id="presetStrip" class="preset-strip"></div>
+        </div>
+
+        <!-- Active Set Logger Card -->
+        <div class="card logger-card">
+          <div class="logger-head">
+            <div>
+              <div class="exercise-meta">
+                <span id="activeExerciseType" class="badge-sa">SA</span>
+                <span id="activeSetBadge" class="badge-set mono">SERIE #1</span>
+              </div>
+              <h2 id="activeExerciseName" class="exercise-title">Straddle Planche</h2>
+            </div>
+            <div class="seg-control seg-sm" id="metricTypeGroup">
+              <button type="button" class="seg-btn active" data-metric="sec">Sec</button>
+              <button type="button" class="seg-btn" data-metric="reps">Reps</button>
+            </div>
+          </div>
+
+          <!-- ISOMETRIC STOPWATCH MODE -->
+          <div id="isoPanel" class="metric-panel">
+            <div class="stopwatch-box">
+              <div id="stopwatchDisplay" class="stopwatch-time mono">00.0<span class="unit">s</span></div>
+              <div id="prepOverlay" class="prep-badge hidden">PREPARA: <span id="prepCount">3</span></div>
+            </div>
+            <div class="stopwatch-actions">
+              <button type="button" id="btnIsoStartStop" class="btn-primary btn-lg">
+                ▶ START TENUTA
+              </button>
+              <button type="button" id="btnIsoSave" class="btn-save btn-lg">
+                ✓ SALVA
+              </button>
+            </div>
+            <div class="stopwatch-sub">
+              <label class="toggle-inline">
+                <input type="checkbox" id="chkPrep3s" />
+                <span>3s prep</span>
+              </label>
+              <div class="nudge-group">
+                <button type="button" class="chip-sm" data-iso-nudge="-0.5">-0.5s</button>
+                <button type="button" class="chip-sm" data-iso-nudge="0.5">+0.5s</button>
+                <button type="button" class="chip-sm" id="btnIsoReset">Reset</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- REPS MODE -->
+          <div id="repsPanel" class="metric-panel hidden">
+            <div class="reps-stepper">
+              <button type="button" class="step-btn" id="btnRepMinus">−</button>
+              <div class="reps-value-wrap">
+                <input type="number" id="repsInput" class="reps-input mono" value="3" min="0" max="200" step="1" />
+                <span class="reps-label">REPS</span>
+              </div>
+              <button type="button" class="step-btn" id="btnRepPlus">+</button>
+            </div>
+            <div class="quick-pills" id="quickRepsPills">
+              <button type="button" class="pill" data-rep="1">1</button>
+              <button type="button" class="pill" data-rep="2">2</button>
+              <button type="button" class="pill" data-rep="3">3</button>
+              <button type="button" class="pill" data-rep="5">5</button>
+              <button type="button" class="pill" data-rep="8">8</button>
+              <button type="button" class="pill" data-rep="10">10</button>
+            </div>
+            <button type="button" id="btnRepsSave" class="btn-primary btn-lg full-w">
+              +1 SERIE (SALVA & RECUPERO)
+            </button>
+          </div>
+
+          <!-- Load / Band / Setup -->
+          <div class="field-block">
+            <div class="field-label-row">
+              <label class="field-label" for="loadInput">CARICO / ELASTICO / SETUP</label>
+              <span class="rest-select-inline">
+                Rec:
+                <select id="restPresetSelect" class="mini-select mono">
+                  <option value="90">1'30"</option>
+                  <option value="120">2'00"</option>
+                  <option value="180" selected>3'00"</option>
+                  <option value="210">3'30"</option>
+                  <option value="240">4'00"</option>
+                  <option value="300">5'00"</option>
+                </select>
+              </span>
+            </div>
+            <input type="text" id="loadInput" class="text-input" placeholder="es. Parallele, +40kg, Elastico Leggero..." />
+            <div class="quick-pills scroll-x" id="loadChips">
+              <button type="button" class="pill" data-load="BW">BW</button>
+              <button type="button" class="pill" data-load="Parallele">Parallele</button>
+              <button type="button" class="pill" data-load="Sbarra">Sbarra</button>
+              <button type="button" class="pill" data-load="Anelli">Anelli</button>
+              <button type="button" class="pill" data-load="+20kg">+20kg</button>
+              <button type="button" class="pill" data-load="+40kg">+40kg</button>
+              <button type="button" class="pill" data-load="+60kg">+60kg</button>
+              <button type="button" class="pill" data-load="Elastico Leggero">Elast. Legg.</button>
+              <button type="button" class="pill" data-load="Elastico Medio">Elast. Med.</button>
+            </div>
+          </div>
+
+          <!-- RPE / Pain / Sleep Compact Controls -->
+          <div class="wellness-grid">
+            <div class="wellness-item">
+              <span class="field-label">RPE (1-10)</span>
+              <div class="tap-scale" id="rpeScale" data-value="8">
+                <button type="button" data-val="6">6</button>
+                <button type="button" data-val="7">7</button>
+                <button type="button" data-val="8" class="active">8</button>
+                <button type="button" data-val="9">9</button>
+                <button type="button" data-val="10">10</button>
+              </div>
+            </div>
+            <div class="wellness-item">
+              <span class="field-label">DORSALE SX POST-SET</span>
+              <div class="tap-scale pain-scale" id="latPainScale" data-value="0">
+                <button type="button" data-val="0" class="active">0</button>
+                <button type="button" data-val="1">1</button>
+                <button type="button" data-val="2">2</button>
+                <button type="button" data-val="3">3</button>
+                <button type="button" data-val="5">4+</button>
+              </div>
+            </div>
+            <div class="wellness-item">
+              <span class="field-label">BICIPITE DX</span>
+              <div class="tap-scale pain-scale" id="bicepPainScale" data-value="0">
+                <button type="button" data-val="0" class="active">0</button>
+                <button type="button" data-val="1">1</button>
+                <button type="button" data-val="2">2</button>
+                <button type="button" data-val="4">3+</button>
+              </div>
+            </div>
+            <div class="wellness-item">
+              <span class="field-label">SONNO (1-5)</span>
+              <div class="tap-scale" id="sleepScale" data-value="4">
+                <button type="button" data-val="2">2</button>
+                <button type="button" data-val="3">3</button>
+                <button type="button" data-val="4" class="active">4</button>
+                <button type="button" data-val="5">5</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="latWarning" class="alert-warn hidden">
+            ⚠ Fitta dorsale rilevata: evita FL Touch e scendi lentamente dalla sbarra.
+          </div>
+
+          <div class="field-block compact-top">
+            <input type="text" id="setNotesInput" class="text-input" placeholder="Note rapide / sensazioni / clip ok..." />
+          </div>
+        </div>
+
+        <!-- Today's Logged Sets -->
+        <div class="section-head">
+          <span class="section-label">LOG DI OGGI (<span id="todaySetsCount">0</span> SERIE)</span>
+          <button type="button" id="btnManualRest" class="link-btn">⏱ Avvia recupero</button>
+        </div>
+        <div id="todayLogList" class="log-list"></div>
+
+        <!-- Previous Sessions Quick History -->
+        <details class="history-details">
+          <summary>Ultime sessioni registrate</summary>
+          <div id="recentHistoryList" class="history-list"></div>
+        </details>
+      </section>
+
+      <!-- ==================== TAB 2: SOCIAL @BUSA.SW ==================== -->
+      <section id="tab-social" class="tab-panel">
+        <!-- Followers Card -->
+        <div class="card social-hero">
+          <div class="section-head no-margin">
+            <span class="section-label">@BUSA.SW — FOLLOWER</span>
+            <button type="button" id="btnOpenFollowerModal" class="btn-primary-sm">+ Aggiorna</button>
+          </div>
+          <div class="follower-grid">
+            <div class="f-stat">
+              <span class="f-platform">Instagram</span>
+              <span id="statIG" class="f-num mono">1,985</span>
+              <span id="deltaIG" class="f-delta">—</span>
+            </div>
+            <div class="f-stat">
+              <span class="f-platform">TikTok</span>
+              <span id="statTT" class="f-num mono">2,385</span>
+              <span id="deltaTT" class="f-delta">—</span>
+            </div>
+            <div class="f-stat">
+              <span class="f-platform">YouTube</span>
+              <span id="statYT" class="f-num mono">—</span>
+              <span id="deltaYT" class="f-delta">—</span>
+            </div>
+          </div>
+          <div class="goal-bar-wrap">
+            <div class="goal-bar-labels">
+              <span>Obiettivo 12 mesi: 10K IG/TT</span>
+              <span id="goalPct" class="mono accent">23.9%</span>
+            </div>
+            <div class="goal-bar"><div id="goalFill" class="goal-fill" style="width: 24%"></div></div>
+          </div>
+        </div>
+
+        <!-- Reels / Video List -->
+        <div class="section-head">
+          <span class="section-label">REEL &amp; VIDEO</span>
+          <button type="button" id="btnNewSocial" class="btn-primary-sm">+ Nuovo Reel</button>
+        </div>
+
+        <div class="quick-pills scroll-x" id="socialFilterPills">
+          <button type="button" class="pill active" data-filter="ALL">Tutti</button>
+          <button type="button" class="pill" data-filter="Pubblicato">Pubblicati</button>
+          <button type="button" class="pill" data-filter="Da montare">Da montare</button>
+          <button type="button" class="pill" data-filter="Da girare">Da girare</button>
+        </div>
+
+        <div id="socialList" class="social-list"></div>
+      </section>
+
+      <!-- ==================== TAB 3: DASHBOARD / GRAFICI ==================== -->
+      <section id="tab-dashboard" class="tab-panel">
+        <!-- Top KPIs -->
+        <div class="kpi-grid">
+          <div class="card kpi-card">
+            <span class="kpi-label">MAX PLANCHE</span>
+            <span id="kpiPlanche" class="kpi-val mono">5.0s</span>
+            <span id="kpiPlancheSub" class="kpi-sub">Straddle / Full</span>
+          </div>
+          <div class="card kpi-card">
+            <span class="kpi-label">MAX FRONT LEVER</span>
+            <span id="kpiFL" class="kpi-val mono">8.0s</span>
+            <span id="kpiFLSub" class="kpi-sub">Full FL</span>
+          </div>
+          <div class="card kpi-card">
+            <span class="kpi-label">MAX WEIGHTED</span>
+            <span id="kpiWeighted" class="kpi-val mono">+60kg</span>
+            <span id="kpiWeightedSub" class="kpi-sub">Pull / MU</span>
+          </div>
+          <div class="card kpi-card">
+            <span class="kpi-label">TOTALE FOLLOWER</span>
+            <span id="kpiFollowers" class="kpi-val mono">4,370</span>
+            <span id="kpiFollowersSub" class="kpi-sub">IG + TT + YT</span>
+          </div>
+        </div>
+
+        <!-- Health & Readiness Strip -->
+        <div class="card health-strip">
+          <div>
+            <span class="kpi-label">DORSALE SX (ULTIMI 7GG)</span>
+            <div id="healthLat" class="health-val">0.0 / 10 — Verde</div>
+          </div>
+          <div>
+            <span class="kpi-label">SERIE TOTALI</span>
+            <div id="healthSets" class="health-val mono">0</div>
+          </div>
+        </div>
+
+        <!-- Chart 1: Isometric Holds -->
+        <div class="card chart-card">
+          <div class="chart-head">
+            <h3>Tenute Isometriche (sec)</h3>
+            <select id="isoChartSkill" class="mini-select">
+              <option value="Straddle Planche">Straddle Planche</option>
+              <option value="Full Planche">Full Planche</option>
+              <option value="Full Front Lever">Full Front Lever</option>
+              <option value="One-Arm Front Lever (OAFL)">OAFL</option>
+              <option value="Freestanding Handstand">Handstand</option>
+            </select>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="isoChart"></canvas>
+          </div>
+        </div>
+
+        <!-- Chart 2: Weighted PRs -->
+        <div class="card chart-card">
+          <div class="chart-head">
+            <h3>PR Carico Pull-Up / Muscle-Up (+kg)</h3>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="weightedChart"></canvas>
+          </div>
+        </div>
+
+        <!-- Chart 3: Social Growth -->
+        <div class="card chart-card">
+          <div class="chart-head">
+            <h3>Crescita Social @busa.sw</h3>
+            <div class="seg-control seg-sm" id="socialChartMode">
+              <button type="button" class="seg-btn active" data-mode="followers">Follower</button>
+              <button type="button" class="seg-btn" data-mode="views">Views</button>
+            </div>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="socialChart"></canvas>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Tab Navigation -->
+    <nav class="bottom-nav" aria-label="Navigazione principale">
+      <button type="button" class="nav-btn active" data-tab="workouts">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></path>
+        </svg>
+        <span>Allenamenti</span>
+      </button>
+      <button type="button" class="nav-btn" data-tab="social">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="5 3 19 12 5 21 5 3"></polygon>
+        </svg>
+        <span>Social</span>
+      </button>
+      <button type="button" class="nav-btn" data-tab="dashboard">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="20" x2="18" y2="10"></line>
+          <line x1="12" y1="20" x2="12" y2="4"></line>
+          <line x1="6" y1="20" x2="6" y2="14"></line>
+        </svg>
+        <span>Dashboard</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ==================== MODAL: EXERCISE DATABASE SEARCH ==================== -->
+  <div id="exerciseModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h3>Database Esercizi</h3>
+        <button type="button" class="icon-btn" data-close-modal="exerciseModal">✕</button>
+      </div>
+      <input type="search" id="exerciseSearchInput" class="text-input" placeholder="Cerca skill (es. Planche, Maltese, Front Lever, OAP)..." autocomplete="off" />
+      <div class="quick-pills" id="exerciseTypeFilter">
+        <button type="button" class="pill active" data-etype="ALL">Tutti</button>
+        <button type="button" class="pill" data-etype="SA">SA (Braccia Tese)</button>
+        <button type="button" class="pill" data-etype="BA">BA (Braccia Piegate)</button>
+      </div>
+      <div id="exerciseResultsList" class="modal-list"></div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: SOCIAL REEL EDITOR ==================== -->
+  <div id="socialModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h3 id="socialModalTitle">Nuovo Reel / Video</h3>
+        <button type="button" class="icon-btn" data-close-modal="socialModal">✕</button>
+      </div>
+      <form id="socialForm" class="modal-form">
+        <input type="hidden" id="socRow" />
+        <label class="field-label">TITOLO / HOOK (PRIMI 2s)</label>
+        <input type="text" id="socTitle" class="text-input" required placeholder="es. Can a 196cm guy unlock 90° HSPU?" />
+
+        <div class="form-row-2">
+          <div>
+            <label class="field-label">FORMATO</label>
+            <select id="socFormat" class="text-input">
+              <option value="Short (IG+TT+YTS)">Short (IG+TT+YTS)</option>
+              <option value="Reel IG">Reel IG</option>
+              <option value="TikTok">TikTok</option>
+              <option value="YouTube Long">YouTube Long</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label">STATO</label>
+            <select id="socStatus" class="text-input">
+              <option value="Pubblicato">Pubblicato</option>
+              <option value="Da montare">Da montare</option>
+              <option value="Da girare">Da girare</option>
+              <option value="In pianificazione">In pianificazione</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <div>
+            <label class="field-label">PILASTRO</label>
+            <select id="socPillar" class="text-input">
+              <option value="Progresso / Clip Vecchie">Progresso / Clip Vecchie</option>
+              <option value="Road to 90° HSPU">Road to 90° HSPU</option>
+              <option value="Shock / Contrasto Altezza">Shock / Contrasto Altezza</option>
+              <option value="Tutorial 196cm">Tutorial 196cm</option>
+              <option value="Manifesto / Trasformazione">Manifesto / Trasformazione</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label">DATA PUBBLICAZIONE</label>
+            <input type="date" id="socDate" class="text-input mono" />
+          </div>
+        </div>
+
+        <div class="form-row-3">
+          <div>
+            <label class="field-label">VIEWS IG</label>
+            <input type="number" id="socViewsIG" class="text-input mono" placeholder="0" min="0" />
+          </div>
+          <div>
+            <label class="field-label">VIEWS TT</label>
+            <input type="number" id="socViewsTT" class="text-input mono" placeholder="0" min="0" />
+          </div>
+          <div>
+            <label class="field-label">VIEWS YT</label>
+            <input type="number" id="socViewsYT" class="text-input mono" placeholder="0" min="0" />
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <div>
+            <label class="field-label">WATCH TIME (s o %)</label>
+            <input type="text" id="socWatchTime" class="text-input" placeholder="es. 14s / 82%" />
+          </div>
+          <div>
+            <label class="field-label">LIKE / SALVATI</label>
+            <input type="text" id="socLikesSaves" class="text-input" placeholder="es. 420 / 65" />
+          </div>
+        </div>
+
+        <label class="field-label">NOTE / STRUTTURA</label>
+        <input type="text" id="socNotes" class="text-input" placeholder="Hook, musica, retention..." />
+
+        <button type="submit" class="btn-primary btn-lg full-w">SALVA SU GOOGLE SHEET</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: FOLLOWER / CHECK-IN SNAPSHOT ==================== -->
+  <div id="followerModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h3>Aggiorna Follower &amp; Check-in</h3>
+        <button type="button" class="icon-btn" data-close-modal="followerModal">✕</button>
+      </div>
+      <form id="followerForm" class="modal-form">
+        <div class="form-row-2">
+          <div>
+            <label class="field-label">DATA</label>
+            <input type="date" id="chkDate" class="text-input mono" required />
+          </div>
+          <div>
+            <label class="field-label">PESO (KG)</label>
+            <input type="number" step="0.1" id="chkWeight" class="text-input mono" placeholder="85.0" />
+          </div>
+        </div>
+        <div class="form-row-3">
+          <div>
+            <label class="field-label">FOLLOWER IG</label>
+            <input type="number" id="chkIG" class="text-input mono" placeholder="1985" />
+          </div>
+          <div>
+            <label class="field-label">FOLLOWER TT</label>
+            <input type="number" id="chkTT" class="text-input mono" placeholder="2385" />
+          </div>
+          <div>
+            <label class="field-label">ISCRITTI YT</label>
+            <input type="number" id="chkYT" class="text-input mono" placeholder="0" />
+          </div>
+        </div>
+        <label class="field-label">SETTIMANA / ETICHETTA</label>
+        <input type="text" id="chkWeek" class="text-input" placeholder="es. Sett. 1" />
+        <label class="field-label">NOTE CHECK-IN</label>
+        <input type="text" id="chkNotes" class="text-input" placeholder="Come ti senti, PR, dorsale..." />
+        <button type="submit" class="btn-primary btn-lg full-w">SALVA SNAPSHOT</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: SETTINGS / APPS SCRIPT SYNC ==================== -->
+  <div id="settingsModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h3>Collegamento Google Sheet</h3>
+        <button type="button" class="icon-btn" data-close-modal="settingsModal">✕</button>
+      </div>
+      <form id="settingsForm" class="modal-form">
+        <p class="muted-text">
+          Incolla l'URL della Web App generato da Google Apps Script (<code>.../exec</code>). Tutti i salvataggi andranno sia in locale (offline-first) sia sul tuo Google Sheet.
+        </p>
+        <label class="field-label">APPS SCRIPT WEB APP URL</label>
+        <input type="url" id="scriptUrlInput" class="text-input mono" placeholder="https://script.google.com/macros/s/.../exec" />
+        <div class="form-row-2">
+          <button type="button" id="btnTestConn" class="btn-ghost-lg">Testa connessione</button>
+          <button type="submit" class="btn-primary btn-lg">Salva URL</button>
+        </div>
+        <div id="connTestResult" class="muted-text"></div>
+        <hr class="divider" />
+        <div class="settings-links">
+          <a href="https://docs.google.com/spreadsheets/d/19LMdRwyFlu4Vtk-eXzgxrIGWS5Gvtuxu-dmNsNtQeqM/edit" target="_blank" rel="noopener" class="btn-ghost-lg full-w">
+            Apri Google Sheet ↗
+          </a>
+          <button type="button" id="btnExportBackup" class="btn-ghost-lg full-w">
+            Esporta backup JSON locale
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden" role="status"></div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
