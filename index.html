@@ -74,10 +74,22 @@
               <button type="button" class="seg-btn" data-session="Mix">Mix</button>
             </div>
             <button type="button" id="btnRepeatLast" class="btn-ghost-sm" title="Carica gli esercizi dell'ultima sessione">
-              ↻ Ripeti ultimo
+              ↻ Ripeti
             </button>
           </div>
           <div id="repeatBanner" class="repeat-chips hidden"></div>
+        </div>
+
+        <!-- Today's Planned Workout Runner (auto-shown if plan exists for selected date) -->
+        <div id="todayPlanCard" class="card plan-runner-card hidden">
+          <div class="section-head no-margin">
+            <div>
+              <span class="section-label accent">PIANO DI OGGI</span>
+              <span id="todayPlanTitle" class="plan-runner-sub"></span>
+            </div>
+            <button type="button" id="btnEditTodayPlan" class="link-btn">✎ Modifica</button>
+          </div>
+          <div id="todayPlanList" class="plan-runner-list"></div>
         </div>
 
         <!-- 1-Tap Core Skills + DB Search -->
@@ -105,10 +117,24 @@
             </div>
           </div>
 
-          <!-- ISOMETRIC STOPWATCH MODE -->
+          <!-- ISOMETRIC STOPWATCH + DIRECT MANUAL EDIT MODE -->
           <div id="isoPanel" class="metric-panel">
-            <div class="stopwatch-box">
-              <div id="stopwatchDisplay" class="stopwatch-time mono">00.0<span class="unit">s</span></div>
+            <div class="stopwatch-box" id="stopwatchBox">
+              <div class="iso-edit-row">
+                <input
+                  type="number"
+                  id="isoManualInput"
+                  class="iso-manual-input mono"
+                  inputmode="decimal"
+                  step="0.5"
+                  min="0"
+                  max="600"
+                  value="0.0"
+                  aria-label="Secondi tenuta isometrica"
+                />
+                <span class="iso-unit mono">s</span>
+              </div>
+              <div class="iso-hint">Tocca il numero per scrivere i secondi a mano oppure usa il cronometro</div>
               <div id="prepOverlay" class="prep-badge hidden">PREPARA: <span id="prepCount">3</span></div>
             </div>
             <div class="stopwatch-actions">
@@ -125,9 +151,11 @@
                 <span>3s prep</span>
               </label>
               <div class="nudge-group">
-                <button type="button" class="chip-sm" data-iso-nudge="-0.5">-0.5s</button>
-                <button type="button" class="chip-sm" data-iso-nudge="0.5">+0.5s</button>
-                <button type="button" class="chip-sm" id="btnIsoReset">Reset</button>
+                <button type="button" class="chip-sm" data-iso-nudge="-1">-1s</button>
+                <button type="button" class="chip-sm" data-iso-nudge="-0.5">-0.5</button>
+                <button type="button" class="chip-sm" data-iso-nudge="0.5">+0.5</button>
+                <button type="button" class="chip-sm" data-iso-nudge="1">+1s</button>
+                <button type="button" class="chip-sm" id="btnIsoReset">0</button>
               </div>
             </div>
           </div>
@@ -137,7 +165,7 @@
             <div class="reps-stepper">
               <button type="button" class="step-btn" id="btnRepMinus">−</button>
               <div class="reps-value-wrap">
-                <input type="number" id="repsInput" class="reps-input mono" value="3" min="0" max="200" step="1" />
+                <input type="number" id="repsInput" class="reps-input mono" inputmode="numeric" value="3" min="0" max="200" step="1" />
                 <span class="reps-label">REPS</span>
               </div>
               <button type="button" class="step-btn" id="btnRepPlus">+</button>
@@ -151,7 +179,7 @@
               <button type="button" class="pill" data-rep="10">10</button>
             </div>
             <button type="button" id="btnRepsSave" class="btn-primary btn-lg full-w">
-              +1 SERIE (SALVA & RECUPERO)
+              +1 SERIE (SALVA &amp; RECUPERO)
             </button>
           </div>
 
@@ -185,50 +213,59 @@
             </div>
           </div>
 
-          <!-- RPE / Pain / Sleep Compact Controls -->
-          <div class="wellness-grid">
-            <div class="wellness-item">
-              <span class="field-label">RPE (1-10)</span>
-              <div class="tap-scale" id="rpeScale" data-value="8">
-                <button type="button" data-val="6">6</button>
-                <button type="button" data-val="7">7</button>
-                <button type="button" data-val="8" class="active">8</button>
-                <button type="button" data-val="9">9</button>
-                <button type="button" data-val="10">10</button>
+          <!-- Full-Range Sliders: RPE (1-10), Dorsale Sx (0-10), Bicipite Dx (0-10), Sonno (1-5) -->
+          <div class="sliders-stack">
+            <div class="slider-row">
+              <div class="slider-head">
+                <span class="field-label">RPE SFORZO (1-10)</span>
+                <span id="rpeBadge" class="val-badge mono">8/10 · Duro</span>
+              </div>
+              <div class="slider-ctrl">
+                <button type="button" class="mini-step" data-slider="rpeSlider" data-delta="-1">−</button>
+                <input type="range" id="rpeSlider" class="range-input" min="1" max="10" step="1" value="8" />
+                <button type="button" class="mini-step" data-slider="rpeSlider" data-delta="1">+</button>
               </div>
             </div>
-            <div class="wellness-item">
-              <span class="field-label">DORSALE SX POST-SET</span>
-              <div class="tap-scale pain-scale" id="latPainScale" data-value="0">
-                <button type="button" data-val="0" class="active">0</button>
-                <button type="button" data-val="1">1</button>
-                <button type="button" data-val="2">2</button>
-                <button type="button" data-val="3">3</button>
-                <button type="button" data-val="5">4+</button>
-              </div>
-            </div>
-            <div class="wellness-item">
-              <span class="field-label">BICIPITE DX</span>
-              <div class="tap-scale pain-scale" id="bicepPainScale" data-value="0">
-                <button type="button" data-val="0" class="active">0</button>
-                <button type="button" data-val="1">1</button>
-                <button type="button" data-val="2">2</button>
-                <button type="button" data-val="4">3+</button>
-              </div>
-            </div>
-            <div class="wellness-item">
-              <span class="field-label">SONNO (1-5)</span>
-              <div class="tap-scale" id="sleepScale" data-value="4">
-                <button type="button" data-val="2">2</button>
-                <button type="button" data-val="3">3</button>
-                <button type="button" data-val="4" class="active">4</button>
-                <button type="button" data-val="5">5</button>
-              </div>
-            </div>
-          </div>
 
-          <div id="latWarning" class="alert-warn hidden">
-            ⚠ Fitta dorsale rilevata: evita FL Touch e scendi lentamente dalla sbarra.
+            <div class="slider-row">
+              <div class="slider-head">
+                <span class="field-label">DORSALE SX POST-SET (0-10)</span>
+                <span id="latBadge" class="val-badge green mono">0/10 · Nessun dolore</span>
+              </div>
+              <div class="slider-ctrl">
+                <button type="button" class="mini-step" data-slider="latSlider" data-delta="-1">−</button>
+                <input type="range" id="latSlider" class="range-input" min="0" max="10" step="1" value="0" />
+                <button type="button" class="mini-step" data-slider="latSlider" data-delta="1">+</button>
+              </div>
+            </div>
+
+            <div id="latWarning" class="alert-warn hidden">
+              ⚠ Fitta dorsale rilevata: evita FL Touch e scendi lentamente dalla sbarra.
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-head">
+                <span class="field-label">BICIPITE DX (0-10)</span>
+                <span id="bicepBadge" class="val-badge green mono">0/10 · OK</span>
+              </div>
+              <div class="slider-ctrl">
+                <button type="button" class="mini-step" data-slider="bicepSlider" data-delta="-1">−</button>
+                <input type="range" id="bicepSlider" class="range-input" min="0" max="10" step="1" value="0" />
+                <button type="button" class="mini-step" data-slider="bicepSlider" data-delta="1">+</button>
+              </div>
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-head">
+                <span class="field-label">QUALITÀ SONNO (1=Pessimo · 5=Top)</span>
+                <span id="sleepBadge" class="val-badge mono">4/5 · Bene</span>
+              </div>
+              <div class="slider-ctrl">
+                <button type="button" class="mini-step" data-slider="sleepSlider" data-delta="-1">−</button>
+                <input type="range" id="sleepSlider" class="range-input" min="1" max="5" step="1" value="4" />
+                <button type="button" class="mini-step" data-slider="sleepSlider" data-delta="1">+</button>
+              </div>
+            </div>
           </div>
 
           <div class="field-block compact-top">
@@ -250,7 +287,54 @@
         </details>
       </section>
 
-      <!-- ==================== TAB 2: SOCIAL @BUSA.SW ==================== -->
+      <!-- ==================== TAB 2: PIANIFICA ALLENAMENTI ==================== -->
+      <section id="tab-plan" class="tab-panel">
+        <div class="card planner-header-card">
+          <div class="section-head no-margin">
+            <span class="section-label">PROGRAMMA SESSIONE</span>
+            <div class="quick-pills">
+              <button type="button" class="pill" data-plan-day="0">Oggi</button>
+              <button type="button" class="pill active" data-plan-day="1">Domani</button>
+              <button type="button" class="pill" data-plan-day="2">+2gg</button>
+            </div>
+          </div>
+          <div class="form-row-2">
+            <div>
+              <label class="field-label">DATA</label>
+              <input type="date" id="planDateInput" class="text-input mono" />
+            </div>
+            <div>
+              <label class="field-label">TIPO GIORNATA</label>
+              <select id="planSessionType" class="text-input">
+                <option value="SA">SA (Braccia Tese)</option>
+                <option value="BA">BA (Braccia Piegate)</option>
+                <option value="Mix">Mix / Skill</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="field-label">NOME SESSIONE (OPZIONALE)</label>
+            <input type="text" id="planSessionName" class="text-input" placeholder="es. G1 — Planche & Front Lever (SA)" />
+          </div>
+          <div class="planner-actions-row">
+            <button type="button" id="btnAddPlanEx" class="btn-primary btn-lg">+ AGGIUNGI ESERCIZIO</button>
+            <button type="button" id="btnStartPlannedWorkout" class="btn-save btn-lg">▶ AVVIA</button>
+          </div>
+        </div>
+
+        <div class="section-head">
+          <span class="section-label">ESERCIZI IN PROGRAMMA (<span id="planDayCount">0</span>)</span>
+          <button type="button" id="btnDuplicatePlan" class="link-btn">⧉ Duplica su altra data</button>
+        </div>
+        <div id="planDayList" class="plan-list"></div>
+
+        <div class="section-head">
+          <span class="section-label">TUTTE LE SESSIONI PROGRAMMATE</span>
+        </div>
+        <div id="upcomingPlansList" class="social-list"></div>
+      </section>
+
+      <!-- ==================== TAB 3: SOCIAL @BUSA.SW ==================== -->
       <section id="tab-social" class="tab-panel">
         <!-- Followers Card -->
         <div class="card social-hero">
@@ -261,12 +345,12 @@
           <div class="follower-grid">
             <div class="f-stat">
               <span class="f-platform">Instagram</span>
-              <span id="statIG" class="f-num mono">1,985</span>
+              <span id="statIG" class="f-num mono">1.985</span>
               <span id="deltaIG" class="f-delta">—</span>
             </div>
             <div class="f-stat">
               <span class="f-platform">TikTok</span>
-              <span id="statTT" class="f-num mono">2,385</span>
+              <span id="statTT" class="f-num mono">2.385</span>
               <span id="deltaTT" class="f-delta">—</span>
             </div>
             <div class="f-stat">
@@ -300,7 +384,7 @@
         <div id="socialList" class="social-list"></div>
       </section>
 
-      <!-- ==================== TAB 3: DASHBOARD / GRAFICI ==================== -->
+      <!-- ==================== TAB 4: DASHBOARD / GRAFICI ==================== -->
       <section id="tab-dashboard" class="tab-panel">
         <!-- Top KPIs -->
         <div class="kpi-grid">
@@ -321,7 +405,7 @@
           </div>
           <div class="card kpi-card">
             <span class="kpi-label">TOTALE FOLLOWER</span>
-            <span id="kpiFollowers" class="kpi-val mono">4,370</span>
+            <span id="kpiFollowers" class="kpi-val mono">4.370</span>
             <span id="kpiFollowersSub" class="kpi-sub">IG + TT + YT</span>
           </div>
         </div>
@@ -381,27 +465,36 @@
       </section>
     </main>
 
-    <!-- Bottom Tab Navigation -->
+    <!-- Bottom Tab Navigation (4 clean tabs) -->
     <nav class="bottom-nav" aria-label="Navigazione principale">
       <button type="button" class="nav-btn active" data-tab="workouts">
-        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></path>
         </svg>
-        <span>Allenamenti</span>
+        <span>Allena</span>
+      </button>
+      <button type="button" class="nav-btn" data-tab="plan">
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+          <line x1="16" y1="2" x2="16" y2="6"></line>
+          <line x1="8" y1="2" x2="8" y2="6"></line>
+          <line x1="3" y1="10" x2="21" y2="10"></line>
+        </svg>
+        <span>Pianifica</span>
       </button>
       <button type="button" class="nav-btn" data-tab="social">
-        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <polygon points="5 3 19 12 5 21 5 3"></polygon>
         </svg>
         <span>Social</span>
       </button>
       <button type="button" class="nav-btn" data-tab="dashboard">
-        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <line x1="18" y1="20" x2="18" y2="10"></line>
           <line x1="12" y1="20" x2="12" y2="4"></line>
           <line x1="6" y1="20" x2="6" y2="14"></line>
         </svg>
-        <span>Dashboard</span>
+        <span>Grafici</span>
       </button>
     </nav>
   </div>
@@ -420,6 +513,66 @@
         <button type="button" class="pill" data-etype="BA">BA (Braccia Piegate)</button>
       </div>
       <div id="exerciseResultsList" class="modal-list"></div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: PLAN EXERCISE EDITOR ==================== -->
+  <div id="planItemModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h3 id="planItemModalTitle">Aggiungi esercizio al piano</h3>
+        <button type="button" class="icon-btn" data-close-modal="planItemModal">✕</button>
+      </div>
+      <form id="planItemForm" class="modal-form">
+        <input type="hidden" id="planItemId" />
+        <label class="field-label">ESERCIZIO (1-TAP O CERCA NEL DB)</label>
+        <div class="plan-ex-picker-row">
+          <input type="text" id="planExName" class="text-input" required placeholder="es. Straddle Planche" />
+          <button type="button" id="btnPickPlanExFromDB" class="btn-ghost-sm">DB →</button>
+        </div>
+        <div id="planPresetChips" class="quick-pills scroll-x"></div>
+
+        <div class="form-row-3">
+          <div>
+            <label class="field-label">SERIE TARGET</label>
+            <input type="number" id="planTargetSets" class="text-input mono" min="1" max="20" value="4" required />
+          </div>
+          <div>
+            <label class="field-label">TIPO</label>
+            <select id="planMetricType" class="text-input">
+              <option value="sec">Sec (Iso)</option>
+              <option value="reps">Reps</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label">TARGET (S/REP)</label>
+            <input type="text" id="planTargetVal" class="text-input mono" placeholder="es. 5 o 3-5" />
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <div>
+            <label class="field-label">CARICO / SETUP</label>
+            <input type="text" id="planLoad" class="text-input" placeholder="Parallele, +40kg..." />
+          </div>
+          <div>
+            <label class="field-label">RECUPERO</label>
+            <select id="planRest" class="text-input mono">
+              <option value="90">1'30"</option>
+              <option value="120">2'00"</option>
+              <option value="180" selected>3'00"</option>
+              <option value="210">3'30"</option>
+              <option value="240">4'00"</option>
+              <option value="300">5'00"</option>
+            </select>
+          </div>
+        </div>
+
+        <label class="field-label">NOTE / FOCUS TECNICO</label>
+        <input type="text" id="planNotes" class="text-input" placeholder="es. Uscita lenta, clip video, RPE 8..." />
+
+        <button type="submit" class="btn-primary btn-lg full-w">SALVA NEL PIANO</button>
+      </form>
     </div>
   </div>
 
@@ -557,7 +710,7 @@
       </div>
       <form id="settingsForm" class="modal-form">
         <p class="muted-text">
-          Incolla l'URL della Web App generato da Google Apps Script (<code>.../exec</code>). Tutti i salvataggi andranno sia in locale (offline-first) sia sul tuo Google Sheet.
+          URL Web App di Google Apps Script (<code>.../exec</code>). Tutti i salvataggi vanno sia in locale (offline-first) sia sul tuo Google Sheet.
         </p>
         <label class="field-label">APPS SCRIPT WEB APP URL</label>
         <input type="url" id="scriptUrlInput" class="text-input mono" placeholder="https://script.google.com/macros/s/.../exec" />

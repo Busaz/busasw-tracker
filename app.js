@@ -3,6 +3,7 @@ import { CORE_PRESETS, DEFAULT_EXERCISES } from './data/exercises.js';
 const STORAGE_KEYS = {
   SCRIPT_URL: 'busasw_script_url_v1',
   WORKOUTS: 'busasw_workouts_v1',
+  PLANS: 'busasw_plans_v1',
   SOCIAL: 'busasw_social_v1',
   CHECKINS: 'busasw_checkins_v1',
   EXERCISES: 'busasw_exercises_v1',
@@ -10,7 +11,9 @@ const STORAGE_KEYS = {
   PREFS: 'busasw_prefs_v1',
 };
 
-// Seed iniziale coerente col Google Sheet reale di @busa.sw (sovrascritto appena sincronizzi)
+const DEFAULT_SCRIPT_URL =
+  'https://script.google.com/macros/s/AKfycbz2QbkafmPBbWkNccVam9zi5PbilV9o2U7uQdM-AUmFkhv9lNAydzxZFsElFnl5-_qQ/exec';
+
 const DEFAULT_CHECKINS = [
   {
     _row: 2,
@@ -96,13 +99,11 @@ const DEFAULT_SOCIAL = [
   },
 ];
 
-const DEFAULT_SCRIPT_URL =
-  'https://script.google.com/macros/s/AKfycbz2QbkafmPBbWkNccVam9zi5PbilV9o2U7uQdM-AUmFkhv9lNAydzxZFsElFnl5-_qQ/exec';
-
 // ==================== STATE ====================
 const state = {
   scriptUrl: localStorage.getItem(STORAGE_KEYS.SCRIPT_URL) || DEFAULT_SCRIPT_URL,
   workouts: loadJSON(STORAGE_KEYS.WORKOUTS, []),
+  plans: loadJSON(STORAGE_KEYS.PLANS, []),
   social: loadJSON(STORAGE_KEYS.SOCIAL, DEFAULT_SOCIAL),
   checkins: loadJSON(STORAGE_KEYS.CHECKINS, DEFAULT_CHECKINS),
   exercises: loadJSON(STORAGE_KEYS.EXERCISES, DEFAULT_EXERCISES),
@@ -111,10 +112,11 @@ const state = {
 
   // Active workout UI state
   activeDate: todayISO(),
+  planDate: offsetDateISO(1), // Domani di default in Pianifica
   sessionType: 'SA',
-  activeExercise: CORE_PRESETS[1].name, // Straddle Planche
+  activeExercise: CORE_PRESETS[1].name,
   activeExerciseType: 'SA',
-  metricType: 'sec', // 'sec' | 'reps'
+  metricType: 'sec',
   rpe: 8,
   latPain: 0,
   bicepPain: 0,
@@ -122,6 +124,7 @@ const state = {
   socialFilter: 'ALL',
   socialChartMode: 'followers',
   exerciseTypeFilter: 'ALL',
+  exerciseModalTarget: 'workout', // 'workout' | 'plan'
 
   // Isometric Stopwatch state
   isoRunning: false,
@@ -160,12 +163,17 @@ function saveJSON(key, value) {
   }
 }
 
-function todayISO() {
+function offsetDateISO(daysOffset = 0) {
   const d = new Date();
+  d.setDate(d.getDate() + daysOffset);
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
   return `${y}-${m}-${day}`;
+}
+
+function todayISO() {
+  return offsetDateISO(0);
 }
 
 function formatSecClock(totalSec) {
@@ -194,7 +202,6 @@ function parseLoadKg(loadStr) {
   return m ? parseFloat(m[1].replace(',', '.')) : null;
 }
 
-// Web Audio API subtle crisp gym beep (no audio files needed)
 let audioCtx = null;
 function playBeep(freq = 880, duration = 0.12, count = 1) {
   try {
@@ -225,6 +232,17 @@ function showToast(msg) {
   el.classList.remove('hidden');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+}
+
+function switchTab(target) {
+  document.querySelectorAll('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === target));
+  document.querySelectorAll('.tab-panel').forEach((p) => p.classList.remove('active'));
+  document.getElementById(`tab-${target}`).classList.add('active');
+  window.scrollTo({ top: 0, behavior: 'instant' });
+  if (target === 'dashboard') renderDashboard();
+  if (target === 'social') renderSocialTab();
+  if (target === 'plan') renderPlannerTab();
+  if (target === 'workouts') renderTodayPlanRunner();
 }
 
 // ==================== SYNC ENGINE (OFFLINE-FIRST) ====================
@@ -279,7 +297,7 @@ async function flushQueue() {
         console.warn('Sync item error:', data.error);
         remaining.push(item);
       }
-    } catch (err) {
+    } catch {
       remaining.push(...state.queue.slice(i));
       break;
     }
@@ -306,7 +324,6 @@ async function pullFromSheet(silent = false) {
     if (!data.ok) throw new Error(data.error || 'Errore sconosciuto');
 
     if (Array.isArray(data.workouts)) {
-      // Unisci eventuali elementi locali ancora in coda
       const queuedIds = new Set(state.queue.filter((q) => q.action === 'addSet').map((q) => q.payload.id));
       const localOnly = state.workouts.filter((w) => queuedIds.has(w.id));
       const merged = [...data.workouts];
@@ -315,6 +332,18 @@ async function pullFromSheet(silent = false) {
       }
       state.workouts = merged;
       saveJSON(STORAGE_KEYS.WORKOUTS, state.workouts);
+    }
+    if (Array.isArray(data.plans)) {
+      const queuedPlanIds = new Set(state.queue.filter((q) => q.action === 'upsertPlanItem').map((q) => q.payload.id));
+      const localPlans = state.plans.filter((p) => queuedPlanIds.has(p.id));
+      const mergedPlans = [...data.plans];
+      for (const lp of localPlans) {
+        const idx = mergedPlans.findIndex((m) => m.id === lp.id);
+        if (idx === -1) mergedPlans.push(lp);
+        else mergedPlans[idx] = lp;
+      }
+      state.plans = mergedPlans;
+      saveJSON(STORAGE_KEYS.PLANS, state.plans);
     }
     if (Array.isArray(data.social) && data.social.length > 0) {
       state.social = data.social;
@@ -337,6 +366,52 @@ async function pullFromSheet(silent = false) {
     refreshSyncBadge();
     if (!silent) showToast('Errore sync: verifica URL Apps Script');
   }
+}
+
+// ==================== WELLNESS SLIDERS ====================
+const SLEEP_LABELS = {
+  1: '1/5 · Pessimo',
+  2: '2/5 · Scarso',
+  3: '3/5 · Ok',
+  4: '4/5 · Bene',
+  5: '5/5 · Top',
+};
+
+function rpeLabel(v) {
+  if (v <= 3) return `${v}/10 · Molto facile`;
+  if (v <= 5) return `${v}/10 · Leggero`;
+  if (v <= 6) return `${v}/10 · Medio`;
+  if (v <= 8) return `${v}/10 · Duro`;
+  if (v === 9) return `9/10 · Quasi max`;
+  return `10/10 · Massimale`;
+}
+
+function painMeta(v) {
+  if (v === 0) return { text: '0/10 · Nessun dolore', cls: 'green' };
+  if (v === 1) return { text: '1/10 · Lieve fastidio', cls: 'green' };
+  if (v <= 3) return { text: `${v}/10 · Attenzione`, cls: 'amber' };
+  return { text: `${v}/10 · Fitta / Stop`, cls: 'red' };
+}
+
+function updateWellnessBadges() {
+  const rpeEl = document.getElementById('rpeBadge');
+  rpeEl.textContent = rpeLabel(state.rpe);
+  rpeEl.className = `val-badge mono ${state.rpe >= 9 ? 'red' : state.rpe >= 7 ? 'amber' : ''}`;
+
+  const latM = painMeta(state.latPain);
+  const latEl = document.getElementById('latBadge');
+  latEl.textContent = latM.text;
+  latEl.className = `val-badge mono ${latM.cls}`;
+  document.getElementById('latWarning').classList.toggle('hidden', state.latPain < 2);
+
+  const bicM = painMeta(state.bicepPain);
+  const bicEl = document.getElementById('bicepBadge');
+  bicEl.textContent = state.bicepPain === 0 ? '0/10 · OK' : bicM.text;
+  bicEl.className = `val-badge mono ${bicM.cls}`;
+
+  const slEl = document.getElementById('sleepBadge');
+  slEl.textContent = SLEEP_LABELS[state.sleep] || `${state.sleep}/5`;
+  slEl.className = `val-badge mono ${state.sleep >= 4 ? 'green' : state.sleep === 3 ? '' : state.sleep === 2 ? 'amber' : 'red'}`;
 }
 
 // ==================== WORKOUT LOGIC ====================
@@ -363,29 +438,38 @@ function inferExerciseMeta(name) {
   return {
     type: dbEx ? dbEx.type || 'SA' : 'SA',
     metric: isIso ? 'sec' : 'reps',
-    rest: isIso ? 180 : 180,
+    rest: 180,
   };
 }
 
-function selectExercise(name) {
+function selectExercise(name, overrides = null) {
   state.activeExercise = name;
   const meta = inferExerciseMeta(name);
   state.activeExerciseType = meta.type;
-  setMetricType(meta.metric);
+  setMetricType((overrides && overrides.metricType) || meta.metric);
 
+  const restVal = (overrides && overrides.restSec) || meta.rest;
   const restSel = document.getElementById('restPresetSelect');
-  if ([90, 120, 180, 210, 240, 300].includes(meta.rest)) {
-    restSel.value = String(meta.rest);
+  if ([90, 120, 180, 210, 240, 300].includes(Number(restVal))) {
+    restSel.value = String(restVal);
   }
 
-  // Precompila l'ultimo carico usato per questo esercizio
-  const prev = [...state.workouts].reverse().find((w) => w.exercise === name && w.load);
-  if (prev) {
-    document.getElementById('loadInput').value = prev.load;
+  if (overrides && overrides.load !== undefined) {
+    document.getElementById('loadInput').value = overrides.load;
+  } else {
+    const prev = [...state.workouts].reverse().find((w) => w.exercise === name && w.load);
+    if (prev) document.getElementById('loadInput').value = prev.load;
+  }
+
+  if (overrides && overrides.notes) {
+    document.getElementById('setNotesInput').placeholder = `Focus: ${overrides.notes}`;
+  } else {
+    document.getElementById('setNotesInput').placeholder = 'Note rapide / sensazioni / clip ok...';
   }
 
   renderPresetStrip();
   renderActiveExerciseHeader();
+  renderTodayPlanRunner();
 }
 
 function getNextSetNumber(exercise, date) {
@@ -422,11 +506,13 @@ function renderPresetStrip() {
   document.getElementById('dbCount').textContent = String(state.exercises.length);
 }
 
-// ==================== ISOMETRIC STOPWATCH ====================
+// ==================== ISOMETRIC STOPWATCH + MANUAL INPUT ====================
 function renderStopwatch() {
   const sec = (state.isoElapsedMs / 1000).toFixed(1);
-  const padded = sec.length < 4 ? '0' + sec : sec;
-  document.getElementById('stopwatchDisplay').innerHTML = `${padded}<span class="unit">s</span>`;
+  const input = document.getElementById('isoManualInput');
+  if (document.activeElement !== input || state.isoRunning) {
+    input.value = sec;
+  }
 }
 
 function tickStopwatch() {
@@ -439,7 +525,7 @@ function tickStopwatch() {
 function startStopwatchNow() {
   state.isoRunning = true;
   state.isoStartTs = performance.now() - state.isoElapsedMs;
-  document.querySelector('.stopwatch-box').classList.add('running');
+  document.getElementById('stopwatchBox').classList.add('running');
   document.getElementById('btnIsoStartStop').textContent = '■ STOP';
   playBeep(1040, 0.1, 1);
   state.isoRafId = requestAnimationFrame(tickStopwatch);
@@ -451,15 +537,16 @@ function stopStopwatch() {
   document.getElementById('prepOverlay').classList.add('hidden');
   state.isoRunning = false;
   cancelAnimationFrame(state.isoRafId);
-  document.querySelector('.stopwatch-box').classList.remove('running');
-  document.getElementById('btnIsoStartStop').textContent = state.isoElapsedMs > 0 ? '▶ RIPRENDI' : '▶ START TENUTA';
+  document.getElementById('stopwatchBox').classList.remove('running');
+  document.getElementById('btnIsoStartStop').textContent =
+    state.isoElapsedMs > 0 ? '▶ RIPRENDI' : '▶ START TENUTA';
 }
 
 function resetStopwatch() {
   stopStopwatch();
   state.isoElapsedMs = 0;
   document.getElementById('btnIsoStartStop').textContent = '▶ START TENUTA';
-  renderStopwatch();
+  document.getElementById('isoManualInput').value = '0.0';
 }
 
 function toggleStopwatch() {
@@ -548,9 +635,11 @@ function saveCurrentSet() {
   let val = 0;
   if (state.metricType === 'sec') {
     if (state.isoRunning) stopStopwatch();
-    val = Math.round((state.isoElapsedMs / 1000) * 10) / 10;
+    const rawStr = String(document.getElementById('isoManualInput').value || '').replace(',', '.');
+    const parsed = parseFloat(rawStr);
+    val = !Number.isNaN(parsed) && parsed > 0 ? Math.round(parsed * 10) / 10 : Math.round((state.isoElapsedMs / 1000) * 10) / 10;
     if (val <= 0) {
-      showToast('Avvia il cronometro o aggiungi secondi prima di salvare');
+      showToast('Inserisci i secondi o avvia il cronometro prima di salvare');
       return;
     }
   } else {
@@ -588,6 +677,7 @@ function saveCurrentSet() {
   document.getElementById('setNotesInput').value = '';
 
   renderActiveExerciseHeader();
+  renderTodayPlanRunner();
   renderTodayLog();
   renderRecentHistory();
   startRestTimer(restSec);
@@ -599,6 +689,7 @@ function deleteSet(id) {
   saveJSON(STORAGE_KEYS.WORKOUTS, state.workouts);
   enqueueAndSync('deleteSet', { id });
   renderActiveExerciseHeader();
+  renderTodayPlanRunner();
   renderTodayLog();
   renderRecentHistory();
   showToast('Serie eliminata');
@@ -614,7 +705,6 @@ function renderTodayLog() {
     return;
   }
 
-  // Raggruppa per esercizio mantenendo ordine cronologico
   const groups = new Map();
   for (const s of todaySets) {
     if (!groups.has(s.exercise)) groups.set(s.exercise, []);
@@ -705,9 +795,208 @@ function repeatLastWorkout() {
   showToast(`Caricati ${uniqueEx.length} esercizi del ${lastDate}`);
 }
 
+// ==================== PLANNER & TODAY PLAN RUNNER ====================
+function getPlanForDate(dateStr) {
+  return state.plans
+    .filter((p) => p.date === dateStr)
+    .sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0));
+}
+
+function renderTodayPlanRunner() {
+  const card = document.getElementById('todayPlanCard');
+  const listEl = document.getElementById('todayPlanList');
+  const items = getPlanForDate(state.activeDate);
+
+  if (items.length === 0) {
+    card.classList.add('hidden');
+    return;
+  }
+
+  card.classList.remove('hidden');
+  const sessionTitle = items[0].sessionName || `Sessione ${items[0].sessionType || 'SA'}`;
+  document.getElementById('todayPlanTitle').textContent = `${sessionTitle} (${items[0].sessionType || 'SA'})`;
+
+  listEl.innerHTML = items
+    .map((it) => {
+      const doneCount = state.workouts.filter(
+        (w) => w.date === state.activeDate && w.exercise.toLowerCase() === it.exercise.toLowerCase()
+      ).length;
+      const target = Number(it.targetSets) || 4;
+      const isDone = doneCount >= target;
+      const isActive = it.exercise.toLowerCase() === state.activeExercise.toLowerCase();
+      const targetStr = [
+        it.targetValue ? `${it.targetValue}${it.metricType === 'sec' ? 's' : ' reps'}` : '',
+        it.load,
+        it.restSec ? `Rec ${formatSecClock(it.restSec)}` : '',
+      ]
+        .filter(Boolean)
+        .join(' · ');
+
+      return `<button type="button" class="plan-runner-item ${isActive ? 'active' : ''} ${isDone ? 'done' : ''}" data-run-plan-id="${escapeHtml(it.id)}">
+        <div class="plan-item-main">
+          <span class="plan-item-title">${escapeHtml(it.exercise)}</span>
+          <span class="plan-item-sub">${escapeHtml(targetStr || it.notes || 'Tocca per caricare')}</span>
+        </div>
+        <span class="plan-progress-pill mono ${isDone ? 'done' : ''}">${doneCount}/${target}${isDone ? ' ✓' : ''}</span>
+      </button>`;
+    })
+    .join('');
+}
+
+function renderPlannerTab() {
+  document.getElementById('planDateInput').value = state.planDate;
+  const items = getPlanForDate(state.planDate);
+  document.getElementById('planDayCount').textContent = String(items.length);
+
+  if (items.length > 0) {
+    document.getElementById('planSessionType').value = items[0].sessionType || 'SA';
+    document.getElementById('planSessionName').value = items[0].sessionName || '';
+  }
+
+  const listEl = document.getElementById('planDayList');
+  if (items.length === 0) {
+    listEl.innerHTML = `<div class="empty-state">Nessun esercizio programmato per il ${state.planDate}.<br/>Premi <strong>+ AGGIUNGI ESERCIZIO</strong> per impostare la scheda!</div>`;
+  } else {
+    listEl.innerHTML = items
+      .map((it, idx) => {
+        const meta = [
+          `${it.targetSets} × ${it.targetValue || '—'}${it.metricType === 'sec' ? 's' : ' reps'}`,
+          it.load,
+          `Rec ${formatSecClock(it.restSec || 180)}`,
+        ]
+          .filter(Boolean)
+          .join(' · ');
+        return `<div class="plan-item-card">
+          <div class="plan-item-main">
+            <span class="plan-item-title"><span class="accent mono">${idx + 1}.</span> ${escapeHtml(it.exercise)}</span>
+            <span class="plan-item-sub mono">${escapeHtml(meta)}</span>
+            ${it.notes ? `<span class="plan-item-sub">"${escapeHtml(it.notes)}"</span>` : ''}
+          </div>
+          <div class="plan-item-actions">
+            <button type="button" class="plan-act-btn" data-plan-move="-1" data-plan-id="${escapeHtml(it.id)}" title="Su">↑</button>
+            <button type="button" class="plan-act-btn" data-plan-move="1" data-plan-id="${escapeHtml(it.id)}" title="Giù">↓</button>
+            <button type="button" class="plan-act-btn" data-plan-edit="${escapeHtml(it.id)}" title="Modifica">✎</button>
+            <button type="button" class="plan-act-btn" data-plan-del="${escapeHtml(it.id)}" title="Elimina">✕</button>
+          </div>
+        </div>`;
+      })
+      .join('');
+  }
+
+  // All planned sessions grouped by date
+  const upEl = document.getElementById('upcomingPlansList');
+  const byDate = new Map();
+  for (const p of state.plans) {
+    if (!byDate.has(p.date)) byDate.set(p.date, []);
+    byDate.get(p.date).push(p);
+  }
+  const dates = [...byDate.keys()].sort().reverse();
+  if (dates.length === 0) {
+    upEl.innerHTML = `<div class="empty-state">Le sessioni che programmi qui (o che pianifichiamo insieme sul Google Sheet) appariranno qui.</div>`;
+    return;
+  }
+  upEl.innerHTML = dates
+    .map((d) => {
+      const rows = byDate.get(d).sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0));
+      const title = rows[0].sessionName || `Sessione ${rows[0].sessionType || 'SA'}`;
+      const exNames = rows.map((r) => `${r.exercise} (${r.targetSets}×${r.targetValue || '?'}${r.metricType === 'sec' ? 's' : ''})`).join(' · ');
+      return `<div class="social-card" data-open-plan-date="${escapeHtml(d)}">
+        <div class="social-card-top">
+          <span class="badge-sa mono">${escapeHtml(d)} · ${escapeHtml(rows[0].sessionType || 'SA')}</span>
+          <span class="badge-set mono">${rows.length} esercizi</span>
+        </div>
+        <div class="social-title">${escapeHtml(title)}</div>
+        <div class="social-metrics">${escapeHtml(exNames)}</div>
+      </div>`;
+    })
+    .join('');
+}
+
+function openPlanItemEditor(itemId = null) {
+  const form = document.getElementById('planItemForm');
+  form.reset();
+
+  // Render quick 1-tap presets inside modal
+  document.getElementById('planPresetChips').innerHTML = CORE_PRESETS.map(
+    (p) => `<button type="button" class="pill" data-plan-preset="${escapeHtml(p.name)}">${escapeHtml(p.short)}</button>`
+  ).join('');
+
+  if (itemId) {
+    const it = state.plans.find((p) => p.id === itemId);
+    if (!it) return;
+    document.getElementById('planItemModalTitle').textContent = 'Modifica esercizio nel piano';
+    document.getElementById('planItemId').value = it.id;
+    document.getElementById('planExName').value = it.exercise;
+    document.getElementById('planTargetSets').value = it.targetSets || 4;
+    document.getElementById('planMetricType').value = it.metricType || 'sec';
+    document.getElementById('planTargetVal').value = it.targetValue || '';
+    document.getElementById('planLoad').value = it.load || '';
+    document.getElementById('planRest').value = String(it.restSec || 180);
+    document.getElementById('planNotes').value = it.notes || '';
+  } else {
+    document.getElementById('planItemModalTitle').textContent = 'Aggiungi esercizio al piano';
+    document.getElementById('planItemId').value = '';
+    document.getElementById('planTargetSets').value = '4';
+    document.getElementById('planMetricType').value = 'sec';
+    document.getElementById('planRest').value = '180';
+  }
+  openModal('planItemModal');
+}
+
+function movePlanItem(id, delta) {
+  const items = getPlanForDate(state.planDate);
+  const idx = items.findIndex((i) => i.id === id);
+  const targetIdx = idx + delta;
+  if (idx < 0 || targetIdx < 0 || targetIdx >= items.length) return;
+  const a = items[idx];
+  const b = items[targetIdx];
+  const tmpOrder = a.order;
+  a.order = b.order === tmpOrder ? tmpOrder + delta : b.order;
+  b.order = tmpOrder;
+  saveJSON(STORAGE_KEYS.PLANS, state.plans);
+  enqueueAndSync('upsertPlanItem', a);
+  enqueueAndSync('upsertPlanItem', b);
+  renderPlannerTab();
+  renderTodayPlanRunner();
+}
+
+function deletePlanItem(id) {
+  state.plans = state.plans.filter((p) => p.id !== id);
+  saveJSON(STORAGE_KEYS.PLANS, state.plans);
+  enqueueAndSync('deletePlanItem', { id });
+  renderPlannerTab();
+  renderTodayPlanRunner();
+  showToast('Esercizio rimosso dal piano');
+}
+
+function duplicatePlanToAnotherDate() {
+  const items = getPlanForDate(state.planDate);
+  if (items.length === 0) {
+    showToast('Nessun esercizio da duplicare in questa data');
+    return;
+  }
+  const suggested = offsetDateISO(7);
+  const dest = window.prompt('In quale data vuoi copiare questa sessione? (YYYY-MM-DD)', suggested);
+  if (!dest || !/^\d{4}-\d{2}-\d{2}$/.test(dest.trim())) return;
+  const destDate = dest.trim();
+  items.forEach((it, idx) => {
+    const copy = {
+      ...it,
+      id: `plan_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
+      date: destDate,
+      completed: false,
+    };
+    state.plans.push(copy);
+    enqueueAndSync('upsertPlanItem', copy);
+  });
+  saveJSON(STORAGE_KEYS.PLANS, state.plans);
+  state.planDate = destDate;
+  renderPlannerTab();
+  showToast(`Sessione duplicata sul ${destDate} ✓`);
+}
+
 // ==================== SOCIAL TAB ====================
 function renderSocialTab() {
-  // Latest & previous check-ins with follower data
   const valid = [...state.checkins].filter(
     (c) => c.followersIG !== '' || c.followersTT !== '' || c.subsYT !== ''
   );
@@ -732,7 +1021,6 @@ function renderSocialTab() {
   document.getElementById('goalPct').textContent = `${pct.toFixed(1)}%`;
   document.getElementById('goalFill').style.width = `${pct}%`;
 
-  // Social Reels List
   const listEl = document.getElementById('socialList');
   const filtered = state.social.filter((item) => {
     if (state.socialFilter === 'ALL') return true;
@@ -745,7 +1033,7 @@ function renderSocialTab() {
   }
 
   listEl.innerHTML = filtered
-    .map((item, idx) => {
+    .map((item) => {
       const realIdx = state.social.indexOf(item);
       const stLower = String(item.status || '').toLowerCase();
       const statusCls = stLower.includes('pubblic')
@@ -801,7 +1089,6 @@ function openSocialEditor(idx = null) {
 
 // ==================== DASHBOARD & CHARTS ====================
 function renderDashboard() {
-  // KPIs
   const plancheSets = state.workouts.filter(
     (w) => w.metricType === 'sec' && /planche/i.test(w.exercise)
   );
@@ -839,7 +1126,6 @@ function renderDashboard() {
     (Number(latestChk.subsYT) || 0);
   document.getElementById('kpiFollowers').textContent = formatNum(totFol);
 
-  // Health 7d
   const cutoff = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
   const recent = state.workouts.filter((w) => w.date >= cutoff && w.latPain !== '');
   const avgLat = recent.length
@@ -879,8 +1165,6 @@ function renderIsoChart() {
   }
   const labels = [...byDate.keys()].sort();
   let data = labels.map((d) => byDate.get(d));
-
-  // Se non ci sono ancora dati, mostra baseline di riferimento
   let finalLabels = labels.map((d) => d.slice(5));
   if (finalLabels.length === 0) {
     finalLabels = ['Baseline'];
@@ -948,33 +1232,15 @@ function renderSocialChart() {
     const valid = state.checkins.filter(
       (c) => c.followersIG !== '' || c.followersTT !== '' || c.subsYT !== ''
     );
-    const labels = valid.map((c) => c.date ? c.date.slice(5) : c.week);
+    const labels = valid.map((c) => (c.date ? c.date.slice(5) : c.week));
     state.charts.social = new Chart(ctx, {
       type: 'line',
       data: {
         labels,
         datasets: [
-          {
-            label: 'Instagram',
-            data: valid.map((c) => Number(c.followersIG) || null),
-            borderColor: '#DC2626',
-            tension: 0.3,
-            pointRadius: 4,
-          },
-          {
-            label: 'TikTok',
-            data: valid.map((c) => Number(c.followersTT) || null),
-            borderColor: '#F5F5F5',
-            tension: 0.3,
-            pointRadius: 4,
-          },
-          {
-            label: 'YouTube',
-            data: valid.map((c) => Number(c.subsYT) || null),
-            borderColor: '#737373',
-            tension: 0.3,
-            pointRadius: 3,
-          },
+          { label: 'Instagram', data: valid.map((c) => Number(c.followersIG) || null), borderColor: '#DC2626', tension: 0.3, pointRadius: 4 },
+          { label: 'TikTok', data: valid.map((c) => Number(c.followersTT) || null), borderColor: '#F5F5F5', tension: 0.3, pointRadius: 4 },
+          { label: 'YouTube', data: valid.map((c) => Number(c.subsYT) || null), borderColor: '#737373', tension: 0.3, pointRadius: 3 },
         ],
       },
       options: CHART_COMMON,
@@ -1014,10 +1280,7 @@ function renderExerciseSearchResults() {
     .filter((ex) => {
       if (state.exerciseTypeFilter !== 'ALL' && ex.type !== state.exerciseTypeFilter) return false;
       if (!q) return true;
-      return (
-        ex.name.toLowerCase().includes(q) ||
-        (ex.category || '').toLowerCase().includes(q)
-      );
+      return ex.name.toLowerCase().includes(q) || (ex.category || '').toLowerCase().includes(q);
     })
     .slice(0, 60);
 
@@ -1042,25 +1305,20 @@ function renderExerciseSearchResults() {
 function renderAll() {
   renderPresetStrip();
   renderActiveExerciseHeader();
+  renderTodayPlanRunner();
   renderTodayLog();
   renderRecentHistory();
+  renderPlannerTab();
   renderSocialTab();
   renderDashboard();
+  updateWellnessBadges();
 }
 
 // ==================== EVENT WIRING ====================
 function initEvents() {
   // Bottom Tab Navigation
   document.querySelectorAll('.nav-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const target = btn.dataset.tab;
-      document.querySelectorAll('.nav-btn').forEach((b) => b.classList.toggle('active', b === btn));
-      document.querySelectorAll('.tab-panel').forEach((p) => p.classList.remove('active'));
-      document.getElementById(`tab-${target}`).classList.add('active');
-      window.scrollTo({ top: 0, behavior: 'instant' });
-      if (target === 'dashboard') renderDashboard();
-      if (target === 'social') renderSocialTab();
-    });
+    btn.addEventListener('click', () => switchTab(btn.dataset.tab));
   });
 
   // Workout Date & Session Type
@@ -1069,6 +1327,7 @@ function initEvents() {
   dateInput.addEventListener('change', () => {
     state.activeDate = dateInput.value || todayISO();
     renderActiveExerciseHeader();
+    renderTodayPlanRunner();
     renderTodayLog();
     renderRecentHistory();
   });
@@ -1086,6 +1345,24 @@ function initEvents() {
     if (btn) selectExercise(btn.dataset.repeatEx);
   });
 
+  // Today Plan Runner (inside Workouts tab)
+  document.getElementById('btnEditTodayPlan').addEventListener('click', () => {
+    state.planDate = state.activeDate;
+    switchTab('plan');
+  });
+  document.getElementById('todayPlanList').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-run-plan-id]');
+    if (!btn) return;
+    const it = state.plans.find((p) => p.id === btn.dataset.runPlanId);
+    if (!it) return;
+    selectExercise(it.exercise, {
+      metricType: it.metricType,
+      load: it.load,
+      restSec: it.restSec,
+      notes: it.notes,
+    });
+  });
+
   // 1-Tap Presets
   document.getElementById('presetStrip').addEventListener('click', (e) => {
     const chip = e.target.closest('[data-preset]');
@@ -1097,15 +1374,24 @@ function initEvents() {
     btn.addEventListener('click', () => setMetricType(btn.dataset.metric));
   });
 
-  // Stopwatch controls
+  // Stopwatch + Direct Manual Edit
+  const isoInput = document.getElementById('isoManualInput');
+  isoInput.addEventListener('input', () => {
+    if (state.isoRunning) stopStopwatch();
+    const val = parseFloat(String(isoInput.value || '0').replace(',', '.'));
+    state.isoElapsedMs = !Number.isNaN(val) && val >= 0 ? Math.round(val * 1000) : 0;
+  });
+  isoInput.addEventListener('focus', () => isoInput.select());
+
   document.getElementById('btnIsoStartStop').addEventListener('click', toggleStopwatch);
   document.getElementById('btnIsoSave').addEventListener('click', saveCurrentSet);
   document.getElementById('btnIsoReset').addEventListener('click', resetStopwatch);
   document.querySelectorAll('[data-iso-nudge]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      if (state.isoRunning) stopStopwatch();
       const deltaMs = parseFloat(btn.dataset.isoNudge) * 1000;
       state.isoElapsedMs = Math.max(0, state.isoElapsedMs + deltaMs);
-      renderStopwatch();
+      isoInput.value = (state.isoElapsedMs / 1000).toFixed(1);
     });
   });
 
@@ -1136,26 +1422,31 @@ function initEvents() {
     if (p) document.getElementById('loadInput').value = p.dataset.load;
   });
 
-  // Wellness tap scales
-  const bindScale = (id, onPick) => {
+  // Full-Range Sliders + Mini Stepper Buttons
+  const bindSlider = (id, setter) => {
     const el = document.getElementById(id);
-    el.addEventListener('click', (e) => {
-      const b = e.target.closest('button[data-val]');
-      if (!b) return;
-      el.querySelectorAll('button').forEach((x) => x.classList.toggle('active', x === b));
-      onPick(Number(b.dataset.val));
+    el.addEventListener('input', () => {
+      setter(Number(el.value));
+      updateWellnessBadges();
     });
   };
-  bindScale('rpeScale', (v) => (state.rpe = v));
-  bindScale('latPainScale', (v) => {
-    state.latPain = v;
-    document.getElementById('latWarning').classList.toggle('hidden', v < 2);
-  });
-  bindScale('bicepPainScale', (v) => (state.bicepPain = v));
-  bindScale('sleepScale', (v) => {
+  bindSlider('rpeSlider', (v) => (state.rpe = v));
+  bindSlider('latSlider', (v) => (state.latPain = v));
+  bindSlider('bicepSlider', (v) => (state.bicepPain = v));
+  bindSlider('sleepSlider', (v) => {
     state.sleep = v;
     state.prefs.sleep = v;
     saveJSON(STORAGE_KEYS.PREFS, state.prefs);
+  });
+
+  document.querySelectorAll('.mini-step').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const slider = document.getElementById(btn.dataset.slider);
+      const delta = Number(btn.dataset.delta);
+      const next = Math.min(Number(slider.max), Math.max(Number(slider.min), Number(slider.value) + delta));
+      slider.value = String(next);
+      slider.dispatchEvent(new Event('input'));
+    });
   });
 
   // Rest timer controls
@@ -1177,8 +1468,125 @@ function initEvents() {
     if (btn) deleteSet(btn.dataset.delSet);
   });
 
+  // ==================== PLANNER EVENTS ====================
+  document.querySelectorAll('[data-plan-day]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-plan-day]').forEach((b) => b.classList.toggle('active', b === btn));
+      state.planDate = offsetDateISO(Number(btn.dataset.planDay));
+      renderPlannerTab();
+    });
+  });
+
+  document.getElementById('planDateInput').addEventListener('change', (e) => {
+    state.planDate = e.target.value || todayISO();
+    document.querySelectorAll('[data-plan-day]').forEach((b) => b.classList.remove('active'));
+    renderPlannerTab();
+  });
+
+  document.getElementById('btnAddPlanEx').addEventListener('click', () => openPlanItemEditor(null));
+  document.getElementById('btnDuplicatePlan').addEventListener('click', duplicatePlanToAnotherDate);
+
+  document.getElementById('btnStartPlannedWorkout').addEventListener('click', () => {
+    state.activeDate = state.planDate;
+    document.getElementById('workoutDate').value = state.activeDate;
+    const items = getPlanForDate(state.activeDate);
+    if (items.length > 0) {
+      state.sessionType = items[0].sessionType || 'SA';
+      document.querySelectorAll('#sessionTypeGroup .seg-btn').forEach((b) => {
+        b.classList.toggle('active', b.dataset.session === state.sessionType);
+      });
+      selectExercise(items[0].exercise, {
+        metricType: items[0].metricType,
+        load: items[0].load,
+        restSec: items[0].restSec,
+        notes: items[0].notes,
+      });
+    }
+    switchTab('workouts');
+    renderTodayLog();
+    showToast(`Sessione del ${state.activeDate} pronta in palestra!`);
+  });
+
+  document.getElementById('planDayList').addEventListener('click', (e) => {
+    const moveBtn = e.target.closest('[data-plan-move]');
+    if (moveBtn) {
+      movePlanItem(moveBtn.dataset.planId, Number(moveBtn.dataset.planMove));
+      return;
+    }
+    const editBtn = e.target.closest('[data-plan-edit]');
+    if (editBtn) {
+      openPlanItemEditor(editBtn.dataset.planEdit);
+      return;
+    }
+    const delBtn = e.target.closest('[data-plan-del]');
+    if (delBtn) deletePlanItem(delBtn.dataset.planDel);
+  });
+
+  document.getElementById('upcomingPlansList').addEventListener('click', (e) => {
+    const card = e.target.closest('[data-open-plan-date]');
+    if (!card) return;
+    state.planDate = card.dataset.openPlanDate;
+    document.querySelectorAll('[data-plan-day]').forEach((b) => b.classList.remove('active'));
+    renderPlannerTab();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
+  document.getElementById('planPresetChips').addEventListener('click', (e) => {
+    const p = e.target.closest('[data-plan-preset]');
+    if (!p) return;
+    const name = p.dataset.planPreset;
+    document.getElementById('planExName').value = name;
+    const meta = inferExerciseMeta(name);
+    document.getElementById('planMetricType').value = meta.metric;
+    document.getElementById('planRest').value = String(meta.rest);
+  });
+
+  document.getElementById('btnPickPlanExFromDB').addEventListener('click', () => {
+    state.exerciseModalTarget = 'plan';
+    document.getElementById('exerciseSearchInput').value = '';
+    renderExerciseSearchResults();
+    openModal('exerciseModal');
+  });
+
+  document.getElementById('planItemForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const existingId = document.getElementById('planItemId').value;
+    const existing = existingId ? state.plans.find((p) => p.id === existingId) : null;
+    const dayItems = getPlanForDate(state.planDate);
+
+    const entry = {
+      id: existing ? existing.id : `plan_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      date: state.planDate,
+      sessionName: document.getElementById('planSessionName').value.trim(),
+      sessionType: document.getElementById('planSessionType').value || 'SA',
+      order: existing ? existing.order : dayItems.length + 1,
+      exercise: document.getElementById('planExName').value.trim(),
+      targetSets: Number(document.getElementById('planTargetSets').value) || 4,
+      metricType: document.getElementById('planMetricType').value || 'sec',
+      targetValue: document.getElementById('planTargetVal').value.trim(),
+      load: document.getElementById('planLoad').value.trim(),
+      restSec: Number(document.getElementById('planRest').value) || 180,
+      notes: document.getElementById('planNotes').value.trim(),
+      completed: existing ? existing.completed : false,
+    };
+
+    if (existing) {
+      const idx = state.plans.findIndex((p) => p.id === existing.id);
+      state.plans[idx] = entry;
+    } else {
+      state.plans.push(entry);
+    }
+    saveJSON(STORAGE_KEYS.PLANS, state.plans);
+    enqueueAndSync('upsertPlanItem', entry);
+    closeModal('planItemModal');
+    renderPlannerTab();
+    renderTodayPlanRunner();
+    showToast('Esercizio salvato nel piano ✓');
+  });
+
   // Exercise Search Modal
   document.getElementById('btnOpenExerciseModal').addEventListener('click', () => {
+    state.exerciseModalTarget = 'workout';
     document.getElementById('exerciseSearchInput').value = '';
     renderExerciseSearchResults();
     openModal('exerciseModal');
@@ -1195,7 +1603,15 @@ function initEvents() {
   document.getElementById('exerciseResultsList').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-pick-ex]');
     if (!btn) return;
-    selectExercise(btn.dataset.pickEx);
+    const picked = btn.dataset.pickEx;
+    if (state.exerciseModalTarget === 'plan') {
+      document.getElementById('planExName').value = picked;
+      const meta = inferExerciseMeta(picked);
+      document.getElementById('planMetricType').value = meta.metric;
+      document.getElementById('planRest').value = String(meta.rest);
+    } else {
+      selectExercise(picked);
+    }
     closeModal('exerciseModal');
   });
 
@@ -1305,7 +1721,7 @@ function initEvents() {
     try {
       const r = await fetch(`${url}?action=ping`);
       const d = await r.json();
-      resEl.textContent = d.ok ? `✓ Connesso a "${d.sheetName}"!` : `Errore: ${d.error}`;
+      resEl.textContent = d.ok ? `✓ Connesso a "${d.sheetName}" (${d.version || 'v1'})!` : `Errore: ${d.error}`;
     } catch {
       resEl.textContent = '✕ Connessione fallita. Controlla che il deployment sia su "Chiunque".';
     }
@@ -1323,7 +1739,7 @@ function initEvents() {
 
   document.getElementById('btnExportBackup').addEventListener('click', () => {
     const blob = new Blob(
-      [JSON.stringify({ workouts: state.workouts, social: state.social, checkins: state.checkins }, null, 2)],
+      [JSON.stringify({ workouts: state.workouts, plans: state.plans, social: state.social, checkins: state.checkins }, null, 2)],
       { type: 'application/json' }
     );
     const a = document.createElement('a');
@@ -1342,12 +1758,13 @@ function initEvents() {
     });
   });
 
-  // Auto-sync when connection returns
   window.addEventListener('online', () => flushQueue());
 }
 
 // ==================== BOOTSTRAP ====================
 function init() {
+  state.sleep = Number(state.prefs.sleep) || 4;
+  document.getElementById('sleepSlider').value = String(state.sleep);
   initEvents();
   renderStopwatch();
   renderAll();
