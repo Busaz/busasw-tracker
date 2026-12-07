@@ -525,10 +525,10 @@
       </div>
       <form id="planItemForm" class="modal-form">
         <input type="hidden" id="planItemId" />
-        <label class="field-label">ESERCIZIO (1-TAP O CERCA NEL DB)</label>
-        <div class="plan-ex-picker-row">
-          <input type="text" id="planExName" class="text-input" required placeholder="es. Straddle Planche" />
-          <button type="button" id="btnPickPlanExFromDB" class="btn-ghost-sm">DB →</button>
+        <label class="field-label">ESERCIZIO (SCRIVI PER CERCARE NEL DB O SCEGLI 1-TAP)</label>
+        <div class="autocomplete-wrap">
+          <input type="text" id="planExName" class="text-input" required autocomplete="off" placeholder="Scrivi es. Straddle Planche, Maltese, OAP..." />
+          <div id="planExSuggestions" class="autocomplete-list hidden"></div>
         </div>
         <div id="planPresetChips" class="quick-pills scroll-x"></div>
 
@@ -728,6 +728,56 @@
             Esporta backup JSON locale
           </button>
         </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: NEW CUSTOM EXERCISE ==================== -->
+  <div id="newExerciseModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h3>Aggiungi esercizio al Database</h3>
+        <button type="button" class="icon-btn" data-close-modal="newExerciseModal">✕</button>
+      </div>
+      <form id="newExerciseForm" class="modal-form">
+        <label class="field-label">NOME ESERCIZIO / SKILL</label>
+        <input type="text" id="newExName" class="text-input" required placeholder="es. Zanetti Press, Full Planche Press..." />
+
+        <div class="form-row-2">
+          <div>
+            <label class="field-label">TIPOLOGIA</label>
+            <select id="newExType" class="text-input">
+              <option value="SA">SA (Braccia Tese)</option>
+              <option value="BA">BA (Braccia Piegate)</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label">LIVELLO</label>
+            <select id="newExLevel" class="text-input">
+              <option value="Base">Base</option>
+              <option value="Intermedio">Intermedio</option>
+              <option value="Avanzato" selected>Avanzato</option>
+              <option value="Elite">Elite</option>
+            </select>
+          </div>
+        </div>
+
+        <label class="field-label">CATEGORIA</label>
+        <select id="newExCategory" class="text-input">
+          <option value="Planche">Planche</option>
+          <option value="Front Lever">Front Lever</option>
+          <option value="Handstand">Handstand</option>
+          <option value="HSPU / Push">HSPU / Push</option>
+          <option value="Pull / OAP">Pull / OAP</option>
+          <option value="Muscle-Up">Muscle-Up</option>
+          <option value="Maltese / Anelli">Maltese / Anelli</option>
+          <option value="Back Lever / Victorian">Back Lever / Victorian</option>
+          <option value="Core / Prehab">Core / Prehab</option>
+          <option value="Altro">Altro</option>
+        </select>
+
+        <p class="muted-text">Verrà salvato subito nell'app e aggiunto al foglio <code>Database_Esercizi</code> del tuo Google Sheet.</p>
+        <button type="submit" class="btn-primary btn-lg full-w">SALVA NEL DATABASE &amp; SELEZIONA</button>
       </form>
     </div>
   </div>

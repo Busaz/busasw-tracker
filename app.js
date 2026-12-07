@@ -125,6 +125,7 @@ const state = {
   socialChartMode: 'followers',
   exerciseTypeFilter: 'ALL',
   exerciseModalTarget: 'workout', // 'workout' | 'plan'
+  newExerciseTarget: 'plan', // 'workout' | 'plan'
 
   // Isometric Stopwatch state
   isoRunning: false,
@@ -912,9 +913,57 @@ function renderPlannerTab() {
     .join('');
 }
 
+function renderPlanExSuggestions() {
+  const input = document.getElementById('planExName');
+  const box = document.getElementById('planExSuggestions');
+  const raw = input.value.trim();
+  const q = raw.toLowerCase();
+
+  if (!q) {
+    box.classList.add('hidden');
+    return;
+  }
+
+  const matches = state.exercises
+    .filter((ex) => ex.name.toLowerCase().includes(q) || (ex.category || '').toLowerCase().includes(q))
+    .slice(0, 12);
+
+  const exactMatch = state.exercises.some((ex) => ex.name.toLowerCase() === q);
+
+  let html = matches
+    .map(
+      (ex) => `<button type="button" class="ac-item" data-ac-pick="${escapeHtml(ex.name)}">
+        <div>
+          <div class="ex-item-name">${escapeHtml(ex.name)}</div>
+          <div class="ex-item-meta">${escapeHtml(ex.category)} · ${escapeHtml(ex.level)}</div>
+        </div>
+        <span class="${ex.type === 'BA' ? 'badge-ba' : 'badge-sa'}">${escapeHtml(ex.type || 'SA')}</span>
+      </button>`
+    )
+    .join('');
+
+  if (matches.length === 0) {
+    html = `<div class="muted-text" style="padding:6px 8px;">Nessun esercizio trovato per "${escapeHtml(raw)}".</div>
+      <button type="button" class="ac-create" data-ac-create="${escapeHtml(raw)}">+ Aggiungi "${escapeHtml(raw)}" al Database (SA/BA, Categoria...)</button>`;
+  } else if (!exactMatch) {
+    html += `<button type="button" class="ac-create" data-ac-create="${escapeHtml(raw)}">+ Crea nuovo esercizio "${escapeHtml(raw)}" nel DB</button>`;
+  }
+
+  box.innerHTML = html;
+  box.classList.remove('hidden');
+}
+
+function openNewExerciseModal(prefillName = '', target = 'plan') {
+  state.newExerciseTarget = target;
+  document.getElementById('newExerciseForm').reset();
+  document.getElementById('newExName').value = prefillName.trim();
+  openModal('newExerciseModal');
+}
+
 function openPlanItemEditor(itemId = null) {
   const form = document.getElementById('planItemForm');
   form.reset();
+  document.getElementById('planExSuggestions').classList.add('hidden');
 
   // Render quick 1-tap presets inside modal
   document.getElementById('planPresetChips').innerHTML = CORE_PRESETS.map(
@@ -1274,7 +1323,8 @@ function closeModal(id) {
 }
 
 function renderExerciseSearchResults() {
-  const q = document.getElementById('exerciseSearchInput').value.trim().toLowerCase();
+  const raw = document.getElementById('exerciseSearchInput').value.trim();
+  const q = raw.toLowerCase();
   const listEl = document.getElementById('exerciseResultsList');
   const matches = state.exercises
     .filter((ex) => {
@@ -1285,7 +1335,10 @@ function renderExerciseSearchResults() {
     .slice(0, 60);
 
   if (matches.length === 0) {
-    listEl.innerHTML = `<div class="empty-state">Nessun esercizio trovato per "${escapeHtml(q)}".</div>`;
+    listEl.innerHTML = `<div class="empty-state">
+      Nessun esercizio trovato per "${escapeHtml(raw)}".
+      ${raw ? `<div style="margin-top:10px;"><button type="button" class="ac-create" data-db-create="${escapeHtml(raw)}">+ Aggiungi "${escapeHtml(raw)}" al Database</button></div>` : ''}
+    </div>`;
     return;
   }
 
@@ -1536,16 +1589,60 @@ function initEvents() {
     if (!p) return;
     const name = p.dataset.planPreset;
     document.getElementById('planExName').value = name;
+    document.getElementById('planExSuggestions').classList.add('hidden');
     const meta = inferExerciseMeta(name);
     document.getElementById('planMetricType').value = meta.metric;
     document.getElementById('planRest').value = String(meta.rest);
   });
 
-  document.getElementById('btnPickPlanExFromDB').addEventListener('click', () => {
-    state.exerciseModalTarget = 'plan';
-    document.getElementById('exerciseSearchInput').value = '';
-    renderExerciseSearchResults();
-    openModal('exerciseModal');
+  // Live auto-search inside Planner modal
+  document.getElementById('planExName').addEventListener('input', renderPlanExSuggestions);
+  document.getElementById('planExName').addEventListener('focus', renderPlanExSuggestions);
+  document.getElementById('planExSuggestions').addEventListener('click', (e) => {
+    const pick = e.target.closest('[data-ac-pick]');
+    if (pick) {
+      const name = pick.dataset.acPick;
+      document.getElementById('planExName').value = name;
+      document.getElementById('planExSuggestions').classList.add('hidden');
+      const meta = inferExerciseMeta(name);
+      document.getElementById('planMetricType').value = meta.metric;
+      document.getElementById('planRest').value = String(meta.rest);
+      return;
+    }
+    const createBtn = e.target.closest('[data-ac-create]');
+    if (createBtn) {
+      openNewExerciseModal(createBtn.dataset.acCreate, 'plan');
+    }
+  });
+
+  // New Custom Exercise Form
+  document.getElementById('newExerciseForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const newEx = {
+      name: document.getElementById('newExName').value.trim(),
+      category: document.getElementById('newExCategory').value,
+      type: document.getElementById('newExType').value,
+      level: document.getElementById('newExLevel').value,
+    };
+    if (!newEx.name) return;
+
+    if (!state.exercises.some((ex) => ex.name.toLowerCase() === newEx.name.toLowerCase())) {
+      state.exercises.unshift(newEx);
+      saveJSON(STORAGE_KEYS.EXERCISES, state.exercises);
+      enqueueAndSync('addExercise', newEx);
+      document.getElementById('dbCount').textContent = String(state.exercises.length);
+    }
+
+    closeModal('newExerciseModal');
+    if (state.newExerciseTarget === 'plan') {
+      document.getElementById('planExName').value = newEx.name;
+      document.getElementById('planExSuggestions').classList.add('hidden');
+      document.getElementById('planMetricType').value = newEx.type === 'SA' ? 'sec' : 'reps';
+    } else {
+      selectExercise(newEx.name);
+      closeModal('exerciseModal');
+    }
+    showToast(`"${newEx.name}" aggiunto al Database ✓`);
   });
 
   document.getElementById('planItemForm').addEventListener('submit', (e) => {
@@ -1601,6 +1698,11 @@ function initEvents() {
     renderExerciseSearchResults();
   });
   document.getElementById('exerciseResultsList').addEventListener('click', (e) => {
+    const createBtn = e.target.closest('[data-db-create]');
+    if (createBtn) {
+      openNewExerciseModal(createBtn.dataset.dbCreate, state.exerciseModalTarget);
+      return;
+    }
     const btn = e.target.closest('[data-pick-ex]');
     if (!btn) return;
     const picked = btn.dataset.pickEx;
