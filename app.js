@@ -2119,6 +2119,20 @@ function initEvents() {
     else showToast('Modalità locale attiva');
   });
 
+  document.getElementById('btnForceUpdate').addEventListener('click', async () => {
+    try {
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
+      }
+      if ('serviceWorker' in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map((r) => r.unregister()));
+      }
+    } catch {}
+    window.location.reload();
+  });
+
   document.getElementById('btnExportBackup').addEventListener('click', () => {
     const blob = new Blob(
       [JSON.stringify({ workouts: state.workouts, plans: state.plans, social: state.social, checkins: state.checkins }, null, 2)],

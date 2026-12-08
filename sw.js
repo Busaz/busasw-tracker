@@ -1,9 +1,9 @@
-const CACHE_NAME = 'busasw-tracker-v4';
+const CACHE_NAME = 'busasw-tracker-v5';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css',
-  './app.js',
+  './styles.css?v=5',
+  './app.js?v=5',
   './data/exercises.js',
   './manifest.json',
   './icons/icon-192.png',
@@ -39,19 +39,17 @@ self.addEventListener('fetch', (event) => {
 
   if (req.method !== 'GET') return;
 
-  // Stale-while-revalidate for app shell & CDN assets
+  // Network-first for app files so iOS PWA always gets matching HTML+CSS+JS when online,
+  // falling back to cache automatically when offline in the gym.
   event.respondWith(
-    caches.match(req).then((cached) => {
-      const networkFetch = fetch(req)
-        .then((res) => {
-          if (res && res.status === 200) {
-            const clone = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
-          }
-          return res;
-        })
-        .catch(() => cached);
-      return cached || networkFetch;
-    })
+    fetch(req)
+      .then((res) => {
+        if (res && res.status === 200) {
+          const clone = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
+        }
+        return res;
+      })
+      .catch(() => caches.match(req))
   );
 });
