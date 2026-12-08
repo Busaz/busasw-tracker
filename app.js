@@ -112,7 +112,10 @@ const state = {
 
   // Active workout UI state
   activeDate: todayISO(),
-  planDate: offsetDateISO(1), // Domani di default in Pianifica
+  planDate: offsetDateISO(1),
+  calYear: new Date().getFullYear(),
+  calMonth: new Date().getMonth(), // 0-11
+  copySourceDate: null,
   sessionType: 'SA',
   activeExercise: CORE_PRESETS[1].name,
   activeExerciseType: 'SA',
@@ -796,17 +799,104 @@ function repeatLastWorkout() {
   showToast(`Caricati ${uniqueEx.length} esercizi del ${lastDate}`);
 }
 
-// ==================== PLANNER & TODAY PLAN RUNNER ====================
+// ==================== PLANNER, CALENDAR, STREAK & TODAY RUNNER ====================
+const IT_MONTHS = [
+  'Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno',
+  'Luglio', 'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre',
+];
+const IT_DAYS = ['Domenica', 'Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato'];
+
+function formatDateIt(iso) {
+  const [y, m, d] = iso.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  return `${IT_DAYS[dt.getDay()]} ${d} ${IT_MONTHS[m - 1]}`;
+}
+
+function isRestDay(dateStr) {
+  return state.plans.some((p) => p.date === dateStr && (p.sessionType === 'REST' || p.exercise === '__REST__'));
+}
+
 function getPlanForDate(dateStr) {
   return state.plans
-    .filter((p) => p.date === dateStr)
+    .filter((p) => p.date === dateStr && p.sessionType !== 'REST' && p.exercise !== '__REST__')
     .sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0));
+}
+
+function getDayState(dateStr) {
+  const hasLogged = state.workouts.some((w) => w.date === dateStr);
+  if (hasLogged) return 'done';
+  if (isRestDay(dateStr)) return 'rest';
+  if (getPlanForDate(dateStr).length > 0) return 'plan';
+  return 'empty';
+}
+
+function computeStreakStats() {
+  const today = todayISO();
+  const validSet = new Set();
+  for (const w of state.workouts) {
+    if (w.date && w.date <= today) validSet.add(w.date);
+  }
+  for (const p of state.plans) {
+    if (p.date && p.date <= today && (p.sessionType === 'REST' || p.exercise === '__REST__')) {
+      validSet.add(p.date);
+    }
+  }
+
+  // Current streak: start from today if valid, else yesterday
+  let current = 0;
+  let cursor = new Date();
+  cursor.setHours(12, 0, 0, 0);
+  const toISO = (d) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+  if (!validSet.has(toISO(cursor))) {
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  while (validSet.has(toISO(cursor))) {
+    current++;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+
+  // Best streak
+  const sorted = [...validSet].sort();
+  let best = 0;
+  let run = 0;
+  let prevTime = null;
+  for (const iso of sorted) {
+    const [y, m, d] = iso.split('-').map(Number);
+    const t = new Date(y, m - 1, d, 12, 0, 0).getTime();
+    if (prevTime !== null && Math.round((t - prevTime) / 86400000) === 1) {
+      run++;
+    } else {
+      run = 1;
+    }
+    if (run > best) best = run;
+    prevTime = t;
+  }
+
+  // Month stats for currently visible calendar month
+  const prefix = `${state.calYear}-${String(state.calMonth + 1).padStart(2, '0')}-`;
+  const monthWorkoutDays = new Set(state.workouts.filter((w) => w.date && w.date.startsWith(prefix)).map((w) => w.date));
+  const monthRestDays = new Set(
+    state.plans
+      .filter((p) => p.date && p.date.startsWith(prefix) && (p.sessionType === 'REST' || p.exercise === '__REST__'))
+      .map((p) => p.date)
+  );
+
+  return { current, best, monthWorkouts: monthWorkoutDays.size, monthRest: monthRestDays.size };
 }
 
 function renderTodayPlanRunner() {
   const card = document.getElementById('todayPlanCard');
   const listEl = document.getElementById('todayPlanList');
   const items = getPlanForDate(state.activeDate);
+
+  if (isRestDay(state.activeDate) && items.length === 0) {
+    card.classList.remove('hidden');
+    document.getElementById('todayPlanTitle').textContent = '🌙 Rest Day programmato — Recupero & SNC';
+    listEl.innerHTML = '';
+    return;
+  }
 
   if (items.length === 0) {
     card.classList.add('hidden');
@@ -844,56 +934,237 @@ function renderTodayPlanRunner() {
     .join('');
 }
 
-function renderPlannerTab() {
-  document.getElementById('planDateInput').value = state.planDate;
-  const items = getPlanForDate(state.planDate);
-  document.getElementById('planDayCount').textContent = String(items.length);
+function renderCalendar() {
+  const stats = computeStreakStats();
+  document.getElementById('streakCount').textContent = String(stats.current);
+  document.getElementById('monthWorkoutsCount').textContent = String(stats.monthWorkouts);
+  document.getElementById('monthRestCount').textContent = String(stats.monthRest);
+  document.getElementById('bestStreakCount').textContent = `${stats.best}g`;
 
-  if (items.length > 0) {
-    document.getElementById('planSessionType').value = items[0].sessionType || 'SA';
-    document.getElementById('planSessionName').value = items[0].sessionName || '';
-  }
+  document.getElementById('calMonthTitle').textContent = `${IT_MONTHS[state.calMonth]} ${state.calYear}`;
 
-  const listEl = document.getElementById('planDayList');
-  if (items.length === 0) {
-    listEl.innerHTML = `<div class="empty-state">Nessun esercizio programmato per il ${state.planDate}.<br/>Premi <strong>+ AGGIUNGI ESERCIZIO</strong> per impostare la scheda!</div>`;
+  const copyBanner = document.getElementById('copyModeBanner');
+  if (state.copySourceDate) {
+    copyBanner.classList.remove('hidden');
+    document.getElementById('copySourceLabel').textContent = state.copySourceDate.slice(5);
   } else {
-    listEl.innerHTML = items
-      .map((it, idx) => {
-        const meta = [
-          `${it.targetSets} × ${it.targetValue || '—'}${it.metricType === 'sec' ? 's' : ' reps'}`,
-          it.load,
-          `Rec ${formatSecClock(it.restSec || 180)}`,
-        ]
-          .filter(Boolean)
-          .join(' · ');
-        return `<div class="plan-item-card">
-          <div class="plan-item-main">
-            <span class="plan-item-title"><span class="accent mono">${idx + 1}.</span> ${escapeHtml(it.exercise)}</span>
-            <span class="plan-item-sub mono">${escapeHtml(meta)}</span>
-            ${it.notes ? `<span class="plan-item-sub">"${escapeHtml(it.notes)}"</span>` : ''}
-          </div>
-          <div class="plan-item-actions">
-            <button type="button" class="plan-act-btn" data-plan-move="-1" data-plan-id="${escapeHtml(it.id)}" title="Su">↑</button>
-            <button type="button" class="plan-act-btn" data-plan-move="1" data-plan-id="${escapeHtml(it.id)}" title="Giù">↓</button>
-            <button type="button" class="plan-act-btn" data-plan-edit="${escapeHtml(it.id)}" title="Modifica">✎</button>
-            <button type="button" class="plan-act-btn" data-plan-del="${escapeHtml(it.id)}" title="Elimina">✕</button>
-          </div>
-        </div>`;
-      })
-      .join('');
+    copyBanner.classList.add('hidden');
   }
 
-  // All planned sessions grouped by date
+  const firstDay = new Date(state.calYear, state.calMonth, 1);
+  const startOffset = (firstDay.getDay() + 6) % 7; // Monday = 0
+  const daysInMonth = new Date(state.calYear, state.calMonth + 1, 0).getDate();
+  const today = todayISO();
+
+  let html = '';
+  for (let i = 0; i < startOffset; i++) {
+    html += `<div class="cal-cell empty"></div>`;
+  }
+
+  for (let day = 1; day <= daysInMonth; day++) {
+    const iso = `${state.calYear}-${String(state.calMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    const st = getDayState(iso);
+    const isToday = iso === today ? 'today' : '';
+    let tag = '';
+    if (st === 'done') tag = '✓';
+    else if (st === 'rest') tag = '🌙';
+    else if (st === 'plan') {
+      const p = getPlanForDate(iso)[0];
+      tag = (p && p.sessionType) || '•';
+    }
+    html += `<button type="button" class="cal-cell state-${st} ${isToday}" data-cal-date="${iso}">
+      <span class="cal-day-num mono">${day}</span>
+      <span class="cal-day-tag">${escapeHtml(tag)}</span>
+    </button>`;
+  }
+
+  document.getElementById('calGrid').innerHTML = html;
+}
+
+function renderDayDetailModal() {
+  const dateStr = state.planDate;
+  const st = getDayState(dateStr);
+  const rest = isRestDay(dateStr);
+  const items = getPlanForDate(dateStr);
+  const logged = state.workouts.filter((w) => w.date === dateStr);
+
+  document.getElementById('dayModalTitle').textContent = formatDateIt(dateStr);
+  const badge = document.getElementById('dayModalStatusBadge');
+  if (st === 'done') {
+    badge.textContent = 'COMPLETATO';
+    badge.className = 'status-badge status-pub';
+  } else if (st === 'rest') {
+    badge.textContent = 'REST DAY';
+    badge.className = 'status-badge status-plan';
+  } else if (st === 'plan') {
+    badge.textContent = 'PIANIFICATO';
+    badge.className = 'status-badge status-wip';
+  } else {
+    badge.textContent = 'LIBERO';
+    badge.className = 'status-badge status-plan';
+  }
+
+  document.getElementById('dayRestNotice').classList.toggle('hidden', !rest);
+  document.getElementById('dayPlanControls').classList.toggle('hidden', rest);
+
+  if (!rest) {
+    document.getElementById('planDayCount').textContent = String(items.length);
+    if (items.length > 0) {
+      document.getElementById('planSessionType').value = items[0].sessionType || 'SA';
+      document.getElementById('planSessionName').value = items[0].sessionName || '';
+    } else {
+      document.getElementById('planSessionName').value = '';
+    }
+
+    const listEl = document.getElementById('planDayList');
+    if (items.length === 0) {
+      listEl.innerHTML = `<div class="empty-state">Nessun esercizio in programma.<br/>Premi <strong>+ Esercizio</strong> o segna <strong>🌙 Rest Day</strong>.</div>`;
+    } else {
+      listEl.innerHTML = items
+        .map((it, idx) => {
+          const meta = [
+            `${it.targetSets} × ${it.targetValue || '—'}${it.metricType === 'sec' ? 's' : ' reps'}`,
+            it.load,
+            `Rec ${formatSecClock(it.restSec || 180)}`,
+          ]
+            .filter(Boolean)
+            .join(' · ');
+          return `<div class="plan-item-card">
+            <div class="plan-item-main">
+              <span class="plan-item-title"><span class="accent mono">${idx + 1}.</span> ${escapeHtml(it.exercise)}</span>
+              <span class="plan-item-sub mono">${escapeHtml(meta)}</span>
+              ${it.notes ? `<span class="plan-item-sub">"${escapeHtml(it.notes)}"</span>` : ''}
+            </div>
+            <div class="plan-item-actions">
+              <button type="button" class="plan-act-btn" data-plan-move="-1" data-plan-id="${escapeHtml(it.id)}" title="Su">↑</button>
+              <button type="button" class="plan-act-btn" data-plan-move="1" data-plan-id="${escapeHtml(it.id)}" title="Giù">↓</button>
+              <button type="button" class="plan-act-btn" data-plan-edit="${escapeHtml(it.id)}" title="Modifica">✎</button>
+              <button type="button" class="plan-act-btn" data-plan-del="${escapeHtml(it.id)}" title="Elimina">✕</button>
+            </div>
+          </div>`;
+        })
+        .join('');
+    }
+  }
+
+  // Logged sets summary if present
+  const logBlock = document.getElementById('dayLoggedBlock');
+  if (logged.length > 0) {
+    logBlock.classList.remove('hidden');
+    const byEx = new Map();
+    for (const s of logged) {
+      if (!byEx.has(s.exercise)) byEx.set(s.exercise, []);
+      byEx.get(s.exercise).push(s);
+    }
+    let html = '';
+    for (const [ex, sets] of byEx.entries()) {
+      const vals = sets.map((s) => `${s.value}${s.metricType === 'sec' ? 's' : 'r'}`).join(', ');
+      html += `<div class="history-card"><strong>${escapeHtml(ex)}</strong> (${sets.length} serie) · <span class="mono">${escapeHtml(vals)}</span></div>`;
+    }
+    document.getElementById('dayLoggedList').innerHTML = html;
+  } else {
+    logBlock.classList.add('hidden');
+  }
+}
+
+function openDayDetailModal(dateStr) {
+  state.planDate = dateStr;
+  renderDayDetailModal();
+  openModal('dayDetailModal');
+}
+
+function setRestDay(dateStr, enable) {
+  const restId = `rest_${dateStr}`;
+  if (enable) {
+    // Rimuovi eventuali esercizi pianificati quel giorno e imposta REST
+    const existingItems = getPlanForDate(dateStr);
+    existingItems.forEach((it) => enqueueAndSync('deletePlanItem', { id: it.id }));
+    state.plans = state.plans.filter((p) => p.date !== dateStr);
+
+    const restEntry = {
+      id: restId,
+      date: dateStr,
+      sessionName: 'Rest Day',
+      sessionType: 'REST',
+      order: 1,
+      exercise: '__REST__',
+      targetSets: 0,
+      metricType: 'sec',
+      targetValue: '',
+      load: '',
+      restSec: 0,
+      notes: 'Giorno di riposo',
+      completed: true,
+    };
+    state.plans.push(restEntry);
+    saveJSON(STORAGE_KEYS.PLANS, state.plans);
+    enqueueAndSync('upsertPlanItem', restEntry);
+    showToast(`🌙 ${dateStr} segnato come Rest Day`);
+  } else {
+    const restItems = state.plans.filter((p) => p.date === dateStr && (p.sessionType === 'REST' || p.exercise === '__REST__'));
+    restItems.forEach((it) => enqueueAndSync('deletePlanItem', { id: it.id }));
+    state.plans = state.plans.filter((p) => !(p.date === dateStr && (p.sessionType === 'REST' || p.exercise === '__REST__')));
+    saveJSON(STORAGE_KEYS.PLANS, state.plans);
+    showToast('Rest Day rimosso');
+  }
+  renderPlannerTab();
+  renderDayDetailModal();
+  renderTodayPlanRunner();
+}
+
+function pasteCopiedSessionTo(destDate) {
+  const srcDate = state.copySourceDate;
+  if (!srcDate || srcDate === destDate) {
+    showToast('Scegli una data diversa da quella di partenza');
+    return;
+  }
+  if (isRestDay(srcDate)) {
+    setRestDay(destDate, true);
+    return;
+  }
+  const srcItems = getPlanForDate(srcDate);
+  if (srcItems.length === 0) {
+    showToast('Nessun esercizio da copiare');
+    return;
+  }
+  // Rimuovi eventuale Rest Day sulla destinazione
+  if (isRestDay(destDate)) {
+    const restItems = state.plans.filter((p) => p.date === destDate && (p.sessionType === 'REST' || p.exercise === '__REST__'));
+    restItems.forEach((it) => enqueueAndSync('deletePlanItem', { id: it.id }));
+    state.plans = state.plans.filter((p) => !(p.date === destDate && (p.sessionType === 'REST' || p.exercise === '__REST__')));
+  }
+  const existingCount = getPlanForDate(destDate).length;
+  srcItems.forEach((it, idx) => {
+    const copy = {
+      ...it,
+      id: `plan_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
+      date: destDate,
+      order: existingCount + idx + 1,
+      completed: false,
+    };
+    state.plans.push(copy);
+    enqueueAndSync('upsertPlanItem', copy);
+  });
+  saveJSON(STORAGE_KEYS.PLANS, state.plans);
+  renderPlannerTab();
+  renderTodayPlanRunner();
+  showToast(`Sessione copiata sul ${destDate} ✓`);
+}
+
+function renderPlannerTab() {
+  renderCalendar();
+
+  // Upcoming planned sessions (excluding REST)
   const upEl = document.getElementById('upcomingPlansList');
   const byDate = new Map();
   for (const p of state.plans) {
+    if (p.sessionType === 'REST' || p.exercise === '__REST__') continue;
     if (!byDate.has(p.date)) byDate.set(p.date, []);
     byDate.get(p.date).push(p);
   }
-  const dates = [...byDate.keys()].sort().reverse();
+  const dates = [...byDate.keys()].sort().reverse().slice(0, 12);
   if (dates.length === 0) {
-    upEl.innerHTML = `<div class="empty-state">Le sessioni che programmi qui (o che pianifichiamo insieme sul Google Sheet) appariranno qui.</div>`;
+    upEl.innerHTML = `<div class="empty-state">Tocca qualsiasi giorno sul calendario sopra per programmare un allenamento o un Rest Day.</div>`;
     return;
   }
   upEl.innerHTML = dates
@@ -1006,6 +1277,7 @@ function movePlanItem(id, delta) {
   enqueueAndSync('upsertPlanItem', a);
   enqueueAndSync('upsertPlanItem', b);
   renderPlannerTab();
+  renderDayDetailModal();
   renderTodayPlanRunner();
 }
 
@@ -1014,34 +1286,21 @@ function deletePlanItem(id) {
   saveJSON(STORAGE_KEYS.PLANS, state.plans);
   enqueueAndSync('deletePlanItem', { id });
   renderPlannerTab();
+  renderDayDetailModal();
   renderTodayPlanRunner();
   showToast('Esercizio rimosso dal piano');
 }
 
-function duplicatePlanToAnotherDate() {
+function startCopyModeFromCurrentDay() {
   const items = getPlanForDate(state.planDate);
-  if (items.length === 0) {
-    showToast('Nessun esercizio da duplicare in questa data');
+  if (items.length === 0 && !isRestDay(state.planDate)) {
+    showToast('Nessun esercizio da duplicare in questo giorno');
     return;
   }
-  const suggested = offsetDateISO(7);
-  const dest = window.prompt('In quale data vuoi copiare questa sessione? (YYYY-MM-DD)', suggested);
-  if (!dest || !/^\d{4}-\d{2}-\d{2}$/.test(dest.trim())) return;
-  const destDate = dest.trim();
-  items.forEach((it, idx) => {
-    const copy = {
-      ...it,
-      id: `plan_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
-      date: destDate,
-      completed: false,
-    };
-    state.plans.push(copy);
-    enqueueAndSync('upsertPlanItem', copy);
-  });
-  saveJSON(STORAGE_KEYS.PLANS, state.plans);
-  state.planDate = destDate;
-  renderPlannerTab();
-  showToast(`Sessione duplicata sul ${destDate} ✓`);
+  state.copySourceDate = state.planDate;
+  closeModal('dayDetailModal');
+  renderCalendar();
+  showToast('Modalità copia attiva: tocca i giorni sul calendario!');
 }
 
 // ==================== SOCIAL TAB ====================
@@ -1400,8 +1659,8 @@ function initEvents() {
 
   // Today Plan Runner (inside Workouts tab)
   document.getElementById('btnEditTodayPlan').addEventListener('click', () => {
-    state.planDate = state.activeDate;
     switchTab('plan');
+    openDayDetailModal(state.activeDate);
   });
   document.getElementById('todayPlanList').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-run-plan-id]');
@@ -1521,23 +1780,45 @@ function initEvents() {
     if (btn) deleteSet(btn.dataset.delSet);
   });
 
-  // ==================== PLANNER EVENTS ====================
-  document.querySelectorAll('[data-plan-day]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('[data-plan-day]').forEach((b) => b.classList.toggle('active', b === btn));
-      state.planDate = offsetDateISO(Number(btn.dataset.planDay));
-      renderPlannerTab();
-    });
+  // ==================== PLANNER & CALENDAR EVENTS ====================
+  document.getElementById('btnCalPrev').addEventListener('click', () => {
+    state.calMonth--;
+    if (state.calMonth < 0) {
+      state.calMonth = 11;
+      state.calYear--;
+    }
+    renderCalendar();
   });
 
-  document.getElementById('planDateInput').addEventListener('change', (e) => {
-    state.planDate = e.target.value || todayISO();
-    document.querySelectorAll('[data-plan-day]').forEach((b) => b.classList.remove('active'));
-    renderPlannerTab();
+  document.getElementById('btnCalNext').addEventListener('click', () => {
+    state.calMonth++;
+    if (state.calMonth > 11) {
+      state.calMonth = 0;
+      state.calYear++;
+    }
+    renderCalendar();
   });
 
+  document.getElementById('calGrid').addEventListener('click', (e) => {
+    const cell = e.target.closest('[data-cal-date]');
+    if (!cell) return;
+    const dateStr = cell.dataset.calDate;
+    if (state.copySourceDate) {
+      pasteCopiedSessionTo(dateStr);
+    } else {
+      openDayDetailModal(dateStr);
+    }
+  });
+
+  document.getElementById('btnExitCopyMode').addEventListener('click', () => {
+    state.copySourceDate = null;
+    renderCalendar();
+  });
+
+  document.getElementById('btnToggleRestDay').addEventListener('click', () => setRestDay(state.planDate, true));
+  document.getElementById('btnRemoveRestDay').addEventListener('click', () => setRestDay(state.planDate, false));
   document.getElementById('btnAddPlanEx').addEventListener('click', () => openPlanItemEditor(null));
-  document.getElementById('btnDuplicatePlan').addEventListener('click', duplicatePlanToAnotherDate);
+  document.getElementById('btnDuplicatePlan').addEventListener('click', startCopyModeFromCurrentDay);
 
   document.getElementById('btnStartPlannedWorkout').addEventListener('click', () => {
     state.activeDate = state.planDate;
@@ -1555,6 +1836,7 @@ function initEvents() {
         notes: items[0].notes,
       });
     }
+    closeModal('dayDetailModal');
     switchTab('workouts');
     renderTodayLog();
     showToast(`Sessione del ${state.activeDate} pronta in palestra!`);
@@ -1578,10 +1860,7 @@ function initEvents() {
   document.getElementById('upcomingPlansList').addEventListener('click', (e) => {
     const card = e.target.closest('[data-open-plan-date]');
     if (!card) return;
-    state.planDate = card.dataset.openPlanDate;
-    document.querySelectorAll('[data-plan-day]').forEach((b) => b.classList.remove('active'));
-    renderPlannerTab();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    openDayDetailModal(card.dataset.openPlanDate);
   });
 
   document.getElementById('planPresetChips').addEventListener('click', (e) => {
@@ -1677,6 +1956,7 @@ function initEvents() {
     enqueueAndSync('upsertPlanItem', entry);
     closeModal('planItemModal');
     renderPlannerTab();
+    renderDayDetailModal();
     renderTodayPlanRunner();
     showToast('Esercizio salvato nel piano ✓');
   });

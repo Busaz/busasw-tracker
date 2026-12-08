@@ -289,47 +289,61 @@
 
       <!-- ==================== TAB 2: PIANIFICA ALLENAMENTI ==================== -->
       <section id="tab-plan" class="tab-panel">
-        <div class="card planner-header-card">
-          <div class="section-head no-margin">
-            <span class="section-label">PROGRAMMA SESSIONE</span>
-            <div class="quick-pills">
-              <button type="button" class="pill" data-plan-day="0">Oggi</button>
-              <button type="button" class="pill active" data-plan-day="1">Domani</button>
-              <button type="button" class="pill" data-plan-day="2">+2gg</button>
+        <!-- Smart Daily Streak Card -->
+        <div class="card streak-card">
+          <div class="streak-main">
+            <div class="streak-flame">🔥</div>
+            <div>
+              <div class="streak-num mono"><span id="streakCount">0</span> <span class="streak-unit">giorni</span></div>
+              <div class="streak-sub">Streak intelligente (Allenamenti + Rest Day)</div>
             </div>
           </div>
-          <div class="form-row-2">
-            <div>
-              <label class="field-label">DATA</label>
-              <input type="date" id="planDateInput" class="text-input mono" />
+          <div class="streak-stats">
+            <div class="streak-mini">
+              <span class="kpi-label">MESE</span>
+              <span id="monthWorkoutsCount" class="mono">0</span>
             </div>
-            <div>
-              <label class="field-label">TIPO GIORNATA</label>
-              <select id="planSessionType" class="text-input">
-                <option value="SA">SA (Braccia Tese)</option>
-                <option value="BA">BA (Braccia Piegate)</option>
-                <option value="Mix">Mix / Skill</option>
-              </select>
+            <div class="streak-mini">
+              <span class="kpi-label">REST</span>
+              <span id="monthRestCount" class="mono">0</span>
+            </div>
+            <div class="streak-mini">
+              <span class="kpi-label">RECORD</span>
+              <span id="bestStreakCount" class="mono">0g</span>
             </div>
           </div>
+        </div>
+
+        <!-- Copy Mode Active Banner -->
+        <div id="copyModeBanner" class="copy-banner hidden">
           <div>
-            <label class="field-label">NOME SESSIONE (OPZIONALE)</label>
-            <input type="text" id="planSessionName" class="text-input" placeholder="es. G1 — Planche & Front Lever (SA)" />
+            <strong>MODALITÀ COPIA</strong> (<span id="copySourceLabel"></span>)<br />
+            <span class="muted-text">Tocca uno o più giorni sul calendario per incollare la sessione</span>
           </div>
-          <div class="planner-actions-row">
-            <button type="button" id="btnAddPlanEx" class="btn-primary btn-lg">+ AGGIUNGI ESERCIZIO</button>
-            <button type="button" id="btnStartPlannedWorkout" class="btn-save btn-lg">▶ AVVIA</button>
+          <button type="button" id="btnExitCopyMode" class="btn-primary-sm">Fine</button>
+        </div>
+
+        <!-- Monthly Interactive Calendar -->
+        <div class="card calendar-card">
+          <div class="cal-header">
+            <button type="button" id="btnCalPrev" class="icon-btn" aria-label="Mese precedente">‹</button>
+            <div class="cal-month-title" id="calMonthTitle">Dicembre 2026</div>
+            <button type="button" id="btnCalNext" class="icon-btn" aria-label="Mese successivo">›</button>
+          </div>
+          <div class="cal-weekdays">
+            <span>Lun</span><span>Mar</span><span>Mer</span><span>Gio</span><span>Ven</span><span>Sab</span><span>Dom</span>
+          </div>
+          <div id="calGrid" class="cal-grid"></div>
+          <div class="cal-legend">
+            <span><i class="dot dot-done"></i> Fatto</span>
+            <span><i class="dot dot-plan"></i> Pianificato</span>
+            <span><i class="dot dot-rest"></i> Rest Day</span>
+            <span><i class="dot dot-empty"></i> Libero</span>
           </div>
         </div>
 
         <div class="section-head">
-          <span class="section-label">ESERCIZI IN PROGRAMMA (<span id="planDayCount">0</span>)</span>
-          <button type="button" id="btnDuplicatePlan" class="link-btn">⧉ Duplica su altra data</button>
-        </div>
-        <div id="planDayList" class="plan-list"></div>
-
-        <div class="section-head">
-          <span class="section-label">TUTTE LE SESSIONI PROGRAMMATE</span>
+          <span class="section-label">PROSSIME SESSIONI PROGRAMMATE</span>
         </div>
         <div id="upcomingPlansList" class="social-list"></div>
       </section>
@@ -513,6 +527,67 @@
         <button type="button" class="pill" data-etype="BA">BA (Braccia Piegate)</button>
       </div>
       <div id="exerciseResultsList" class="modal-list"></div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: DAY DETAIL SHEET (CALENDAR TAP) ==================== -->
+  <div id="dayDetailModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <div>
+          <span id="dayModalStatusBadge" class="status-badge status-plan">LIBERO</span>
+          <h3 id="dayModalTitle" style="margin-top:4px;">Martedì 8 Dicembre</h3>
+        </div>
+        <button type="button" class="icon-btn" data-close-modal="dayDetailModal">✕</button>
+      </div>
+
+      <!-- Rest Day Toggle Banner -->
+      <div id="dayRestNotice" class="rest-day-card hidden">
+        <div>
+          <strong>🌙 Giorno di Riposo (Rest Day)</strong>
+          <div class="muted-text">Mantiene attiva la streak e protegge tendini e SNC.</div>
+        </div>
+        <button type="button" id="btnRemoveRestDay" class="chip-sm danger">Rimuovi</button>
+      </div>
+
+      <!-- Session Metadata (hidden when Rest Day) -->
+      <div id="dayPlanControls" class="modal-form">
+        <div class="form-row-2">
+          <div>
+            <label class="field-label">TIPO GIORNATA</label>
+            <select id="planSessionType" class="text-input">
+              <option value="SA">SA (Braccia Tese)</option>
+              <option value="BA">BA (Braccia Piegate)</option>
+              <option value="Mix">Mix / Skill</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label">NOME SESSIONE</label>
+            <input type="text" id="planSessionName" class="text-input" placeholder="es. G1 Planche & FL" />
+          </div>
+        </div>
+
+        <div class="day-quick-actions">
+          <button type="button" id="btnAddPlanEx" class="btn-primary btn-md">+ Esercizio</button>
+          <button type="button" id="btnToggleRestDay" class="btn-ghost-md">🌙 Rest Day</button>
+          <button type="button" id="btnDuplicatePlan" class="btn-ghost-md">⧉ Duplica</button>
+          <button type="button" id="btnStartPlannedWorkout" class="btn-save btn-md">▶ Avvia</button>
+        </div>
+
+        <div class="section-head" style="margin-top:4px;margin-bottom:2px;">
+          <span class="section-label">PIANO DEL GIORNO (<span id="planDayCount">0</span>)</span>
+        </div>
+        <div id="planDayList" class="plan-list"></div>
+      </div>
+
+      <!-- Logged Sets Summary (shown if workout was already logged on this date) -->
+      <div id="dayLoggedBlock" class="hidden">
+        <hr class="divider" />
+        <div class="section-head" style="margin-bottom:6px;">
+          <span class="section-label" style="color:var(--green);">ALLENAMENTO REGISTRATO</span>
+        </div>
+        <div id="dayLoggedList" class="history-list"></div>
+      </div>
     </div>
   </div>
 
