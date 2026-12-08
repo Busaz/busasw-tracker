@@ -415,13 +415,32 @@ function applyRoleAndProfileUI() {
     const badge = document.getElementById('pendingExBadge');
     badge.textContent = String(pendingTotal);
     badge.classList.toggle('hidden', pendingTotal === 0);
+    const dPend = document.getElementById('drawerPendingBadge');
+    if (dPend) {
+      dPend.textContent = String(pendingTotal);
+      dPend.classList.toggle('hidden', pendingTotal === 0);
+    }
   }
 
-  // Friend request notification badge
+  // Drawer profile & notification dot
   const incomingReqs = state.friendships.filter((f) => f.addressee_id === state.user.id && f.status === 'pending');
   const frBadge = document.getElementById('friendReqBadge');
   frBadge.textContent = String(incomingReqs.length);
   frBadge.classList.toggle('hidden', incomingReqs.length === 0);
+
+  const pendingCoach = isCoach() ? state.pendingExercises.length + state.pendingCombos.length : 0;
+  const totalNotifs = incomingReqs.length + pendingCoach;
+  const drawerDot = document.getElementById('drawerNotifDot');
+  if (drawerDot) {
+    drawerDot.textContent = String(totalNotifs);
+    drawerDot.classList.toggle('hidden', totalNotifs === 0);
+  }
+  const drawerCoachBtn = document.getElementById('btnDrawerCoach');
+  if (drawerCoachBtn) drawerCoachBtn.classList.toggle('hidden', !isCoach());
+  const dName = document.getElementById('drawerUserName');
+  if (dName && state.profile) dName.textContent = state.profile.display_name || 'Atleta';
+  const dRank = document.getElementById('drawerRankBadge');
+  if (dRank && state.profile) dRank.textContent = `LIVELLO: ${computeAthleteRank(state.profile.prs || {})}`;
 
   // Coach viewing another athlete notice
   const viewingOther = isViewingOther();
@@ -2373,8 +2392,26 @@ function initEvents() {
     }
   });
 
+  // Side Menu Drawer
+  const closeDrawer = () => document.getElementById('sideDrawerBackdrop').classList.add('hidden');
+  document.getElementById('btnOpenDrawer').addEventListener('click', () => {
+    applyRoleAndProfileUI();
+    document.getElementById('sideDrawerBackdrop').classList.remove('hidden');
+  });
+  document.getElementById('btnCloseDrawer').addEventListener('click', closeDrawer);
+  document.getElementById('sideDrawerBackdrop').addEventListener('click', (e) => {
+    if (e.target.id === 'sideDrawerBackdrop') closeDrawer();
+  });
+  document.getElementById('btnDrawerCoach').addEventListener('click', () => {
+    closeDrawer();
+    openCoachPanel();
+  });
+
   // PR Profile Modal Events
-  document.getElementById('btnOpenPRs').addEventListener('click', openPRModal);
+  document.getElementById('btnOpenPRs').addEventListener('click', () => {
+    closeDrawer();
+    openPRModal();
+  });
   document.getElementById('prSkillsList').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-pr-toggle]');
     if (!btn) return;
@@ -2415,6 +2452,7 @@ function initEvents() {
 
   // Combos & Endurance Circuits Events
   const openComboForWorkout = () => {
+    document.getElementById('sideDrawerBackdrop').classList.add('hidden');
     state.comboModalTarget = 'workout';
     state.comboTab = 'combo';
     renderComboModal();
@@ -2509,6 +2547,7 @@ function initEvents() {
 
   // Friends Events
   document.getElementById('btnOpenFriends').addEventListener('click', async () => {
+    document.getElementById('sideDrawerBackdrop').classList.add('hidden');
     openModal('friendsModal');
     await renderFriendsModal();
   });
@@ -2974,6 +3013,7 @@ function initEvents() {
   // Settings & Sync
   document.getElementById('btnSync').addEventListener('click', () => loadUserData(false));
   document.getElementById('btnSettings').addEventListener('click', () => {
+    document.getElementById('sideDrawerBackdrop').classList.add('hidden');
     const p = state.profile || {};
     const labels = Array.isArray(p.pain_labels) && p.pain_labels.length >= 2 ? p.pain_labels : ['Fastidio / Dolore', 'Spalla / Gomito'];
     document.getElementById('settingsAccountInfo').textContent = `${p.email || ''} (${p.role === 'coach' ? 'Coach' : 'Atleta'})`;
