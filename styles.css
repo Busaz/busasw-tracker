@@ -1783,6 +1783,160 @@ select.text-input {
   color: #E9D5FF;
 }
 
+/* ==================== v17 1-TO-1 FRIENDS CHAT ==================== */
+.chat-sheet {
+  display: flex;
+  flex-direction: column;
+  height: min(86dvh, 680px);
+  max-height: 90dvh;
+  padding-bottom: calc(12px + var(--safe-bottom));
+}
+
+.chat-head {
+  flex-shrink: 0;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.chat-messages {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 2px;
+}
+
+.chat-bubble {
+  max-width: 86%;
+  padding: 10px 13px;
+  border-radius: 15px;
+  font-size: 13.5px;
+  line-height: 1.4;
+  word-wrap: break-word;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.chat-bubble.me {
+  align-self: flex-end;
+  background: rgba(220, 38, 38, 0.18);
+  border: 1px solid rgba(220, 38, 38, 0.42);
+  border-bottom-right-radius: 4px;
+}
+
+.chat-bubble.them {
+  align-self: flex-start;
+  background: var(--surface-2);
+  border: 1px solid var(--hairline);
+  border-bottom-left-radius: 4px;
+}
+
+.chat-time {
+  font-size: 10px;
+  color: var(--text-3);
+  align-self: flex-end;
+}
+
+.chat-shared-card {
+  background: #08080A;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 215px;
+}
+
+.chat-shared-title {
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.chat-shared-meta {
+  font-size: 11.5px;
+  color: var(--text-2);
+  line-height: 1.35;
+}
+
+.chat-shared-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 2px;
+  flex-wrap: wrap;
+}
+
+.chat-share-panel {
+  flex-shrink: 0;
+  background: #0A0A0D;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 14px;
+  padding: 10px;
+  margin-bottom: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 230px;
+}
+
+.chat-share-list {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 140px;
+}
+
+.chat-share-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: 11px;
+  padding: 9px 11px;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.chat-share-item:active {
+  border-color: var(--accent);
+}
+
+.chat-input-bar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--hairline);
+}
+
+.chat-input-bar .text-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.chat-plus-btn {
+  font-size: 20px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.friend-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
 /* ==================== TOAST ==================== */
 .toast {
   position: fixed;

@@ -26,6 +26,11 @@ const state = {
   pendingCombos: [],
   friendships: [],
   friendsSubTab: 'friends',
+  unreadBySender: {},
+  chatFriend: null,
+  chatMessages: [],
+  chatShareTab: 'combos',
+  chatChannel: null,
   prCat: 'static',
   doesFreestyleDraft: null,
   lbCat: 'general',
@@ -391,15 +396,22 @@ async function loadUserData(silent = false) {
       }));
     }
 
-    // 3b. Combos & Endurance Circuits + Friendships
-    const [ccRes, frRes] = await Promise.all([
+    // 3b. Combos & Endurance Circuits + Friendships + Unread Chat Counts
+    const [ccRes, frRes, unreadRes] = await Promise.all([
       sb.from('combos_circuits').select('*').order('created_at', { ascending: false }),
       sb.from('friendships').select('*'),
+      sb.from('friend_messages').select('sender_id').eq('receiver_id', state.user.id).is('read_at', null),
     ]);
     const allCC = ccRes.data || [];
     state.pendingCombos = isCoach() ? allCC.filter((c) => c.kind === 'combo' && c.status === 'pending') : [];
     state.combos = allCC.filter((c) => c.is_global || c.created_by === state.user.id);
     state.friendships = frRes.data || [];
+    const unreadMap = {};
+    for (const row of unreadRes.data || []) {
+      unreadMap[row.sender_id] = (unreadMap[row.sender_id] || 0) + 1;
+    }
+    state.unreadBySender = unreadMap;
+    subscribeChatRealtime();
 
     // 4. Workouts, Plans & Coach Feedback for currently viewed user
     await loadViewedUserRecords();
@@ -472,21 +484,23 @@ function applyRoleAndProfileUI() {
     }
   }
 
-  // Drawer profile & notification dot
+  // Drawer profile & notification dot (friend requests + unread chat messages)
   const incomingReqs = state.friendships.filter((f) => f.addressee_id === state.user.id && f.status === 'pending');
+  const unreadTotal = Object.values(state.unreadBySender || {}).reduce((a, b) => a + (Number(b) || 0), 0);
+  const friendNotifs = incomingReqs.length + unreadTotal;
   const frBadge = document.getElementById('friendReqBadge');
   if (frBadge) {
-    frBadge.textContent = String(incomingReqs.length);
-    frBadge.classList.toggle('hidden', incomingReqs.length === 0);
+    frBadge.textContent = String(friendNotifs);
+    frBadge.classList.toggle('hidden', friendNotifs === 0);
   }
   const navFrDot = document.getElementById('navFriendDot');
   if (navFrDot) {
-    navFrDot.textContent = String(incomingReqs.length);
-    navFrDot.classList.toggle('hidden', incomingReqs.length === 0);
+    navFrDot.textContent = String(friendNotifs);
+    navFrDot.classList.toggle('hidden', friendNotifs === 0);
   }
 
   const pendingCoach = isCoach() ? state.pendingExercises.length + state.pendingCombos.length : 0;
-  const totalNotifs = incomingReqs.length + pendingCoach;
+  const totalNotifs = friendNotifs + pendingCoach;
   const drawerDot = document.getElementById('drawerNotifDot');
   if (drawerDot) {
     drawerDot.textContent = String(totalNotifs);
@@ -497,7 +511,7 @@ function applyRoleAndProfileUI() {
   const dName = document.getElementById('drawerUserName');
   if (dName && state.profile) dName.textContent = state.profile.display_name || 'Atleta';
   const dRank = document.getElementById('drawerRankBadge');
-  if (dRank && state.profile) dRank.textContent = `LIVELLO: ${computeAthleteRank(state.profile.prs || {})}`;
+  if (dRank && state.profile) dRank.textContent = `${L('pr_level_prefix')} ${computeAthleteRank(state.profile.prs || {})}`;
 
   // Coach viewing another athlete notice
   const viewingOther = isViewingOther();
@@ -2378,9 +2392,15 @@ async function renderFriendsTab() {
         const otherId = f.requester_id === myId ? f.addressee_id : f.requester_id;
         const u = peopleMap.get(otherId) || { display_name: 'Athlete', prs: {} };
         const rank = computeAthleteRank(u.prs || {});
+        const unread = Number((state.unreadBySender || {})[otherId]) || 0;
         return `<div class="athlete-row">
           <div><strong>${escapeHtml(u.display_name)}</strong> <span class="badge-sa">${rank}</span></div>
-          <button type="button" class="btn-ghost-sm" data-view-friend="${otherId}">${escapeHtml(L('view_pr_btn'))}</button>
+          <div class="friend-row-actions">
+            <button type="button" class="btn-primary-sm" data-chat-friend="${otherId}" data-chat-name="${escapeHtml(u.display_name)}" data-chat-rank="${escapeHtml(rank)}">
+              ${escapeHtml(L('chat_btn'))}${unread > 0 ? ` (${unread})` : ''}
+            </button>
+            <button type="button" class="btn-ghost-sm" data-view-friend="${otherId}">${escapeHtml(L('view_pr_btn'))}</button>
+          </div>
         </div>`;
       })
       .join('');
@@ -2545,6 +2565,351 @@ async function openFriendPublicProfile(targetId) {
     fsWrap.classList.add('hidden');
   }
   openModal('friendProfileModal');
+}
+
+// ==================== 1-TO-1 FRIENDS CHAT & SHARING (v17) ====================
+function subscribeChatRealtime() {
+  if (!sb || !state.user || state.chatChannel) return;
+  try {
+    state.chatChannel = sb
+      .channel(`fm_${state.user.id}`)
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'friend_messages', filter: `receiver_id=eq.${state.user.id}` },
+        async (payload) => {
+          const msg = payload.new;
+          if (!msg) return;
+          const chatOpen =
+            !document.getElementById('chatModal').classList.contains('hidden') &&
+            state.chatFriend &&
+            state.chatFriend.id === msg.sender_id;
+
+          if (chatOpen) {
+            if (!state.chatMessages.some((m) => m.id === msg.id)) {
+              state.chatMessages.push(msg);
+              renderChatMessages(true);
+            }
+            await sb.from('friend_messages').update({ read_at: new Date().toISOString() }).eq('id', msg.id);
+          } else {
+            state.unreadBySender[msg.sender_id] = (state.unreadBySender[msg.sender_id] || 0) + 1;
+            applyRoleAndProfileUI();
+            if (document.getElementById('tab-friends').classList.contains('active')) renderFriendsTab();
+            playBeep(940, 0.08, 1);
+            showToast(`${L('chat_new_msg_from')}...`);
+          }
+        }
+      )
+      .subscribe();
+  } catch {}
+}
+
+function formatChatTime(iso) {
+  try {
+    const d = new Date(iso);
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  } catch {
+    return '';
+  }
+}
+
+async function openFriendChat(friendId, friendName, friendRank = 'BASE') {
+  state.chatFriend = { id: friendId, name: friendName || 'Athlete', rank: friendRank || 'BASE' };
+  state.chatMessages = [];
+  document.getElementById('chatFriendName').textContent = state.chatFriend.name;
+  document.getElementById('chatFriendRank').textContent = `${L('pr_level_prefix')} ${state.chatFriend.rank}`;
+  document.getElementById('chatSharePanel').classList.add('hidden');
+  document.getElementById('chatMessagesList').innerHTML = `<div class="muted-text" style="text-align:center;padding:24px 0;">...</div>`;
+  openModal('chatModal');
+
+  const myId = state.user.id;
+  const { data } = await sb
+    .from('friend_messages')
+    .select('*')
+    .or(`and(sender_id.eq.${myId},receiver_id.eq.${friendId}),and(sender_id.eq.${friendId},receiver_id.eq.${myId})`)
+    .order('created_at', { ascending: false })
+    .limit(80);
+
+  state.chatMessages = (data || []).reverse();
+  renderChatMessages(true);
+
+  // Mark incoming messages as read
+  if ((state.unreadBySender || {})[friendId] || state.chatMessages.some((m) => m.sender_id === friendId && !m.read_at)) {
+    await sb
+      .from('friend_messages')
+      .update({ read_at: new Date().toISOString() })
+      .eq('sender_id', friendId)
+      .eq('receiver_id', myId)
+      .is('read_at', null);
+    delete state.unreadBySender[friendId];
+    applyRoleAndProfileUI();
+    if (document.getElementById('tab-friends').classList.contains('active')) renderFriendsTab();
+  }
+}
+
+function renderChatMessages(scrollBottom = false) {
+  const listEl = document.getElementById('chatMessagesList');
+  const myId = state.user.id;
+  if (state.chatMessages.length === 0) {
+    listEl.innerHTML = `<div class="empty-state">${escapeHtml(L('chat_empty'))}</div>`;
+    return;
+  }
+
+  listEl.innerHTML = state.chatMessages
+    .map((m, idx) => {
+      const isMe = m.sender_id === myId;
+      let inner = '';
+      if (m.msg_type === 'combo' && m.payload) {
+        const p = m.payload;
+        const isCircuit = p.kind === 'circuit';
+        const stepsStr = (p.steps || [])
+          .map((s) => `${s.value}${s.metric === 'sec' ? 's' : ''} ${s.exercise}`)
+          .join(isCircuit ? ' · ' : ' → ');
+        const extra = isCircuit ? ` · ${p.rounds || 1} rounds · Rec ${p.rest_between_sec || 0}s` : '';
+        inner = `<div class="chat-shared-card">
+          <span class="${isCircuit ? 'badge-ba' : 'badge-sa'}">${escapeHtml(isCircuit ? L('chat_shared_circuit_tag') : L('chat_shared_combo_tag'))}</span>
+          <div class="chat-shared-title">${escapeHtml(p.name || 'Combo')}</div>
+          <div class="chat-shared-meta mono">${escapeHtml(stepsStr + extra)}</div>
+          ${p.notes ? `<div class="chat-shared-meta">"${escapeHtml(p.notes)}"</div>` : ''}
+          <div class="chat-shared-actions">
+            <button type="button" class="btn-primary-sm" data-chat-act="use-combo" data-msg-idx="${idx}">${escapeHtml(L('chat_use_now'))}</button>
+            <button type="button" class="btn-ghost-sm" data-chat-act="save-combo" data-msg-idx="${idx}">${escapeHtml(L('chat_save_combo'))}</button>
+          </div>
+        </div>`;
+      } else if (m.msg_type === 'workout' && m.payload) {
+        const p = m.payload;
+        const itemsStr = (p.items || [])
+          .map((it) => `${it.sets}×${it.value || '—'}${it.metricType === 'sec' ? 's' : 'r'} ${it.exercise}${it.load ? ' (' + it.load + ')' : ''}`)
+          .join('\n');
+        inner = `<div class="chat-shared-card">
+          <span class="badge-sa">${escapeHtml(L('chat_shared_workout_tag'))} · ${escapeHtml(p.sessionType || 'SA')}</span>
+          <div class="chat-shared-title">${escapeHtml(p.title || p.date || 'Workout')}</div>
+          <div class="chat-shared-meta mono" style="white-space:pre-line;">${escapeHtml(itemsStr)}</div>
+          <div class="chat-shared-actions">
+            <button type="button" class="btn-primary-sm" data-chat-act="copy-workout" data-msg-idx="${idx}">${escapeHtml(L('chat_copy_plan'))}</button>
+          </div>
+        </div>`;
+      } else {
+        inner = `<div>${escapeHtml(m.body)}</div>`;
+      }
+      return `<div class="chat-bubble ${isMe ? 'me' : 'them'}">
+        ${inner}
+        <span class="chat-time mono">${formatChatTime(m.created_at)}</span>
+      </div>`;
+    })
+    .join('');
+
+  if (scrollBottom) {
+    requestAnimationFrame(() => {
+      listEl.scrollTop = listEl.scrollHeight;
+    });
+  }
+}
+
+function getShareableWorkouts() {
+  const list = [];
+  // 1. Recent logged workouts grouped by date
+  const byLogDate = new Map();
+  for (const w of getRealWorkouts()) {
+    if (!byLogDate.has(w.date)) byLogDate.set(w.date, []);
+    byLogDate.get(w.date).push(w);
+  }
+  const logDates = [...byLogDate.keys()].sort().reverse().slice(0, 8);
+  for (const d of logDates) {
+    const rows = byLogDate.get(d);
+    const byEx = new Map();
+    for (const r of rows) {
+      if (!byEx.has(r.exercise)) byEx.set(r.exercise, []);
+      byEx.get(r.exercise).push(r);
+    }
+    const items = [...byEx.entries()].map(([ex, sets]) => {
+      const best = sets.reduce((a, b) => (Number(b.value) > Number(a.value) ? b : a), sets[0]);
+      return {
+        exercise: ex,
+        sets: sets.length,
+        metricType: best.metricType || 'sec',
+        value: String(best.value || ''),
+        load: best.load || '',
+        restSec: Number(best.restSec) || 180,
+        notes: best.notes || '',
+      };
+    });
+    list.push({
+      id: `log_${d}`,
+      date: d,
+      sessionType: rows[0]?.sessionType || 'SA',
+      title: `Log ${d}`,
+      items,
+    });
+  }
+
+  // 2. Planned workouts grouped by date
+  const byPlanDate = new Map();
+  for (const p of state.plans) {
+    if (p.sessionType === 'REST' || p.exercise === '__REST__') continue;
+    if (!byPlanDate.has(p.date)) byPlanDate.set(p.date, []);
+    byPlanDate.get(p.date).push(p);
+  }
+  const planDates = [...byPlanDate.keys()].sort().reverse().slice(0, 8);
+  for (const d of planDates) {
+    const rows = byPlanDate.get(d).sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0));
+    list.push({
+      id: `plan_${d}`,
+      date: d,
+      sessionType: rows[0]?.sessionType || 'SA',
+      title: rows[0]?.sessionName || `Piano ${d}`,
+      items: rows.map((r) => ({
+        exercise: r.exercise,
+        sets: Number(r.targetSets) || 4,
+        metricType: r.metricType || 'sec',
+        value: String(r.targetValue || ''),
+        load: r.load || '',
+        restSec: Number(r.restSec) || 180,
+        notes: r.notes || '',
+      })),
+    });
+  }
+  return list;
+}
+
+function renderChatShareList() {
+  const tab = state.chatShareTab || 'combos';
+  document.querySelectorAll('#chatShareTabGroup .seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.cshare === tab));
+  const listEl = document.getElementById('chatShareList');
+
+  if (tab === 'combos') {
+    if (state.combos.length === 0) {
+      listEl.innerHTML = `<div class="muted-text" style="padding:8px;">${escapeHtml(L('chat_no_combos'))}</div>`;
+      return;
+    }
+    listEl.innerHTML = state.combos
+      .slice(0, 25)
+      .map((c) => {
+        const stepsTxt = (c.steps || []).map((s) => `${s.value}${s.metric === 'sec' ? 's' : ''} ${s.exercise}`).join(' → ');
+        return `<button type="button" class="chat-share-item" data-send-combo="${c.id}">
+          <div style="min-width:0;">
+            <div class="ex-item-name">${escapeHtml(c.name)}</div>
+            <div class="ex-item-meta">${escapeHtml(stepsTxt)}</div>
+          </div>
+          <span class="badge-sa">${c.kind === 'circuit' ? 'CIRC' : 'COMBO'}</span>
+        </button>`;
+      })
+      .join('');
+    return;
+  }
+
+  const workouts = getShareableWorkouts();
+  if (workouts.length === 0) {
+    listEl.innerHTML = `<div class="muted-text" style="padding:8px;">${escapeHtml(L('chat_no_workouts'))}</div>`;
+    return;
+  }
+  listEl.innerHTML = workouts
+    .map((w) => {
+      const exStr = w.items.map((it) => it.exercise).slice(0, 3).join(', ');
+      return `<button type="button" class="chat-share-item" data-send-workout="${escapeHtml(w.id)}">
+        <div style="min-width:0;">
+          <div class="ex-item-name">${escapeHtml(w.title)}</div>
+          <div class="ex-item-meta">${escapeHtml(exStr)}${w.items.length > 3 ? '…' : ''}</div>
+        </div>
+        <span class="badge-set mono">${w.items.length} ex</span>
+      </button>`;
+    })
+    .join('');
+}
+
+async function sendChatMessage(msgType = 'text', body = '', payload = null) {
+  if (!state.chatFriend || !state.user) return;
+  if (msgType === 'text' && !body.trim()) return;
+  const row = {
+    sender_id: state.user.id,
+    receiver_id: state.chatFriend.id,
+    body: body.trim(),
+    msg_type: msgType,
+    payload,
+  };
+  const { data, error } = await sb.from('friend_messages').insert(row).select().single();
+  if (error || !data) {
+    showToast('Error sending message');
+    return;
+  }
+  state.chatMessages.push(data);
+  renderChatMessages(true);
+  document.getElementById('chatSharePanel').classList.add('hidden');
+}
+
+async function handleChatSharedAction(act, msgIdx) {
+  const m = state.chatMessages[msgIdx];
+  if (!m || !m.payload) return;
+  const p = m.payload;
+
+  if (act === 'use-combo') {
+    const prefix = p.kind === 'circuit' ? '[CIRCUITO]' : '[COMBO]';
+    const stepsTxt = (p.steps || []).map((s) => `${s.value}${s.metric === 'sec' ? 's' : ''} ${s.exercise}`).join(p.kind === 'circuit' ? ' · ' : ' → ');
+    selectExercise(`${prefix} ${p.name}`, {
+      metricType: 'reps',
+      load: p.kind === 'circuit' ? `${p.rounds || 1} rounds · Rec ${p.rest_between_sec || 0}s` : 'Combo',
+      notes: stepsTxt,
+    });
+    document.getElementById('repsInput').value = String(p.kind === 'circuit' ? p.rounds || 1 : 1);
+    closeModal('chatModal');
+    switchTab('workouts');
+    showToast(`${prefix} ${p.name} ✓`);
+    return;
+  }
+
+  if (act === 'save-combo') {
+    const row = {
+      kind: p.kind || 'combo',
+      name: p.name || 'Combo',
+      steps: p.steps || [],
+      rest_between_sec: Number(p.rest_between_sec) || 0,
+      rounds: Number(p.rounds) || 1,
+      notes: p.notes || '',
+      is_global: false,
+      status: 'approved',
+      created_by: state.user.id,
+    };
+    const { data, error } = await sb.from('combos_circuits').insert(row).select().single();
+    if (!error && data) {
+      state.combos.unshift(data);
+      showToast(L('chat_combo_saved'));
+    }
+    return;
+  }
+
+  if (act === 'copy-workout') {
+    const defaultDate = offsetDateISO(1);
+    const promptTxt = currentLang() === 'en' ? 'Copy workout to date (YYYY-MM-DD):' : 'Copia allenamento nella data (YYYY-MM-DD):';
+    const targetDate = window.prompt(promptTxt, defaultDate);
+    if (!targetDate || !/^\d{4}-\d{2}-\d{2}$/.test(targetDate.trim())) return;
+    const cleanDate = targetDate.trim();
+    const existingCount = getPlanForDate(cleanDate).length;
+    const items = p.items || [];
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      const entry = {
+        id: `plan_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 5)}`,
+        userId: state.user.id,
+        date: cleanDate,
+        sessionName: p.title || `Shared ${p.sessionType || 'SA'}`,
+        sessionType: p.sessionType || 'SA',
+        order: existingCount + i + 1,
+        exercise: it.exercise,
+        targetSets: Number(it.sets) || 4,
+        metricType: it.metricType || 'sec',
+        targetValue: String(it.value || ''),
+        load: it.load || '',
+        restSec: Number(it.restSec) || 180,
+        notes: it.notes || '',
+        completed: false,
+        assignedByCoach: false,
+      };
+      state.plans.push(entry);
+      await upsertPlanDB(entry);
+    }
+    renderPlannerTab();
+    renderTodayPlanRunner();
+    showToast(`${L('chat_workout_copied')} (${cleanDate})`);
+  }
 }
 
 // ==================== SOCIAL TAB (COACH ONLY) ====================
@@ -3278,10 +3643,72 @@ function initEvents() {
       await renderFriendsTab();
       return;
     }
+    const chatBtn = e.target.closest('[data-chat-friend]');
+    if (chatBtn) {
+      await openFriendChat(chatBtn.dataset.chatFriend, chatBtn.dataset.chatName, chatBtn.dataset.chatRank);
+      return;
+    }
     const viewBtn = e.target.closest('[data-view-friend]');
     if (viewBtn) {
       await openFriendPublicProfile(viewBtn.dataset.viewFriend);
     }
+  });
+
+  // 1-to-1 Chat Modal Events (v17)
+  document.getElementById('chatForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const inp = document.getElementById('chatInput');
+    const txt = inp.value.trim();
+    if (!txt) return;
+    inp.value = '';
+    await sendChatMessage('text', txt, null);
+  });
+  document.getElementById('btnToggleChatShare').addEventListener('click', () => {
+    const panel = document.getElementById('chatSharePanel');
+    const willOpen = panel.classList.contains('hidden');
+    panel.classList.toggle('hidden', !willOpen);
+    if (willOpen) renderChatShareList();
+  });
+  document.getElementById('btnCloseChatShare').addEventListener('click', () => {
+    document.getElementById('chatSharePanel').classList.add('hidden');
+  });
+  document.querySelectorAll('#chatShareTabGroup .seg-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.chatShareTab = btn.dataset.cshare;
+      renderChatShareList();
+    });
+  });
+  document.getElementById('chatShareList').addEventListener('click', async (e) => {
+    const cBtn = e.target.closest('[data-send-combo]');
+    if (cBtn) {
+      const c = state.combos.find((x) => String(x.id) === cBtn.dataset.sendCombo);
+      if (!c) return;
+      await sendChatMessage('combo', c.name, {
+        kind: c.kind,
+        name: c.name,
+        steps: c.steps || [],
+        rounds: c.rounds || 1,
+        rest_between_sec: c.rest_between_sec || 0,
+        notes: c.notes || '',
+      });
+      return;
+    }
+    const wBtn = e.target.closest('[data-send-workout]');
+    if (wBtn) {
+      const w = getShareableWorkouts().find((x) => x.id === wBtn.dataset.sendWorkout);
+      if (!w) return;
+      await sendChatMessage('workout', w.title, {
+        date: w.date,
+        sessionType: w.sessionType,
+        title: w.title,
+        items: w.items,
+      });
+    }
+  });
+  document.getElementById('chatMessagesList').addEventListener('click', async (e) => {
+    const actBtn = e.target.closest('[data-chat-act]');
+    if (!actBtn) return;
+    await handleChatSharedAction(actBtn.dataset.chatAct, Number(actBtn.dataset.msgIdx));
   });
 
   document.getElementById('btnSaveInviteCode').addEventListener('click', async () => {
@@ -3761,6 +4188,10 @@ function initEvents() {
   });
 
   document.getElementById('btnLogout').addEventListener('click', async () => {
+    if (state.chatChannel) {
+      try { sb.removeChannel(state.chatChannel); } catch {}
+      state.chatChannel = null;
+    }
     await sb.auth.signOut();
     state.user = null;
     state.profile = null;

@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="./styles.css?v=16" />
+  <link rel="stylesheet" href="./styles.css?v=17" />
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 </head>
@@ -1375,6 +1375,40 @@
     </div>
   </div>
 
+  <!-- ==================== MODAL: 1-TO-1 FRIEND CHAT & SHARING (v17) ==================== -->
+  <div id="chatModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-sheet chat-sheet">
+      <div class="modal-head chat-head">
+        <div>
+          <h3 id="chatFriendName">Chat</h3>
+          <span id="chatFriendRank" class="badge-sa" style="margin-top:3px;display:inline-block;">BASE</span>
+        </div>
+        <button type="button" class="icon-btn" data-close-modal="chatModal">✕</button>
+      </div>
+
+      <div id="chatMessagesList" class="chat-messages"></div>
+
+      <!-- Inline Share Picker (Combos / Workouts) -->
+      <div id="chatSharePanel" class="chat-share-panel hidden">
+        <div class="section-head no-margin">
+          <span class="section-label accent" data-i18n="chat_share_title">CONDIVIDI IN CHAT</span>
+          <button type="button" id="btnCloseChatShare" class="icon-btn" style="width:28px;height:28px;font-size:13px;">✕</button>
+        </div>
+        <div class="seg-control full-w" id="chatShareTabGroup" style="display:grid;grid-template-columns:1fr 1fr;">
+          <button type="button" class="seg-btn active" data-cshare="combos" data-i18n="chat_share_combos">Combo / Circuiti</button>
+          <button type="button" class="seg-btn" data-cshare="workouts" data-i18n="chat_share_workouts">Allenamenti</button>
+        </div>
+        <div id="chatShareList" class="chat-share-list"></div>
+      </div>
+
+      <form id="chatForm" class="chat-input-bar">
+        <button type="button" id="btnToggleChatShare" class="icon-btn chat-plus-btn" title="Share Combo / Workout">+</button>
+        <input type="text" id="chatInput" class="text-input" placeholder="Scrivi un messaggio..." data-i18n-ph="chat_input_ph" autocomplete="off" maxlength="1000" />
+        <button type="submit" class="btn-primary btn-md" data-i18n="chat_send">Invia</button>
+      </form>
+    </div>
+  </div>
+
   <!-- ==================== SIDE MENU DRAWER ==================== -->
   <div id="sideDrawerBackdrop" class="drawer-backdrop hidden" role="dialog" aria-modal="true">
     <aside class="side-drawer">
@@ -1422,6 +1456,6 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status"></div>
 
-  <script type="module" src="./app.js?v=16"></script>
+  <script type="module" src="./app.js?v=17"></script>
 </body>
 </html>
