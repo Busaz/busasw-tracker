@@ -1,9 +1,9 @@
-const CACHE_NAME = 'busasw-tracker-v6';
+const CACHE_NAME = 'busasw-tracker-v7';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css?v=6',
-  './app.js?v=6',
+  './styles.css?v=7',
+  './app.js?v=7',
   './data/exercises.js',
   './manifest.json',
   './icons/icon-192.png',
@@ -32,15 +32,18 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   const url = new URL(req.url);
 
-  // Never cache Google Apps Script API calls
-  if (url.hostname.includes('script.google.com') || url.hostname.includes('googleusercontent.com')) {
+  // Never cache Supabase API or Google Apps Script API calls
+  if (
+    url.hostname.includes('supabase.co') ||
+    url.hostname.includes('script.google.com') ||
+    url.hostname.includes('googleusercontent.com')
+  ) {
     return;
   }
 
   if (req.method !== 'GET') return;
 
-  // Network-first for app files so iOS PWA always gets matching HTML+CSS+JS when online,
-  // falling back to cache automatically when offline in the gym.
+  // Network-first so iOS PWA always gets matching HTML+CSS+JS when online
   event.respondWith(
     fetch(req)
       .then((res) => {

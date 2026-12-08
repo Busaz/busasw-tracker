@@ -1528,6 +1528,151 @@ select.text-input {
   border-radius: 16px;
 }
 
+/* ==================== AUTH SCREEN & COACH MODE (v7) ==================== */
+.auth-screen {
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: radial-gradient(circle at top, #1F0A0A 0%, #0A0A0A 55%);
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 400px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 22px 18px;
+  border-color: var(--border-light);
+}
+
+.auth-brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.coach-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 14px;
+  background: #140B0B;
+  border-bottom: 1px solid rgba(220, 38, 38, 0.35);
+}
+
+.coach-bar-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.coach-select {
+  flex: 1;
+  max-width: 210px;
+}
+
+.coach-panel-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.notif-dot {
+  background: var(--accent);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+
+.coach-viewing-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: var(--amber-dim);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  color: #FDE68A;
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 12px;
+}
+
+.coach-fb-card {
+  border-color: rgba(220, 38, 38, 0.45);
+  background: linear-gradient(135deg, rgba(220, 38, 38, 0.14) 0%, var(--surface) 75%);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.coach-fb-text {
+  font-size: 13px;
+  color: var(--text);
+  white-space: pre-wrap;
+}
+
+.bottom-nav.nav-3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.ex-item-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ex-item-wrap .ex-item {
+  flex: 1;
+}
+
+.pin-btn {
+  width: 38px;
+  height: 44px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-3);
+  font-size: 17px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.pin-btn.pinned {
+  color: var(--amber);
+  border-color: rgba(245, 158, 11, 0.45);
+  background: var(--amber-dim);
+}
+
+.athlete-row {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 11px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.pending-ex-card {
+  background: var(--bg);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  border-radius: 12px;
+  padding: 11px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
 .alert-warn {
   background: var(--amber-dim);
   border: 1px solid rgba(245, 158, 11, 0.4);
