@@ -264,11 +264,6 @@ function switchTab(target) {
   document.querySelectorAll('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === target));
   document.querySelectorAll('.tab-panel').forEach((p) => p.classList.remove('active'));
   document.getElementById(`tab-${target}`).classList.add('active');
-  const titleEl = document.getElementById('topBarTitle');
-  if (titleEl) {
-    const keyMap = { workouts: 'nav_workouts', plan: 'nav_plan', friends: 'nav_friends', social: 'nav_social', dashboard: 'nav_dashboard' };
-    titleEl.textContent = L(keyMap[target] || 'nav_workouts');
-  }
   window.scrollTo({ top: 0, behavior: 'instant' });
   if (target === 'dashboard') renderDashboard();
   if (target === 'social') renderSocialTab();
@@ -2322,7 +2317,12 @@ function renderStoryCanvas(forceTransparent = false) {
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, W, H);
     } else {
-      ctx.fillStyle = '#09090B';
+      ctx.fillStyle = '#060606';
+      ctx.fillRect(0, 0, W, H);
+      const rg = ctx.createRadialGradient(W * 0.5, H * 0.16, 40, W * 0.5, H * 0.16, 820);
+      rg.addColorStop(0, 'rgba(220, 38, 38, 0.22)');
+      rg.addColorStop(1, 'rgba(6, 6, 6, 0)');
+      ctx.fillStyle = rg;
       ctx.fillRect(0, 0, W, H);
     }
   }
@@ -2332,14 +2332,14 @@ function renderStoryCanvas(forceTransparent = false) {
   ctx.shadowBlur = 18;
   ctx.shadowOffsetY = 4;
 
-  // 2. Top Brand Header + Date (Editorial Monochrome)
-  ctx.fillStyle = '#FFFFFF';
-  ctx.fillRect(80, 120, 72, 6);
+  // 2. Top Brand Header + Date
+  ctx.fillStyle = '#DC2626';
+  ctx.fillRect(80, 120, 92, 9);
 
   ctx.font = '700 44px "Space Grotesk", "Segoe UI", sans-serif';
-  ctx.fillStyle = '#FFFFFF';
+  ctx.fillStyle = '#F4F4F5';
   ctx.fillText('SW', 80, 192);
-  ctx.fillStyle = '#A1A1AA';
+  ctx.fillStyle = '#DC2626';
   ctx.fillText('TRACKER', 164, 192);
 
   if (showDate) {
@@ -2350,13 +2350,13 @@ function renderStoryCanvas(forceTransparent = false) {
   }
 
   if (showPr) {
-    ctx.fillStyle = '#FFFFFF';
+    ctx.fillStyle = '#DC2626';
     const prText = L('story_canvas_pr');
-    ctx.fillRect(80, 290, prText.length > 16 ? 340 : 280, 54);
+    ctx.fillRect(80, 290, prText.length > 16 ? 340 : 280, 56);
     ctx.shadowBlur = 0;
-    ctx.font = '800 25px "Space Grotesk", sans-serif';
-    ctx.fillStyle = '#09090B';
-    ctx.fillText(prText, 100, 326);
+    ctx.font = '800 26px "Space Grotesk", sans-serif';
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillText(prText, 100, 327);
     ctx.shadowBlur = 18;
   }
 
@@ -2389,7 +2389,7 @@ function renderStoryCanvas(forceTransparent = false) {
       ctx.fillStyle = '#A1A1AA';
       ctx.fillText(L('story_canvas_streak'), xPos, yCursor - 76);
       ctx.font = '700 76px "JetBrains Mono", monospace';
-      ctx.fillStyle = '#FFFFFF';
+      ctx.fillStyle = '#DC2626';
       ctx.fillText(`${st.current}${L('story_canvas_day_unit')}`, xPos, yCursor);
     }
     yCursor -= 175;
@@ -2411,7 +2411,7 @@ function renderStoryCanvas(forceTransparent = false) {
       ctx.fillText(exName.length > 26 ? exName.slice(0, 25) + '…' : exName, 80, yCursor - 40);
 
       ctx.font = '600 32px "JetBrains Mono", monospace';
-      ctx.fillStyle = '#A1A1AA';
+      ctx.fillStyle = '#DC2626';
       ctx.fillText(`${exSets.length}x  ·  Best ${valStr}`, 80, yCursor + 2);
       yCursor -= 118;
     }
