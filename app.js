@@ -2333,6 +2333,58 @@ function initEvents() {
     btn.addEventListener('click', () => switchTab(btn.dataset.tab));
   });
 
+  // Mobile horizontal swipe between tabs (smart-filtered to ignore sliders, strips & modals)
+  const mainEl = document.querySelector('.main-content');
+  let swipeStartX = 0;
+  let swipeStartY = 0;
+  let swipeValid = false;
+
+  mainEl.addEventListener(
+    'touchstart',
+    (e) => {
+      if (e.touches.length !== 1) { swipeValid = false; return; }
+      const target = e.target;
+      if (
+        target.closest('input, textarea, select, .preset-strip, .quick-pills.scroll-x, .repeat-chips, .modal, .drawer-backdrop, .fs-timer')
+      ) {
+        swipeValid = false;
+        return;
+      }
+      if (document.querySelector('.modal:not(.hidden), .drawer-backdrop:not(.hidden), .fs-timer:not(.hidden)')) {
+        swipeValid = false;
+        return;
+      }
+      swipeStartX = e.touches[0].clientX;
+      swipeStartY = e.touches[0].clientY;
+      swipeValid = true;
+    },
+    { passive: true }
+  );
+
+  mainEl.addEventListener(
+    'touchend',
+    (e) => {
+      if (!swipeValid || e.changedTouches.length !== 1) return;
+      swipeValid = false;
+      const dx = e.changedTouches[0].clientX - swipeStartX;
+      const dy = e.changedTouches[0].clientY - swipeStartY;
+      if (Math.abs(dx) < 68 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
+
+      const tabs = isCoach() ? ['workouts', 'plan', 'social', 'dashboard'] : ['workouts', 'plan', 'dashboard'];
+      const activeBtn = document.querySelector('.nav-btn.active');
+      const current = activeBtn ? activeBtn.dataset.tab : 'workouts';
+      const idx = tabs.indexOf(current);
+      if (idx === -1) return;
+
+      if (dx < 0 && idx < tabs.length - 1) {
+        switchTab(tabs[idx + 1]);
+      } else if (dx > 0 && idx > 0) {
+        switchTab(tabs[idx - 1]);
+      }
+    },
+    { passive: true }
+  );
+
   // Coach Bar & Panel
   document.getElementById('coachAthleteSelect').addEventListener('change', async (e) => {
     state.viewingUserId = e.target.value;
