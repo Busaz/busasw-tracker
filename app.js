@@ -145,9 +145,53 @@ const state = {
   restInterval: null,
   restEndTs: 0,
 
+  // Fullscreen Timer & WakeLock state
+  fsMode: null, // null | 'iso' | 'rest'
+  wakeLock: null,
+
   // Chart.js instances
   charts: { iso: null, weighted: null, social: null },
 };
+
+// ==================== SESSION LOCK & STRICT PR HELPERS ====================
+function isSummaryRow(w) {
+  return Boolean(w && (w.exercise === '__SESSION_DONE__' || w.metricType === 'summary'));
+}
+
+function getRealWorkouts() {
+  return state.workouts.filter((w) => !isSummaryRow(w));
+}
+
+function getSessionSummary(dateStr) {
+  return state.workouts.find((w) => w.date === dateStr && isSummaryRow(w)) || null;
+}
+
+function isWorkoutLocked(dateStr) {
+  return Boolean(getSessionSummary(dateStr));
+}
+
+function isAssistedLoad(loadStr) {
+  if (!loadStr) return false;
+  return /elast|band|assist|loop|gomma/i.test(String(loadStr));
+}
+
+function isStrictFullPlanche(w) {
+  return (
+    !isSummaryRow(w) &&
+    w.metricType === 'sec' &&
+    !isAssistedLoad(w.load) &&
+    String(w.exercise || '').trim().toLowerCase() === 'full planche'
+  );
+}
+
+function isStrictFullFrontLever(w) {
+  return (
+    !isSummaryRow(w) &&
+    w.metricType === 'sec' &&
+    !isAssistedLoad(w.load) &&
+    String(w.exercise || '').trim().toLowerCase() === 'full front lever'
+  );
+}
 
 // ==================== HELPERS ====================
 function loadJSON(key, fallback) {
@@ -477,7 +521,7 @@ function selectExercise(name, overrides = null) {
 }
 
 function getNextSetNumber(exercise, date) {
-  return state.workouts.filter((w) => w.date === date && w.exercise === exercise).length + 1;
+  return getRealWorkouts().filter((w) => w.date === date && w.exercise === exercise).length + 1;
 }
 
 function setMetricType(metric) {
@@ -510,13 +554,74 @@ function renderPresetStrip() {
   document.getElementById('dbCount').textContent = String(state.exercises.length);
 }
 
-// ==================== ISOMETRIC STOPWATCH + MANUAL INPUT ====================
+// ==================== ISOMETRIC STOPWATCH + MANUAL INPUT + FULLSCREEN ====================
+async function acquireWakeLock() {
+  try {
+    if ('wakeLock' in navigator && !state.wakeLock) {
+      state.wakeLock = await navigator.wakeLock.request('screen');
+      state.wakeLock.addEventListener('release', () => {
+        state.wakeLock = null;
+      });
+    }
+  } catch {}
+}
+
+function releaseWakeLock() {
+  try {
+    if (state.wakeLock) {
+      state.wakeLock.release();
+      state.wakeLock = null;
+    }
+  } catch {}
+}
+
+function openFullscreenTimer(mode) {
+  state.fsMode = mode;
+  const el = document.getElementById('fullscreenTimer');
+  el.classList.remove('hidden');
+  document.getElementById('fsIsoControls').classList.toggle('hidden', mode !== 'iso');
+  document.getElementById('fsRestControls').classList.toggle('hidden', mode !== 'rest');
+  document.getElementById('fsProgressWrap').classList.toggle('hidden', mode !== 'rest');
+
+  if (mode === 'iso') {
+    document.getElementById('fsModeTag').textContent = 'TENUTA ISOMETRICA';
+    document.getElementById('fsTitle').textContent = state.activeExercise;
+    syncFullscreenIsoUI();
+  } else {
+    document.getElementById('fsModeTag').textContent = 'RECUPERO';
+    document.getElementById('fsTitle').textContent = state.activeExercise;
+    updateRestUI();
+  }
+  acquireWakeLock();
+}
+
+function closeFullscreenTimer() {
+  state.fsMode = null;
+  document.getElementById('fullscreenTimer').classList.add('hidden');
+  releaseWakeLock();
+}
+
+function syncFullscreenIsoUI() {
+  if (state.fsMode !== 'iso') return;
+  const sec = (state.isoElapsedMs / 1000).toFixed(1);
+  document.getElementById('fsTimeDisplay').textContent = `${sec}s`;
+  document.getElementById('fullscreenTimer').classList.toggle('running', state.isoRunning);
+  document.getElementById('btnFsIsoStartStop').textContent = state.isoRunning
+    ? '■ STOP'
+    : state.isoPrepActive
+      ? '✕ ANNULLA'
+      : state.isoElapsedMs > 0
+        ? '▶ RIPRENDI'
+        : '▶ START';
+}
+
 function renderStopwatch() {
   const sec = (state.isoElapsedMs / 1000).toFixed(1);
   const input = document.getElementById('isoManualInput');
   if (document.activeElement !== input || state.isoRunning) {
     input.value = sec;
   }
+  syncFullscreenIsoUI();
 }
 
 function tickStopwatch() {
@@ -531,6 +636,7 @@ function startStopwatchNow() {
   state.isoStartTs = performance.now() - state.isoElapsedMs;
   document.getElementById('stopwatchBox').classList.add('running');
   document.getElementById('btnIsoStartStop').textContent = '■ STOP';
+  syncFullscreenIsoUI();
   playBeep(1040, 0.1, 1);
   state.isoRafId = requestAnimationFrame(tickStopwatch);
 }
@@ -539,11 +645,13 @@ function stopStopwatch() {
   clearInterval(state.isoPrepTimer);
   state.isoPrepActive = false;
   document.getElementById('prepOverlay').classList.add('hidden');
+  document.getElementById('fsPrepHint').classList.add('hidden');
   state.isoRunning = false;
   cancelAnimationFrame(state.isoRafId);
   document.getElementById('stopwatchBox').classList.remove('running');
   document.getElementById('btnIsoStartStop').textContent =
     state.isoElapsedMs > 0 ? '▶ RIPRENDI' : '▶ START TENUTA';
+  syncFullscreenIsoUI();
 }
 
 function resetStopwatch() {
@@ -551,6 +659,7 @@ function resetStopwatch() {
   state.isoElapsedMs = 0;
   document.getElementById('btnIsoStartStop').textContent = '▶ START TENUTA';
   document.getElementById('isoManualInput').value = '0.0';
+  syncFullscreenIsoUI();
 }
 
 function toggleStopwatch() {
@@ -564,19 +673,28 @@ function toggleStopwatch() {
     let count = 3;
     const overlay = document.getElementById('prepOverlay');
     const countEl = document.getElementById('prepCount');
+    const fsPrep = document.getElementById('fsPrepHint');
+    const fsPrepCount = document.getElementById('fsPrepCount');
     overlay.classList.remove('hidden');
     countEl.textContent = String(count);
+    if (state.fsMode === 'iso') {
+      fsPrep.classList.remove('hidden');
+      fsPrepCount.textContent = String(count);
+    }
     document.getElementById('btnIsoStartStop').textContent = '✕ ANNULLA';
+    syncFullscreenIsoUI();
     playBeep(660, 0.08, 1);
     state.isoPrepTimer = setInterval(() => {
       count--;
       if (count > 0) {
         countEl.textContent = String(count);
+        fsPrepCount.textContent = String(count);
         playBeep(660, 0.08, 1);
       } else {
         clearInterval(state.isoPrepTimer);
         state.isoPrepActive = false;
         overlay.classList.add('hidden');
+        fsPrep.classList.add('hidden');
         startStopwatchNow();
       }
     }, 1000);
@@ -610,9 +728,16 @@ function startRestTimer(seconds) {
 }
 
 function updateRestUI() {
-  document.getElementById('restDisplay').textContent = formatSecClock(state.restRemainingSec);
+  const clock = formatSecClock(state.restRemainingSec);
   const pct = state.restTotalSec > 0 ? Math.min(100, (state.restRemainingSec / state.restTotalSec) * 100) : 0;
+  document.getElementById('restDisplay').textContent = clock;
   document.getElementById('restProgressBar').style.width = `${pct}%`;
+  if (state.fsMode === 'rest') {
+    document.getElementById('fsTimeDisplay').textContent = clock;
+    document.getElementById('fsProgressFill').style.width = `${pct}%`;
+    document.getElementById('btnFsRestToggle').textContent = state.restRunning ? 'Pausa' : 'Riprendi';
+    document.getElementById('fullscreenTimer').classList.toggle('running', state.restRunning);
+  }
 }
 
 function toggleRestPause() {
@@ -625,6 +750,7 @@ function toggleRestPause() {
     state.restEndTs = Date.now() + state.restRemainingSec * 1000;
     document.getElementById('btnRestToggle').textContent = 'Pausa';
   }
+  updateRestUI();
 }
 
 function stopRestTimer(hide = true) {
@@ -632,10 +758,15 @@ function stopRestTimer(hide = true) {
   state.restInterval = null;
   state.restRunning = false;
   if (hide) document.getElementById('restBanner').classList.add('hidden');
+  if (state.fsMode === 'rest' && hide) closeFullscreenTimer();
 }
 
-// ==================== SAVE & DELETE SET ====================
+// ==================== SAVE, DELETE & LOCK SESSION ====================
 function saveCurrentSet() {
+  if (isWorkoutLocked(state.activeDate)) {
+    showToast('Allenamento già confermato e bloccato');
+    return;
+  }
   let val = 0;
   if (state.metricType === 'sec') {
     if (state.isoRunning) stopStopwatch();
@@ -689,6 +820,10 @@ function saveCurrentSet() {
 }
 
 function deleteSet(id) {
+  if (isWorkoutLocked(state.activeDate)) {
+    showToast('Allenamento confermato: non più modificabile');
+    return;
+  }
   state.workouts = state.workouts.filter((w) => w.id !== id);
   saveJSON(STORAGE_KEYS.WORKOUTS, state.workouts);
   enqueueAndSync('deleteSet', { id });
@@ -699,10 +834,85 @@ function deleteSet(id) {
   showToast('Serie eliminata');
 }
 
+function renderLockState() {
+  const summary = getSessionSummary(state.activeDate);
+  const locked = Boolean(summary);
+  const todaySets = getRealWorkouts().filter((w) => w.date === state.activeDate);
+
+  document.getElementById('lockedSessionCard').classList.toggle('hidden', !locked);
+  document.getElementById('workoutInputArea').classList.toggle('hidden', locked);
+  document.getElementById('finishWorkoutCard').classList.toggle('hidden', locked || todaySets.length === 0);
+
+  if (locked) {
+    document.getElementById('lockedDateBadge').textContent = state.activeDate;
+    const notesBox = document.getElementById('lockedNotesBox');
+    if (summary.notes) {
+      notesBox.textContent = `📝 Note generali: ${summary.notes}`;
+      notesBox.classList.remove('hidden');
+    } else {
+      notesBox.classList.add('hidden');
+    }
+    document.getElementById('todayPlanCard').classList.add('hidden');
+  }
+}
+
+function openConfirmFinishModal() {
+  const todaySets = getRealWorkouts().filter((w) => w.date === state.activeDate);
+  if (todaySets.length === 0) {
+    showToast('Registra almeno 1 serie prima di confermare');
+    return;
+  }
+  const exCount = new Set(todaySets.map((s) => s.exercise)).size;
+  const generalNotes = document.getElementById('sessionGeneralNotes').value.trim();
+  document.getElementById('confirmFinishSummary').innerHTML = `
+    <div><strong>Data:</strong> <span class="mono">${escapeHtml(state.activeDate)}</span> (${escapeHtml(state.sessionType)})</div>
+    <div><strong>Volume:</strong> ${todaySets.length} serie su ${exCount} esercizi</div>
+    <div><strong>Note generali:</strong> ${generalNotes ? escapeHtml(generalNotes) : '<span class="muted-text">Nessuna nota inserita</span>'}</div>
+  `;
+  openModal('confirmFinishModal');
+}
+
+function confirmAndLockWorkout() {
+  if (isWorkoutLocked(state.activeDate)) {
+    closeModal('confirmFinishModal');
+    return;
+  }
+  const generalNotes = document.getElementById('sessionGeneralNotes').value.trim();
+  const summaryEntry = {
+    id: `summary_${state.activeDate}`,
+    timestamp: new Date().toISOString(),
+    date: state.activeDate,
+    sessionType: state.sessionType,
+    exercise: '__SESSION_DONE__',
+    setNumber: 0,
+    metricType: 'summary',
+    value: 0,
+    load: 'LOCKED',
+    restSec: 0,
+    rpe: '',
+    latPain: '',
+    bicepPain: '',
+    sleep: state.sleep,
+    notes: generalNotes,
+  };
+  state.workouts.push(summaryEntry);
+  saveJSON(STORAGE_KEYS.WORKOUTS, state.workouts);
+  enqueueAndSync('addSet', summaryEntry);
+
+  document.getElementById('sessionGeneralNotes').value = '';
+  closeModal('confirmFinishModal');
+  renderTodayLog();
+  renderRecentHistory();
+  renderCalendar();
+  showToast(`Allenamento del ${state.activeDate} confermato e bloccato ✓`);
+}
+
 function renderTodayLog() {
   const listEl = document.getElementById('todayLogList');
-  const todaySets = state.workouts.filter((w) => w.date === state.activeDate);
+  const locked = isWorkoutLocked(state.activeDate);
+  const todaySets = getRealWorkouts().filter((w) => w.date === state.activeDate);
   document.getElementById('todaySetsCount').textContent = String(todaySets.length);
+  renderLockState();
 
   if (todaySets.length === 0) {
     listEl.innerHTML = `<div class="empty-state">Nessuna serie registrata per il ${state.activeDate}.<br/>Scegli una skill sopra e premi Start o +1 Serie.</div>`;
@@ -735,7 +945,7 @@ function renderTodayLog() {
           <span class="log-primary mono">Set ${s.setNumber}: ${escapeHtml(valStr)}</span>
           <span class="log-sub">${escapeHtml(parts.join(' · ') || 'Pulita')}</span>
         </div>
-        <button type="button" class="log-del" data-del-set="${escapeHtml(s.id)}" title="Elimina serie">✕</button>
+        ${locked ? '' : `<button type="button" class="log-del" data-del-set="${escapeHtml(s.id)}" title="Elimina serie">✕</button>`}
       </div>`;
     }
     html += `</div>`;
@@ -746,7 +956,7 @@ function renderTodayLog() {
 function renderRecentHistory() {
   const el = document.getElementById('recentHistoryList');
   const byDate = new Map();
-  for (const w of state.workouts) {
+  for (const w of getRealWorkouts()) {
     if (w.date === state.activeDate) continue;
     if (!byDate.has(w.date)) byDate.set(w.date, []);
     byDate.get(w.date).push(w);
@@ -759,23 +969,26 @@ function renderRecentHistory() {
   el.innerHTML = dates
     .map((d) => {
       const rows = byDate.get(d);
+      const summary = getSessionSummary(d);
       const exList = [...new Set(rows.map((r) => r.exercise))].join(', ');
       return `<div class="history-card">
-        <strong class="mono">${escapeHtml(d)}</strong> · <span class="accent">${escapeHtml(rows[0].sessionType || 'SA')}</span> · ${rows.length} serie<br/>
+        <strong class="mono">${escapeHtml(d)}</strong> · <span class="accent">${escapeHtml(rows[0].sessionType || 'SA')}</span> · ${rows.length} serie ${summary ? '· <span style="color:var(--green);">✓ Confermato</span>' : ''}<br/>
         <span class="muted-text">${escapeHtml(exList)}</span>
+        ${summary && summary.notes ? `<div class="muted-text" style="margin-top:3px;">📝 ${escapeHtml(summary.notes)}</div>` : ''}
       </div>`;
     })
     .join('');
 }
 
 function repeatLastWorkout() {
-  const prevDates = [...new Set(state.workouts.filter((w) => w.date !== state.activeDate).map((w) => w.date))].sort().reverse();
+  const real = getRealWorkouts();
+  const prevDates = [...new Set(real.filter((w) => w.date !== state.activeDate).map((w) => w.date))].sort().reverse();
   if (prevDates.length === 0) {
     showToast('Nessun allenamento precedente da ripetere');
     return;
   }
   const lastDate = prevDates[0];
-  const lastSets = state.workouts.filter((w) => w.date === lastDate);
+  const lastSets = real.filter((w) => w.date === lastDate);
   const uniqueEx = [...new Set(lastSets.map((s) => s.exercise))];
 
   const banner = document.getElementById('repeatBanner');
@@ -889,6 +1102,10 @@ function computeStreakStats() {
 function renderTodayPlanRunner() {
   const card = document.getElementById('todayPlanCard');
   const listEl = document.getElementById('todayPlanList');
+  if (isWorkoutLocked(state.activeDate)) {
+    card.classList.add('hidden');
+    return;
+  }
   const items = getPlanForDate(state.activeDate);
 
   if (isRestDay(state.activeDate) && items.length === 0) {
@@ -986,7 +1203,7 @@ function renderDayDetailModal() {
   const st = getDayState(dateStr);
   const rest = isRestDay(dateStr);
   const items = getPlanForDate(dateStr);
-  const logged = state.workouts.filter((w) => w.date === dateStr);
+  const logged = getRealWorkouts().filter((w) => w.date === dateStr);
 
   document.getElementById('dayModalTitle').textContent = formatDateIt(dateStr);
   const badge = document.getElementById('dayModalStatusBadge');
@@ -1048,15 +1265,16 @@ function renderDayDetailModal() {
   }
 
   // Logged sets summary if present
+  const summary = getSessionSummary(dateStr);
   const logBlock = document.getElementById('dayLoggedBlock');
-  if (logged.length > 0) {
+  if (logged.length > 0 || summary) {
     logBlock.classList.remove('hidden');
     const byEx = new Map();
     for (const s of logged) {
       if (!byEx.has(s.exercise)) byEx.set(s.exercise, []);
       byEx.get(s.exercise).push(s);
     }
-    let html = '';
+    let html = summary && summary.notes ? `<div class="history-card"><strong>📝 Note sessione:</strong> ${escapeHtml(summary.notes)}</div>` : '';
     for (const [ex, sets] of byEx.entries()) {
       const vals = sets.map((s) => `${s.value}${s.metricType === 'sec' ? 's' : 'r'}`).join(', ');
       html += `<div class="history-card"><strong>${escapeHtml(ex)}</strong> (${sets.length} serie) · <span class="mono">${escapeHtml(vals)}</span></div>`;
@@ -1397,27 +1615,31 @@ function openSocialEditor(idx = null) {
 
 // ==================== DASHBOARD & CHARTS ====================
 function renderDashboard() {
-  const plancheSets = state.workouts.filter(
-    (w) => w.metricType === 'sec' && /planche/i.test(w.exercise)
-  );
-  const maxPlanche = plancheSets.length
-    ? Math.max(...plancheSets.map((w) => Number(w.value) || 0))
-    : 5.0;
-  document.getElementById('kpiPlanche').textContent = `${maxPlanche.toFixed(1)}s`;
-  document.getElementById('kpiPlancheSub').textContent = plancheSets.length
-    ? `${plancheSets.length} serie loggate`
-    : 'Baseline Straddle 5.0s';
+  const realSets = getRealWorkouts();
 
-  const flSets = state.workouts.filter(
-    (w) => w.metricType === 'sec' && /front lever|oafl/i.test(w.exercise)
-  );
-  const maxFL = flSets.length ? Math.max(...flSets.map((w) => Number(w.value) || 0)) : 8.0;
-  document.getElementById('kpiFL').textContent = `${maxFL.toFixed(1)}s`;
-  document.getElementById('kpiFLSub').textContent = flSets.length
-    ? `${flSets.length} serie loggate`
-    : 'Baseline Full FL 8.0s';
+  // STRICT FREE FULL PLANCHE ONLY (no bands, no Tuck/Adv/Straddle)
+  const fullPlancheSets = realSets.filter(isStrictFullPlanche);
+  if (fullPlancheSets.length > 0) {
+    const maxFP = Math.max(...fullPlancheSets.map((w) => Number(w.value) || 0));
+    document.getElementById('kpiPlanche').textContent = `${maxFP.toFixed(1)}s`;
+    document.getElementById('kpiPlancheSub').textContent = `${fullPlancheSets.length} tentativi Full liberi`;
+  } else {
+    document.getElementById('kpiPlanche').textContent = '—';
+    document.getElementById('kpiPlancheSub').textContent = 'Solo Full libero (no elastico)';
+  }
 
-  const weightedVals = state.workouts
+  // STRICT FREE FULL FRONT LEVER ONLY (no bands, no Tuck/Adv/Straddle/OAFL)
+  const fullFLSets = realSets.filter(isStrictFullFrontLever);
+  if (fullFLSets.length > 0) {
+    const maxFL = Math.max(...fullFLSets.map((w) => Number(w.value) || 0));
+    document.getElementById('kpiFL').textContent = `${maxFL.toFixed(1)}s`;
+    document.getElementById('kpiFLSub').textContent = `${fullFLSets.length} tentativi Full liberi`;
+  } else {
+    document.getElementById('kpiFL').textContent = '8.0s';
+    document.getElementById('kpiFLSub').textContent = 'Baseline Full FL libero';
+  }
+
+  const weightedVals = realSets
     .filter((w) => /pull|muscle-up|mu/i.test(w.exercise))
     .map((w) => parseLoadKg(w.load))
     .filter((v) => v !== null);
@@ -1435,13 +1657,13 @@ function renderDashboard() {
   document.getElementById('kpiFollowers').textContent = formatNum(totFol);
 
   const cutoff = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
-  const recent = state.workouts.filter((w) => w.date >= cutoff && w.latPain !== '');
+  const recent = realSets.filter((w) => w.date >= cutoff && w.latPain !== '');
   const avgLat = recent.length
     ? recent.reduce((acc, w) => acc + Number(w.latPain || 0), 0) / recent.length
     : 0;
   const latLabel = avgLat <= 1 ? 'Verde' : avgLat <= 2.5 ? 'Attenzione' : 'Stop Carico';
   document.getElementById('healthLat').textContent = `${avgLat.toFixed(1)} / 10 — ${latLabel}`;
-  document.getElementById('healthSets').textContent = String(state.workouts.length);
+  document.getElementById('healthSets').textContent = String(realSets.length);
 
   if (typeof window.Chart === 'undefined') return;
   renderIsoChart();
@@ -1464,9 +1686,19 @@ const CHART_COMMON = {
 
 function renderIsoChart() {
   const skill = document.getElementById('isoChartSkill').value;
+  const isStrictFull = skill === 'Full Planche' || skill === 'Full Front Lever';
+  const noteEl = document.getElementById('isoChartNote');
+  if (noteEl) {
+    noteEl.textContent = isStrictFull
+      ? 'Solo tentativi liberi in Full (senza elastico e senza progressioni)'
+      : 'Miglior tenuta per data (escluso elastico)';
+  }
+
   const byDate = new Map();
-  for (const w of state.workouts) {
-    if (w.metricType === 'sec' && w.exercise.toLowerCase() === skill.toLowerCase()) {
+  for (const w of getRealWorkouts()) {
+    if (w.metricType !== 'sec') continue;
+    if (isAssistedLoad(w.load)) continue;
+    if (String(w.exercise || '').trim().toLowerCase() === skill.toLowerCase()) {
       const cur = byDate.get(w.date) || 0;
       if (Number(w.value) > cur) byDate.set(w.date, Number(w.value));
     }
@@ -1476,7 +1708,7 @@ function renderIsoChart() {
   let finalLabels = labels.map((d) => d.slice(5));
   if (finalLabels.length === 0) {
     finalLabels = ['Baseline'];
-    data = [skill.includes('Front Lever') ? 8 : skill.includes('Straddle') ? 5 : 2];
+    data = [skill === 'Full Front Lever' ? 8 : skill === 'Straddle Planche' ? 5 : 0];
   }
 
   if (state.charts.iso) state.charts.iso.destroy();
@@ -1778,6 +2010,29 @@ function initEvents() {
   document.getElementById('todayLogList').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-del-set]');
     if (btn) deleteSet(btn.dataset.delSet);
+  });
+
+  // Finish & Lock Workout
+  document.getElementById('btnFinishWorkout').addEventListener('click', openConfirmFinishModal);
+  document.getElementById('btnConfirmFinishFinal').addEventListener('click', confirmAndLockWorkout);
+
+  // Fullscreen Timer Controls
+  document.getElementById('btnIsoFullscreen').addEventListener('click', () => openFullscreenTimer('iso'));
+  document.getElementById('btnRestFullscreen').addEventListener('click', () => openFullscreenTimer('rest'));
+  document.getElementById('btnCloseFullscreen').addEventListener('click', closeFullscreenTimer);
+  document.getElementById('btnFsIsoStartStop').addEventListener('click', toggleStopwatch);
+  document.getElementById('btnFsIsoReset').addEventListener('click', resetStopwatch);
+  document.getElementById('btnFsIsoSave').addEventListener('click', () => {
+    saveCurrentSet();
+    if (state.restRunning) openFullscreenTimer('rest');
+  });
+  document.getElementById('btnFsRestToggle').addEventListener('click', toggleRestPause);
+  document.getElementById('btnFsRestStop').addEventListener('click', () => stopRestTimer(true));
+  document.getElementById('btnFsRestAdd30').addEventListener('click', () => {
+    state.restTotalSec += 30;
+    state.restRemainingSec += 30;
+    state.restEndTs += 30000;
+    updateRestUI();
   });
 
   // ==================== PLANNER & CALENDAR EVENTS ====================

@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="./styles.css?v=5" />
+  <link rel="stylesheet" href="./styles.css?v=6" />
   <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 </head>
 <body>
@@ -53,6 +53,7 @@
           <span id="restDisplay" class="rest-time mono">03:00</span>
         </div>
         <div class="rest-controls">
+          <button class="chip-sm" id="btnRestFullscreen" type="button" title="Schermo intero">⛶</button>
           <button class="chip-sm" data-rest-add="30" type="button">+30s</button>
           <button class="chip-sm" id="btnRestToggle" type="button">Pausa</button>
           <button class="chip-sm danger" id="btnRestStop" type="button">Stop</button>
@@ -92,7 +93,18 @@
           <div id="todayPlanList" class="plan-runner-list"></div>
         </div>
 
+        <!-- Locked Session Banner (shown once workout is confirmed & closed) -->
+        <div id="lockedSessionCard" class="card locked-card hidden">
+          <div class="locked-head">
+            <span class="status-badge status-pub">✓ ALLENAMENTO CONFERMATO</span>
+            <span class="badge-set mono" id="lockedDateBadge"></span>
+          </div>
+          <div class="locked-text">Questa giornata è stata salvata e bloccata (sola lettura).</div>
+          <div id="lockedNotesBox" class="locked-notes hidden"></div>
+        </div>
+
         <!-- 1-Tap Core Skills + DB Search -->
+        <div id="workoutInputArea">
         <div class="presets-wrap">
           <div class="section-head">
             <span class="section-label">1-TAP SKILL</span>
@@ -120,6 +132,7 @@
           <!-- ISOMETRIC STOPWATCH + DIRECT MANUAL EDIT MODE -->
           <div id="isoPanel" class="metric-panel">
             <div class="stopwatch-box" id="stopwatchBox">
+              <button type="button" id="btnIsoFullscreen" class="fs-corner-btn" title="Timer a schermo intero" aria-label="Timer a schermo intero">⛶</button>
               <div class="iso-edit-row">
                 <input
                   type="number"
@@ -272,6 +285,7 @@
             <input type="text" id="setNotesInput" class="text-input" placeholder="Note rapide / sensazioni / clip ok..." />
           </div>
         </div>
+        </div><!-- /#workoutInputArea -->
 
         <!-- Today's Logged Sets -->
         <div class="section-head">
@@ -279,6 +293,20 @@
           <button type="button" id="btnManualRest" class="link-btn">⏱ Avvia recupero</button>
         </div>
         <div id="todayLogList" class="log-list"></div>
+
+        <!-- Finish & Lock Workout Card -->
+        <div id="finishWorkoutCard" class="card finish-card hidden">
+          <span class="section-label">CONCLUDI SESSIONE</span>
+          <textarea
+            id="sessionGeneralNotes"
+            class="text-input session-notes-area"
+            rows="3"
+            placeholder="Note generali sull'allenamento (energia, sensazioni, gomiti/spalle, cosa migliorare)..."
+          ></textarea>
+          <button type="button" id="btnFinishWorkout" class="btn-primary btn-lg full-w">
+            ✓ CONFERMA &amp; CHIUDI ALLENAMENTO
+          </button>
+        </div>
 
         <!-- Previous Sessions Quick History -->
         <details class="history-details">
@@ -403,14 +431,14 @@
         <!-- Top KPIs -->
         <div class="kpi-grid">
           <div class="card kpi-card">
-            <span class="kpi-label">MAX PLANCHE</span>
-            <span id="kpiPlanche" class="kpi-val mono">5.0s</span>
-            <span id="kpiPlancheSub" class="kpi-sub">Straddle / Full</span>
+            <span class="kpi-label">MAX FULL PLANCHE</span>
+            <span id="kpiPlanche" class="kpi-val mono">—</span>
+            <span id="kpiPlancheSub" class="kpi-sub">Solo Full libero (no elastico)</span>
           </div>
           <div class="card kpi-card">
-            <span class="kpi-label">MAX FRONT LEVER</span>
-            <span id="kpiFL" class="kpi-val mono">8.0s</span>
-            <span id="kpiFLSub" class="kpi-sub">Full FL</span>
+            <span class="kpi-label">MAX FULL FRONT LEVER</span>
+            <span id="kpiFL" class="kpi-val mono">—</span>
+            <span id="kpiFLSub" class="kpi-sub">Solo Full libero (no elastico)</span>
           </div>
           <div class="card kpi-card">
             <span class="kpi-label">MAX WEIGHTED</span>
@@ -441,13 +469,14 @@
           <div class="chart-head">
             <h3>Tenute Isometriche (sec)</h3>
             <select id="isoChartSkill" class="mini-select">
+              <option value="Full Planche">Full Planche (libero)</option>
+              <option value="Full Front Lever">Full Front Lever (libero)</option>
               <option value="Straddle Planche">Straddle Planche</option>
-              <option value="Full Planche">Full Planche</option>
-              <option value="Full Front Lever">Full Front Lever</option>
               <option value="One-Arm Front Lever (OAFL)">OAFL</option>
               <option value="Freestanding Handstand">Handstand</option>
             </select>
           </div>
+          <div id="isoChartNote" class="muted-text" style="margin-top:-6px;">Solo tentativi liberi in Full (senza elastico)</div>
           <div class="chart-wrap">
             <canvas id="isoChart"></canvas>
           </div>
@@ -860,9 +889,64 @@
     </div>
   </div>
 
+  <!-- ==================== MODAL: CONFIRM FINISH & LOCK WORKOUT ==================== -->
+  <div id="confirmFinishModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h3>Conferma allenamento</h3>
+        <button type="button" class="icon-btn" data-close-modal="confirmFinishModal">✕</button>
+      </div>
+      <div class="modal-form">
+        <div id="confirmFinishSummary" class="confirm-summary"></div>
+        <p class="muted-text">
+          Una volta confermato, questo allenamento verrà salvato definitivamente sul Google Sheet e <strong>non sarà più modificabile</strong>.
+        </p>
+        <div class="form-row-2">
+          <button type="button" class="btn-ghost-lg" data-close-modal="confirmFinishModal">Annulla</button>
+          <button type="button" id="btnConfirmFinishFinal" class="btn-primary btn-lg">Conferma e Blocca ✓</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== FULLSCREEN TIMER OVERLAY ==================== -->
+  <div id="fullscreenTimer" class="fs-timer hidden" role="dialog" aria-modal="true">
+    <div class="fs-top">
+      <div>
+        <span id="fsModeTag" class="badge-sa">TENUTA ISOMETRICA</span>
+        <div id="fsTitle" class="fs-title">Straddle Planche</div>
+      </div>
+      <button type="button" id="btnCloseFullscreen" class="icon-btn fs-close">✕</button>
+    </div>
+
+    <div class="fs-center">
+      <div id="fsTimeDisplay" class="fs-time mono">00.0s</div>
+      <div id="fsPrepHint" class="fs-prep hidden">PREPARA: <span id="fsPrepCount">3</span></div>
+      <div id="fsProgressWrap" class="fs-progress-wrap hidden">
+        <div id="fsProgressFill" class="fs-progress-fill"></div>
+      </div>
+    </div>
+
+    <div id="fsIsoControls" class="fs-controls">
+      <button type="button" id="btnFsIsoStartStop" class="btn-primary fs-btn-big">▶ START</button>
+      <div class="form-row-2">
+        <button type="button" id="btnFsIsoReset" class="btn-ghost-lg">Reset</button>
+        <button type="button" id="btnFsIsoSave" class="btn-save btn-lg">✓ SALVA SERIE</button>
+      </div>
+    </div>
+
+    <div id="fsRestControls" class="fs-controls hidden">
+      <div class="form-row-3">
+        <button type="button" id="btnFsRestAdd30" class="btn-ghost-lg">+30s</button>
+        <button type="button" id="btnFsRestToggle" class="btn-primary btn-lg">Pausa</button>
+        <button type="button" id="btnFsRestStop" class="btn-ghost-lg">Stop</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status"></div>
 
-  <script type="module" src="./app.js?v=5"></script>
+  <script type="module" src="./app.js?v=6"></script>
 </body>
 </html>
