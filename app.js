@@ -1038,7 +1038,7 @@ function renderLockState() {
     document.getElementById('lockedDateBadge').textContent = state.activeDate;
     const notesBox = document.getElementById('lockedNotesBox');
     if (summary.notes) {
-      notesBox.textContent = `📝 Note generali: ${summary.notes}`;
+      notesBox.textContent = `Note generali: ${summary.notes}`;
       notesBox.classList.remove('hidden');
     } else {
       notesBox.classList.add('hidden');
@@ -1182,7 +1182,7 @@ function renderRecentHistory() {
       return `<div class="history-card">
         <strong class="mono">${escapeHtml(d)}</strong> · <span class="accent">${escapeHtml(rows[0].sessionType || 'SA')}</span> · ${rows.length} serie ${summary ? '· <span style="color:var(--green);">✓ Confermato</span>' : ''}<br/>
         <span class="muted-text">${escapeHtml(exList)}</span>
-        ${summary && summary.notes ? `<div class="muted-text" style="margin-top:3px;">📝 ${escapeHtml(summary.notes)}</div>` : ''}
+        ${summary && summary.notes ? `<div class="muted-text" style="margin-top:3px;">Note: ${escapeHtml(summary.notes)}</div>` : ''}
       </div>`;
     })
     .join('');
@@ -1279,7 +1279,7 @@ function renderTodayPlanRunner() {
   const items = getPlanForDate(state.activeDate);
   if (isRestDay(state.activeDate) && items.length === 0) {
     card.classList.remove('hidden');
-    document.getElementById('todayPlanTitle').textContent = '🌙 Rest Day programmato — Recupero & SNC';
+    document.getElementById('todayPlanTitle').textContent = 'Rest Day programmato — Recupero & SNC';
     listEl.innerHTML = '';
     return;
   }
@@ -1334,8 +1334,8 @@ function renderCalendar() {
     const iso = `${state.calYear}-${String(state.calMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
     const st = getDayState(iso);
     const hasFb = Boolean(getFeedbackForDate(iso));
-    let tag = st === 'done' ? '✓' : st === 'rest' ? '🌙' : st === 'plan' ? (getPlanForDate(iso)[0]?.sessionType || '•') : '';
-    if (hasFb) tag += '💬';
+    let tag = st === 'done' ? '✓' : st === 'rest' ? 'REST' : st === 'plan' ? (getPlanForDate(iso)[0]?.sessionType || '•') : '';
+    if (hasFb) tag += ' ·';
     html += `<button type="button" class="cal-cell state-${st} ${iso === today ? 'today' : ''}" data-cal-date="${iso}">
       <span class="cal-day-num mono">${day}</span>
       <span class="cal-day-tag">${escapeHtml(tag)}</span>
@@ -1412,7 +1412,7 @@ function renderDayDetailModal() {
       if (!byEx.has(s.exercise)) byEx.set(s.exercise, []);
       byEx.get(s.exercise).push(s);
     }
-    let html = summary && summary.notes ? `<div class="history-card"><strong>📝 Note sessione:</strong> ${escapeHtml(summary.notes)}</div>` : '';
+    let html = summary && summary.notes ? `<div class="history-card"><strong>Note sessione:</strong> ${escapeHtml(summary.notes)}</div>` : '';
     for (const [ex, sets] of byEx.entries()) {
       html += `<div class="history-card"><strong>${escapeHtml(ex)}</strong> (${sets.length} serie) · <span class="mono">${escapeHtml(sets.map((s) => `${s.value}${s.metricType === 'sec' ? 's' : 'r'}`).join(', '))}</span></div>`;
     }
@@ -1477,7 +1477,7 @@ async function setRestDay(dateStr, enable) {
     };
     state.plans.push(restEntry);
     await upsertPlanDB(restEntry);
-    showToast(`🌙 ${dateStr} segnato come Rest Day`);
+    showToast(`${dateStr} segnato come Rest Day`);
   } else {
     const restItems = state.plans.filter((p) => p.date === dateStr && (p.sessionType === 'REST' || p.exercise === '__REST__'));
     for (const it of restItems) await sb.from('plans').delete().eq('id', it.id);
@@ -1677,7 +1677,7 @@ async function openCoachPanel() {
       return `<div class="athlete-row">
         <div>
           <div class="plan-item-title">${escapeHtml(p.display_name)} ${p.role === 'coach' ? '<span class="badge-sa">COACH</span>' : ''}</div>
-          <div class="plan-item-sub mono">🔥 ${st.current}g · Oggi: ${trainedToday ? '✓' : '—'} · Ultimo: ${escapeHtml(lastDate)}</div>
+          <div class="plan-item-sub mono">Streak ${st.current}g · Oggi: ${trainedToday ? '✓' : '—'} · Ultimo: ${escapeHtml(lastDate)}</div>
         </div>
         <button type="button" class="btn-ghost-sm" data-coach-open-uid="${escapeHtml(p.id)}">Apri →</button>
       </div>`;
@@ -1770,7 +1770,7 @@ function openPRModal() {
       </div>
       <div class="pr-row-right">
         <button type="button" class="pr-lock-toggle ${isUnlocked ? 'unlocked' : 'locked'}" data-pr-toggle="${s.key}">
-          ${isUnlocked ? '✓ Sbloccata' : '🔒 Non sbloccata'}
+          ${isUnlocked ? 'Sbloccata' : 'Non sbloccata'}
         </button>
         <input type="number" step="0.5" min="0" class="pr-val-input mono" data-pr-input="${s.key}" value="${isUnlocked && cur.value !== '' ? escapeHtml(cur.value) : ''}" placeholder="${s.unit}" ${isUnlocked ? '' : 'disabled'} />
       </div>
@@ -2383,7 +2383,7 @@ function initEvents() {
     const nowUnlocked = btn.classList.contains('locked');
     btn.classList.toggle('unlocked', nowUnlocked);
     btn.classList.toggle('locked', !nowUnlocked);
-    btn.textContent = nowUnlocked ? '✓ Sbloccata' : '🔒 Non sbloccata';
+    btn.textContent = nowUnlocked ? 'Sbloccata' : 'Non sbloccata';
     input.disabled = !nowUnlocked;
     if (!nowUnlocked) input.value = '';
     else input.focus();

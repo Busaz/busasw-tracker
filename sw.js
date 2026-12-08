@@ -1,9 +1,9 @@
-const CACHE_NAME = 'busasw-tracker-v10';
+const CACHE_NAME = 'busasw-tracker-v11';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css?v=8',
-  './app.js?v=10',
+  './styles.css?v=11',
+  './app.js?v=11',
   './data/exercises.js',
   './manifest.json',
   './icons/icon-192.png',
