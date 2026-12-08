@@ -1229,6 +1229,25 @@ select.text-input {
 }
 
 .bottom-nav.nav-3 { grid-template-columns: repeat(3, 1fr); }
+.bottom-nav.nav-5 { grid-template-columns: repeat(5, 1fr); }
+.bottom-nav.nav-5 .nav-btn { font-size: 9.5px; }
+
+.nav-dot {
+  position: absolute;
+  top: 2px;
+  right: calc(50% - 18px);
+  background: var(--accent);
+  color: #fff;
+  font-size: 9px;
+  font-weight: 800;
+  min-width: 15px;
+  height: 15px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 4px;
+}
 
 @media (min-width: 820px) {
   .bottom-nav { max-width: 720px; }
@@ -1645,6 +1664,92 @@ select.text-input {
   border-color: var(--hairline);
 }
 .drawer-item:active svg { color: var(--accent); }
+
+/* ==================== STORY 9:16 STUDIO, AUTO-PR & LEADERBOARD (v15) ==================== */
+.new-pr-banner {
+  border-color: var(--accent);
+  background: linear-gradient(135deg, rgba(220, 38, 38, 0.2) 0%, var(--surface) 75%);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.new-pr-text {
+  font-size: 15px;
+  font-weight: 700;
+  margin-top: 6px;
+}
+
+.story-preview-wrap {
+  display: flex;
+  justify-content: center;
+  background: repeating-conic-gradient(#161618 0% 25%, #0D0D10 0% 50%) 50% / 16px 16px;
+  border: 1px solid var(--hairline);
+  border-radius: 14px;
+  padding: 10px;
+}
+
+#storyCanvas {
+  height: min(44dvh, 390px);
+  width: auto;
+  aspect-ratio: 9 / 16;
+  border-radius: 10px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.65);
+}
+
+.story-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+}
+
+.lb-row {
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  box-shadow: var(--top-light);
+  border-radius: 14px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.lb-row.me {
+  border-color: var(--accent-border);
+  background: linear-gradient(90deg, rgba(220, 38, 38, 0.1) 0%, var(--surface) 65%);
+}
+
+.lb-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.lb-rank {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--surface-2);
+  border: 1px solid var(--hairline);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.lb-rank.r1 { background: rgba(245, 158, 11, 0.18); border-color: rgba(245, 158, 11, 0.55); color: #FCD34D; }
+.lb-rank.r2 { background: rgba(212, 212, 216, 0.14); border-color: rgba(212, 212, 216, 0.45); color: #E4E4E7; }
+.lb-rank.r3 { background: rgba(205, 127, 50, 0.16); border-color: rgba(205, 127, 50, 0.45); color: #FDBA74; }
+
+.lb-val {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text);
+}
 
 /* ==================== TOAST ==================== */
 .toast {

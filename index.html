@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="./styles.css?v=12" />
+  <link rel="stylesheet" href="./styles.css?v=15" />
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 </head>
@@ -166,6 +166,18 @@
           <div id="todayPlanList" class="plan-runner-list"></div>
         </div>
 
+        <!-- Auto-PR Celebration Banner -->
+        <div id="newPrBanner" class="card new-pr-banner hidden">
+          <div>
+            <span class="badge-sa">NUOVO PR RILEVATO</span>
+            <div id="newPrText" class="new-pr-text"></div>
+          </div>
+          <div class="form-row-2">
+            <button type="button" id="btnAcceptNewPr" class="btn-primary btn-md">Aggiorna Scheda PR ✓</button>
+            <button type="button" id="btnDismissNewPr" class="btn-ghost-md">Ignora</button>
+          </div>
+        </div>
+
         <!-- Locked Session Banner -->
         <div id="lockedSessionCard" class="card locked-card hidden">
           <div class="locked-head">
@@ -174,6 +186,7 @@
           </div>
           <div class="locked-text">Questa giornata è stata salvata e bloccata (sola lettura).</div>
           <div id="lockedNotesBox" class="locked-notes hidden"></div>
+          <button type="button" id="btnStoryFromLocked" class="btn-primary btn-md full-w">Crea Story 9:16</button>
         </div>
 
         <!-- Workout Input Area (hidden when locked or when Coach views another athlete) -->
@@ -361,7 +374,10 @@
         <!-- Today's Logged Sets -->
         <div class="section-head">
           <span class="section-label">LOG DEL GIORNO (<span id="todaySetsCount">0</span> SERIE)</span>
-          <button type="button" id="btnManualRest" class="link-btn">Avvia recupero</button>
+          <div class="head-links">
+            <button type="button" id="btnStoryFromWorkout" class="link-btn hidden">Story 9:16</button>
+            <button type="button" id="btnManualRest" class="link-btn">Avvia recupero</button>
+          </div>
         </div>
         <div id="todayLogList" class="log-list"></div>
 
@@ -453,7 +469,44 @@
         <div id="upcomingPlansList" class="social-list"></div>
       </section>
 
-      <!-- ==================== TAB 3: SOCIAL @BUSA.SW (COACH ONLY) ==================== -->
+      <!-- ==================== TAB 3: AMICI & CLASSIFICHE (v15) ==================== -->
+      <section id="tab-friends" class="tab-panel">
+        <div class="seg-control full-w" id="friendsSubGroup" style="display:grid;grid-template-columns:1fr 1fr;">
+          <button type="button" class="seg-btn active" data-fsub="friends">Amici</button>
+          <button type="button" class="seg-btn" data-fsub="leaderboard">Classifiche</button>
+        </div>
+
+        <!-- SUB-TAB A: AMICI & RICHIESTE -->
+        <div id="friendsSubPanel" class="modal-form">
+          <div id="friendRequestsWrap" class="hidden">
+            <div class="section-label accent" style="margin-bottom:6px;">RICHIESTE RICEVUTE</div>
+            <div id="friendRequestsList" class="social-list" style="margin-bottom:12px;"></div>
+          </div>
+
+          <div class="section-label">I TUOI AMICI</div>
+          <div id="friendsList" class="social-list"></div>
+
+          <hr class="divider" />
+          <div class="section-label">CERCA &amp; AGGIUNGI AMICO</div>
+          <input type="search" id="friendSearchInput" class="text-input" placeholder="Cerca per nickname..." autocomplete="off" />
+          <div id="friendSearchResults" class="social-list"></div>
+        </div>
+
+        <!-- SUB-TAB B: CLASSIFICHE TRA AMICI -->
+        <div id="leaderboardSubPanel" class="modal-form hidden">
+          <div class="quick-pills scroll-x" id="lbMetricPills">
+            <button type="button" class="pill active" data-lb="streak">Streak</button>
+            <button type="button" class="pill" data-lb="w_pull">W. Pull-Up</button>
+            <button type="button" class="pill" data-lb="w_dip">W. Dip</button>
+            <button type="button" class="pill" data-lb="w_mu">W. MU</button>
+            <button type="button" class="pill" data-lb="full_front_lever">Full FL</button>
+            <button type="button" class="pill" data-lb="full_planche">Full Planche</button>
+          </div>
+          <div id="leaderboardList" class="social-list"></div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 4: SOCIAL @BUSA.SW (COACH ONLY) ==================== -->
       <section id="tab-social" class="tab-panel">
         <div class="card social-hero">
           <div class="section-head no-margin">
@@ -587,13 +640,23 @@
         <span>Allena</span>
       </button>
       <button type="button" class="nav-btn" data-tab="plan">
-        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
           <line x1="16" y1="2" x2="16" y2="6"></line>
           <line x1="8" y1="2" x2="8" y2="6"></line>
           <line x1="3" y1="10" x2="21" y2="10"></line>
         </svg>
         <span>Pianifica</span>
+      </button>
+      <button type="button" class="nav-btn rel-btn" data-tab="friends">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+          <circle cx="9" cy="7" r="4"></circle>
+          <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
+          <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+        </svg>
+        <span>Amici</span>
+        <span id="navFriendDot" class="nav-dot hidden">0</span>
       </button>
       <button type="button" id="navSocialBtn" class="nav-btn" data-tab="social">
         <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -713,6 +776,7 @@
         <hr class="divider" />
         <div class="section-head" style="margin-bottom:6px;">
           <span class="section-label" style="color:var(--green);">ALLENAMENTO REGISTRATO</span>
+          <button type="button" id="btnStoryFromDayModal" class="link-btn">Crea Story 9:16</button>
         </div>
         <div id="dayLoggedList" class="history-list"></div>
       </div>
@@ -1186,26 +1250,46 @@
     </div>
   </div>
 
-  <!-- ==================== MODAL: FRIENDS & REQUESTS ==================== -->
-  <div id="friendsModal" class="modal hidden" role="dialog" aria-modal="true">
+  <!-- ==================== MODAL: STORY 9:16 STUDIO (FOTO + OVERLAY PNG) ==================== -->
+  <div id="storyModal" class="modal hidden" role="dialog" aria-modal="true">
     <div class="modal-sheet">
       <div class="modal-head">
-        <h3>Amici &amp; Community</h3>
-        <button type="button" class="icon-btn" data-close-modal="friendsModal">✕</button>
+        <h3>Story 9:16 Studio</h3>
+        <button type="button" class="icon-btn" data-close-modal="storyModal">✕</button>
       </div>
 
-      <div id="friendRequestsWrap" class="hidden">
-        <div class="section-label accent" style="margin-bottom:6px;">RICHIESTE RICEVUTE</div>
-        <div id="friendRequestsList" class="social-list" style="margin-bottom:10px;"></div>
+      <div class="story-preview-wrap">
+        <canvas id="storyCanvas" width="1080" height="1920"></canvas>
       </div>
 
-      <div class="section-label">I TUOI AMICI</div>
-      <div id="friendsList" class="social-list"></div>
+      <div class="form-row-2">
+        <label class="btn-ghost-md full-w" for="storyPhotoInput" style="cursor:pointer;">
+          Carica Foto Galleria
+        </label>
+        <input type="file" id="storyPhotoInput" accept="image/*" class="hidden" />
+        <button type="button" id="btnStoryClearPhoto" class="btn-ghost-md">Sfondo OLED</button>
+      </div>
 
-      <hr class="divider" />
-      <div class="section-label">CERCA &amp; AGGIUNGI AMICO</div>
-      <input type="search" id="friendSearchInput" class="text-input" placeholder="Cerca per nickname..." autocomplete="off" />
-      <div id="friendSearchResults" class="social-list"></div>
+      <div id="storyDimRow" class="slider-row hidden" style="padding:4px 0;border:none;">
+        <div class="slider-head">
+          <span class="field-label">OSCURAMENTO FOTO</span>
+          <span id="storyDimVal" class="val-badge mono">45%</span>
+        </div>
+        <input type="range" id="storyDimSlider" class="range-input" min="0" max="85" step="5" value="45" />
+      </div>
+
+      <div class="story-toggles">
+        <label class="toggle-inline"><input type="checkbox" id="stShowDate" checked /><span>Data</span></label>
+        <label class="toggle-inline"><input type="checkbox" id="stShowExercises" checked /><span>Esercizi</span></label>
+        <label class="toggle-inline"><input type="checkbox" id="stShowSets" checked /><span>Serie</span></label>
+        <label class="toggle-inline"><input type="checkbox" id="stShowStreak" checked /><span>Streak</span></label>
+        <label class="toggle-inline"><input type="checkbox" id="stShowPr" /><span>Badge PR</span></label>
+      </div>
+
+      <div class="form-row-2">
+        <button type="button" id="btnStoryShare" class="btn-primary btn-lg">Condividi / Salva</button>
+        <button type="button" id="btnStoryPngAlpha" class="btn-save btn-lg">PNG Trasparente</button>
+      </div>
     </div>
   </div>
 
@@ -1275,6 +1359,6 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status"></div>
 
-  <script type="module" src="./app.js?v=14"></script>
+  <script type="module" src="./app.js?v=15"></script>
 </body>
 </html>

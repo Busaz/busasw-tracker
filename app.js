@@ -24,6 +24,13 @@ const state = {
   combos: [],
   pendingCombos: [],
   friendships: [],
+  friendsSubTab: 'friends',
+  lbMetric: 'streak',
+  lbData: [],
+  pendingPR: null,
+  storyDate: null,
+  storyPhotoImg: null,
+  storyDim: 45,
   comboTab: 'combo',
   comboModalTarget: 'workout', // 'workout' | 'plan'
   social: [],
@@ -214,6 +221,7 @@ function switchTab(target) {
   if (target === 'dashboard') renderDashboard();
   if (target === 'social') renderSocialTab();
   if (target === 'plan') renderPlannerTab();
+  if (target === 'friends') renderFriendsTab();
   if (target === 'workouts') renderTodayPlanRunner();
 }
 
@@ -389,7 +397,8 @@ function applyRoleAndProfileUI() {
   document.getElementById('userRoleTag').textContent = coach ? 'COACH' : 'ATLETA';
   document.getElementById('coachBar').classList.toggle('hidden', !coach);
   document.getElementById('navSocialBtn').classList.toggle('hidden', !coach);
-  document.getElementById('bottomNav').classList.toggle('nav-3', !coach);
+  document.getElementById('bottomNav').classList.remove('nav-3');
+  document.getElementById('bottomNav').classList.toggle('nav-5', coach);
   document.getElementById('socialChartCard').classList.toggle('hidden', !coach);
   document.getElementById('coachSheetTools').classList.toggle('hidden', !coach);
 
@@ -425,8 +434,15 @@ function applyRoleAndProfileUI() {
   // Drawer profile & notification dot
   const incomingReqs = state.friendships.filter((f) => f.addressee_id === state.user.id && f.status === 'pending');
   const frBadge = document.getElementById('friendReqBadge');
-  frBadge.textContent = String(incomingReqs.length);
-  frBadge.classList.toggle('hidden', incomingReqs.length === 0);
+  if (frBadge) {
+    frBadge.textContent = String(incomingReqs.length);
+    frBadge.classList.toggle('hidden', incomingReqs.length === 0);
+  }
+  const navFrDot = document.getElementById('navFriendDot');
+  if (navFrDot) {
+    navFrDot.textContent = String(incomingReqs.length);
+    navFrDot.classList.toggle('hidden', incomingReqs.length === 0);
+  }
 
   const pendingCoach = isCoach() ? state.pendingExercises.length + state.pendingCombos.length : 0;
   const totalNotifs = incomingReqs.length + pendingCoach;
@@ -967,6 +983,7 @@ async function saveCurrentSet() {
   renderRecentHistory();
   startRestTimer(restSec);
   showToast(`Serie #${entry.setNumber} salvata (${val}${state.metricType === 'sec' ? 's' : ' reps'})`);
+  checkAndPromptNewPR(entry);
 
   const { error } = await sb.from('workouts').insert({
     id: entry.id,
@@ -1137,6 +1154,8 @@ function renderTodayLog() {
   const readOnly = isWorkoutLocked(state.activeDate) || isViewingOther();
   const todaySets = getRealWorkouts().filter((w) => w.date === state.activeDate);
   document.getElementById('todaySetsCount').textContent = String(todaySets.length);
+  const storyBtnW = document.getElementById('btnStoryFromWorkout');
+  if (storyBtnW) storyBtnW.classList.toggle('hidden', todaySets.length === 0);
   renderLockState();
 
   if (todaySets.length === 0) {
@@ -1901,13 +1920,302 @@ function renderComboModal() {
     .join('');
 }
 
-// ==================== FRIENDS & PUBLIC PROFILES (v8) ====================
-async function renderFriendsModal() {
+// ==================== AUTO-PR DETECTOR (v15) ====================
+const SKILL_NAME_TO_PR_KEY = {
+  'full planche': { key: 'full_planche', label: 'Full Planche', unit: 's', metric: 'sec' },
+  'full front lever': { key: 'full_front_lever', label: 'Full Front Lever', unit: 's', metric: 'sec' },
+  'front lever touch': { key: 'front_lever_touch', label: 'Front Lever Touch', unit: 's', metric: 'sec' },
+  'back lever': { key: 'back_lever', label: 'Back Lever', unit: 's', metric: 'sec' },
+  'full back lever': { key: 'back_lever', label: 'Back Lever', unit: 's', metric: 'sec' },
+  'human flag': { key: 'human_flag', label: 'Human Flag', unit: 's', metric: 'sec' },
+  'full maltese': { key: 'maltese', label: 'Maltese', unit: 's', metric: 'sec' },
+  'maltese': { key: 'maltese', label: 'Maltese', unit: 's', metric: 'sec' },
+  'victorian': { key: 'victorian', label: 'Victorian', unit: 's', metric: 'sec' },
+  'full victorian': { key: 'victorian', label: 'Victorian', unit: 's', metric: 'sec' },
+  'iron cross': { key: 'iron_cross', label: 'Iron Cross', unit: 's', metric: 'sec' },
+  'freestanding handstand': { key: 'handstand', label: 'Freestanding Handstand', unit: 's', metric: 'sec' },
+  '90 degree hspu': { key: 'hspu_90', label: '90° HSPU', unit: 'reps', metric: 'reps' },
+  'one-arm pull-up (oap)': { key: 'oap', label: 'One-Arm Pull-Up (OAP)', unit: 'reps', metric: 'reps' },
+  'one-arm handstand (oahs)': { key: 'oahs', label: 'One-Arm Handstand (OAHS)', unit: 's', metric: 'sec' },
+};
+
+function checkAndPromptNewPR(entry) {
+  if (!state.profile || isViewingOther() || isAssistedLoad(entry.load)) return;
+  const prs = state.profile.prs || {};
+  const skills = prs.skills || {};
+  const exLower = String(entry.exercise || '').trim().toLowerCase();
+  let hit = null;
+
+  // 1. Check 12 Full skills (strictly unassisted)
+  const sk = SKILL_NAME_TO_PR_KEY[exLower];
+  if (sk && entry.metricType === sk.metric) {
+    const prevObj = skills[sk.key];
+    const prevVal = prevObj && prevObj.unlocked ? Number(prevObj.value) || 0 : 0;
+    if (Number(entry.value) > prevVal) {
+      hit = { type: 'skill', key: sk.key, label: sk.label, newVal: Number(entry.value), prevVal, unit: sk.unit };
+    }
+  }
+
+  // 2. Check Weighted 1RM (+kg)
+  const kg = parseLoadKg(entry.load);
+  if (!hit && kg !== null && kg > 0) {
+    if (/muscle-up/i.test(exLower) && kg > (Number(prs.w_mu) || 0)) {
+      hit = { type: 'field', key: 'w_mu', label: 'Weighted Muscle-Up', newVal: kg, prevVal: Number(prs.w_mu) || 0, unit: 'kg', prefix: '+' };
+    } else if (/pull-up/i.test(exLower) && !/one-arm|oap/i.test(exLower) && kg > (Number(prs.w_pull) || 0)) {
+      hit = { type: 'field', key: 'w_pull', label: 'Weighted Pull-Up', newVal: kg, prevVal: Number(prs.w_pull) || 0, unit: 'kg', prefix: '+' };
+    } else if (/dip/i.test(exLower) && kg > (Number(prs.w_dip) || 0)) {
+      hit = { type: 'field', key: 'w_dip', label: 'Weighted Dip', newVal: kg, prevVal: Number(prs.w_dip) || 0, unit: 'kg', prefix: '+' };
+    }
+  }
+
+  // 3. Check Bodyweight Max Reps (no +kg, no band)
+  if (!hit && kg === null && entry.metricType === 'reps') {
+    if (/^(bar |ring )?muscle-up$/i.test(exLower) && Number(entry.value) > (Number(prs.bw_mu) || 0)) {
+      hit = { type: 'field', key: 'bw_mu', label: 'Muscle-Up Max Reps', newVal: Number(entry.value), prevVal: Number(prs.bw_mu) || 0, unit: ' reps' };
+    } else if (/^pull-ups/i.test(exLower) && Number(entry.value) > (Number(prs.bw_pull) || 0)) {
+      hit = { type: 'field', key: 'bw_pull', label: 'Pull-Up Max Reps', newVal: Number(entry.value), prevVal: Number(prs.bw_pull) || 0, unit: ' reps' };
+    } else if (/^dips$/i.test(exLower) && Number(entry.value) > (Number(prs.bw_dip) || 0)) {
+      hit = { type: 'field', key: 'bw_dip', label: 'Dip Max Reps', newVal: Number(entry.value), prevVal: Number(prs.bw_dip) || 0, unit: ' reps' };
+    }
+  }
+
+  if (!hit) return;
+  state.pendingPR = hit;
+  const pref = hit.prefix || '';
+  const prevStr = hit.prevVal > 0 ? ` (prec. ${pref}${hit.prevVal}${hit.unit})` : ' (prima volta sbloccata!)';
+  document.getElementById('newPrText').textContent = `${hit.label}: ${pref}${hit.newVal}${hit.unit}${prevStr}`;
+  document.getElementById('newPrBanner').classList.remove('hidden');
+  playBeep(1180, 0.1, 2);
+}
+
+async function applyPendingPR() {
+  const hit = state.pendingPR;
+  if (!hit || !state.profile) return;
+  const prs = JSON.parse(JSON.stringify(state.profile.prs || {}));
+  if (!prs.skills) prs.skills = {};
+  if (hit.type === 'skill') {
+    prs.skills[hit.key] = { unlocked: true, value: String(hit.newVal) };
+  } else {
+    prs[hit.key] = hit.newVal;
+  }
+  await sb.from('profiles').update({ prs, prs_completed: true }).eq('id', state.user.id);
+  state.profile.prs = prs;
+  state.profile.prs_completed = true;
+  state.pendingPR = null;
+  document.getElementById('newPrBanner').classList.add('hidden');
+  applyRoleAndProfileUI();
+  showToast(`Scheda PR aggiornata · Livello ${computeAthleteRank(prs)} ✓`);
+}
+
+// ==================== STORY 9:16 STUDIO (FOTO + OVERLAY PNG) ====================
+function openStoryModal(dateStr) {
+  state.storyDate = dateStr || state.activeDate;
+  document.getElementById('stShowPr').checked = Boolean(state.pendingPR);
+  openModal('storyModal');
+  renderStoryCanvas(false);
+}
+
+function renderStoryCanvas(forceTransparent = false) {
+  const canvas = document.getElementById('storyCanvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const W = 1080, H = 1920;
+  ctx.clearRect(0, 0, W, H);
+
+  const dateStr = state.storyDate || state.activeDate;
+  const sets = getRealWorkouts().filter((w) => w.date === dateStr);
+  const showDate = document.getElementById('stShowDate').checked;
+  const showEx = document.getElementById('stShowExercises').checked;
+  const showSets = document.getElementById('stShowSets').checked;
+  const showStreak = document.getElementById('stShowStreak').checked;
+  const showPr = document.getElementById('stShowPr').checked;
+
+  // 1. Background (Transparent, Uploaded Photo, or OLED Dark)
+  if (!forceTransparent) {
+    if (state.storyPhotoImg) {
+      const img = state.storyPhotoImg;
+      const scale = Math.max(W / img.width, H / img.height);
+      const dw = img.width * scale;
+      const dh = img.height * scale;
+      ctx.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh);
+      // Dark dim + top/bottom editorial scrim for crisp readability
+      const dimAlpha = (Number(state.storyDim) || 45) / 100;
+      ctx.fillStyle = `rgba(6, 6, 6, ${dimAlpha})`;
+      ctx.fillRect(0, 0, W, H);
+      const grad = ctx.createLinearGradient(0, 0, 0, H);
+      grad.addColorStop(0, 'rgba(6,6,6,0.55)');
+      grad.addColorStop(0.35, 'rgba(6,6,6,0.12)');
+      grad.addColorStop(0.68, 'rgba(6,6,6,0.28)');
+      grad.addColorStop(1, 'rgba(6,6,6,0.88)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+    } else {
+      ctx.fillStyle = '#060606';
+      ctx.fillRect(0, 0, W, H);
+      const rg = ctx.createRadialGradient(W * 0.5, H * 0.16, 40, W * 0.5, H * 0.16, 820);
+      rg.addColorStop(0, 'rgba(220, 38, 38, 0.22)');
+      rg.addColorStop(1, 'rgba(6, 6, 6, 0)');
+      ctx.fillStyle = rg;
+      ctx.fillRect(0, 0, W, H);
+    }
+  }
+
+  // Helper: subtle text shadow for transparent PNG legibility on any IG photo
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.72)';
+  ctx.shadowBlur = 18;
+  ctx.shadowOffsetY = 4;
+
+  // 2. Top Brand Header + Date
+  ctx.fillStyle = '#DC2626';
+  ctx.fillRect(80, 120, 92, 9);
+
+  ctx.font = '700 44px "Space Grotesk", "Segoe UI", sans-serif';
+  ctx.fillStyle = '#F4F4F5';
+  ctx.fillText('SW', 80, 192);
+  ctx.fillStyle = '#DC2626';
+  ctx.fillText('TRACKER', 164, 192);
+
+  if (showDate) {
+    ctx.font = '600 32px "JetBrains Mono", monospace';
+    ctx.fillStyle = '#A1A1AA';
+    const sessionType = sets[0]?.sessionType || state.sessionType || 'SA';
+    ctx.fillText(`${formatDateIt(dateStr).toUpperCase()}  ·  ${sessionType}`, 80, 250);
+  }
+
+  if (showPr) {
+    ctx.fillStyle = '#DC2626';
+    ctx.fillRect(80, 290, 250, 56);
+    ctx.shadowBlur = 0;
+    ctx.font = '800 28px "Space Grotesk", sans-serif';
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillText('NEW PR UNLOCKED', 100, 328);
+    ctx.shadowBlur = 18;
+  }
+
+  // 3. Bottom Block: Top Exercises + KPI Row + Watermark
+  // Group sets by exercise and pick best set per exercise (top 4)
+  const byEx = new Map();
+  for (const s of sets) {
+    if (!byEx.has(s.exercise)) byEx.set(s.exercise, []);
+    byEx.get(s.exercise).push(s);
+  }
+  const exEntries = [...byEx.entries()].slice(0, 4);
+
+  let yCursor = H - 220;
+
+  // Bottom Stats Strip (Serie + Streak)
+  if (showSets || showStreak) {
+    const st = computeStreakStats();
+    let xPos = 80;
+    if (showSets) {
+      ctx.font = '700 24px "Plus Jakarta Sans", sans-serif';
+      ctx.fillStyle = '#A1A1AA';
+      ctx.fillText('SERIE TOTALI', xPos, yCursor - 76);
+      ctx.font = '700 76px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#F4F4F5';
+      ctx.fillText(String(sets.length), xPos, yCursor);
+      xPos += 330;
+    }
+    if (showStreak) {
+      ctx.font = '700 24px "Plus Jakarta Sans", sans-serif';
+      ctx.fillStyle = '#A1A1AA';
+      ctx.fillText('STREAK ATTIVA', xPos, yCursor - 76);
+      ctx.font = '700 76px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#DC2626';
+      ctx.fillText(`${st.current}G`, xPos, yCursor);
+    }
+    yCursor -= 175;
+  }
+
+  // Top Exercises List
+  if (showEx && exEntries.length > 0) {
+    ctx.fillStyle = 'rgba(255,255,255,0.22)';
+    ctx.fillRect(80, yCursor - 24, W - 160, 2);
+    yCursor -= 70;
+
+    for (let i = exEntries.length - 1; i >= 0; i--) {
+      const [exName, exSets] = exEntries[i];
+      const best = exSets.reduce((a, b) => (Number(b.value) > Number(a.value) ? b : a), exSets[0]);
+      const valStr = `${best.value}${best.metricType === 'sec' ? 's' : ' reps'}${best.load ? ' · ' + best.load : ''}`;
+
+      ctx.font = '700 38px "Space Grotesk", sans-serif';
+      ctx.fillStyle = '#F4F4F5';
+      ctx.fillText(exName.length > 26 ? exName.slice(0, 25) + '…' : exName, 80, yCursor - 40);
+
+      ctx.font = '600 32px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#DC2626';
+      ctx.fillText(`${exSets.length}x  ·  Best ${valStr}`, 80, yCursor + 2);
+      yCursor -= 118;
+    }
+  }
+
+  // Footer Signature
+  ctx.font = '600 26px "JetBrains Mono", monospace';
+  ctx.fillStyle = 'rgba(244, 244, 245, 0.65)';
+  const userName = (getViewedProfile() && getViewedProfile().display_name) || 'SW Athlete';
+  ctx.fillText(`${userName.toUpperCase()}  ·  CALISTHENICS TRACKER`, 80, H - 86);
+  ctx.shadowBlur = 0;
+}
+
+async function exportStoryImage(forceTransparent = false) {
+  renderStoryCanvas(forceTransparent);
+  const canvas = document.getElementById('storyCanvas');
+  canvas.toBlob(async (blob) => {
+    if (!blob) return;
+    const filename = `sw-tracker-${state.storyDate || todayISO()}${forceTransparent ? '-overlay' : ''}.png`;
+    const file = new File([blob], filename, { type: 'image/png' });
+
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: 'Calisthenics Tracker Story' });
+        if (forceTransparent) renderStoryCanvas(false);
+        return;
+      } catch {}
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    if (forceTransparent) renderStoryCanvas(false);
+    showToast(forceTransparent ? 'Overlay PNG trasparente salvato ✓' : 'Story 9:16 salvata ✓');
+  }, 'image/png');
+}
+
+// ==================== FRIENDS TAB & LEADERBOARD (v15) ====================
+function computeStreakFromDates(workoutDates = [], restDates = []) {
+  const today = todayISO();
+  const validSet = new Set();
+  for (const d of workoutDates || []) if (d && d <= today) validSet.add(d);
+  for (const d of restDates || []) if (d && d <= today) validSet.add(d);
+  let current = 0;
+  const cursor = new Date();
+  cursor.setHours(12, 0, 0, 0);
+  const toISO = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  if (!validSet.has(toISO(cursor))) cursor.setDate(cursor.getDate() - 1);
+  while (validSet.has(toISO(cursor))) {
+    current++;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  return current;
+}
+
+async function renderFriendsTab() {
+  const sub = state.friendsSubTab;
+  document.querySelectorAll('#friendsSubGroup .seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.fsub === sub));
+  document.getElementById('friendsSubPanel').classList.toggle('hidden', sub !== 'friends');
+  document.getElementById('leaderboardSubPanel').classList.toggle('hidden', sub !== 'leaderboard');
+
+  if (sub === 'leaderboard') {
+    await renderLeaderboard();
+    return;
+  }
+
   const myId = state.user.id;
   const incoming = state.friendships.filter((f) => f.addressee_id === myId && f.status === 'pending');
   const accepted = state.friendships.filter((f) => f.status === 'accepted' && (f.requester_id === myId || f.addressee_id === myId));
 
-  // Fetch names via search_athletes('')
   const { data: people } = await sb.rpc('search_athletes', { p_query: '' });
   const peopleMap = new Map((people || []).map((p) => [p.id, p]));
 
@@ -1940,9 +2248,7 @@ async function renderFriendsModal() {
         const u = peopleMap.get(otherId) || { display_name: 'Atleta', prs: {} };
         const rank = computeAthleteRank(u.prs || {});
         return `<div class="athlete-row">
-          <div>
-            <strong>${escapeHtml(u.display_name)}</strong> <span class="badge-sa">${rank}</span>
-          </div>
+          <div><strong>${escapeHtml(u.display_name)}</strong> <span class="badge-sa">${rank}</span></div>
           <button type="button" class="btn-ghost-sm" data-view-friend="${otherId}">Vedi PR →</button>
         </div>`;
       })
@@ -1950,6 +2256,59 @@ async function renderFriendsModal() {
   }
 
   renderFriendSearchResults(people || []);
+}
+
+async function renderLeaderboard() {
+  const { data } = await sb.rpc('get_friends_leaderboard');
+  state.lbData = data || [];
+  const metric = state.lbMetric;
+
+  const getScore = (row) => {
+    const prs = row.prs || {};
+    const skills = prs.skills || {};
+    if (metric === 'streak') return computeStreakFromDates(row.workout_dates, row.rest_dates);
+    if (metric === 'w_pull') return Number(prs.w_pull) || 0;
+    if (metric === 'w_dip') return Number(prs.w_dip) || 0;
+    if (metric === 'w_mu') return Number(prs.w_mu) || 0;
+    if (metric === 'full_front_lever') return skills.full_front_lever?.unlocked ? Number(skills.full_front_lever.value) || 0 : 0;
+    if (metric === 'full_planche') return skills.full_planche?.unlocked ? Number(skills.full_planche.value) || 0 : 0;
+    return 0;
+  };
+
+  const fmtScore = (val) => {
+    if (val <= 0) return '—';
+    if (metric === 'streak') return `${val}g`;
+    if (metric.startsWith('w_')) return `+${val}kg`;
+    return `${val}s`;
+  };
+
+  const ranked = state.lbData
+    .map((r) => ({ ...r, score: getScore(r) }))
+    .sort((a, b) => b.score - a.score);
+
+  const el = document.getElementById('leaderboardList');
+  if (ranked.length === 0) {
+    el.innerHTML = `<div class="empty-state">Aggiungi amici per confrontare Streak e PR!</div>`;
+    return;
+  }
+
+  el.innerHTML = ranked
+    .map((r, i) => {
+      const pos = i + 1;
+      const isMe = r.id === state.user.id;
+      const rankCls = pos === 1 ? 'r1' : pos === 2 ? 'r2' : pos === 3 ? 'r3' : '';
+      return `<div class="lb-row ${isMe ? 'me' : ''}" data-view-friend="${r.id}">
+        <div class="lb-left">
+          <span class="lb-rank mono ${rankCls}">#${pos}</span>
+          <div>
+            <div class="plan-item-title">${escapeHtml(r.display_name)} ${isMe ? '<span class="badge-set">TU</span>' : ''}</div>
+            <div class="plan-item-sub">${computeAthleteRank(r.prs || {})} · ${(r.workout_dates || []).length} allenamenti</div>
+          </div>
+        </div>
+        <span class="lb-val mono ${pos === 1 && r.score > 0 ? 'accent' : ''}">${fmtScore(r.score)}</span>
+      </div>`;
+    })
+    .join('');
 }
 
 function renderFriendSearchResults(people) {
@@ -2370,7 +2729,7 @@ function initEvents() {
       const dy = e.changedTouches[0].clientY - swipeStartY;
       if (Math.abs(dx) < 68 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
 
-      const tabs = isCoach() ? ['workouts', 'plan', 'social', 'dashboard'] : ['workouts', 'plan', 'dashboard'];
+      const tabs = isCoach() ? ['workouts', 'plan', 'friends', 'social', 'dashboard'] : ['workouts', 'plan', 'friends', 'dashboard'];
       const activeBtn = document.querySelector('.nav-btn.active');
       const current = activeBtn ? activeBtn.dataset.tab : 'workouts';
       const idx = tabs.indexOf(current);
@@ -2597,24 +2956,82 @@ function initEvents() {
     }
   });
 
-  // Friends Events
-  document.getElementById('btnOpenFriends').addEventListener('click', async () => {
+  // Auto-PR Banner Events
+  document.getElementById('btnAcceptNewPr').addEventListener('click', applyPendingPR);
+  document.getElementById('btnDismissNewPr').addEventListener('click', () => {
+    state.pendingPR = null;
+    document.getElementById('newPrBanner').classList.add('hidden');
+  });
+
+  // Story 9:16 Studio Events
+  document.getElementById('btnStoryFromLocked').addEventListener('click', () => openStoryModal(state.activeDate));
+  document.getElementById('btnStoryFromWorkout').addEventListener('click', () => openStoryModal(state.activeDate));
+  document.getElementById('btnStoryFromDayModal').addEventListener('click', () => {
+    closeModal('dayDetailModal');
+    openStoryModal(state.planDate);
+  });
+  document.getElementById('storyPhotoInput').addEventListener('change', (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        state.storyPhotoImg = img;
+        document.getElementById('storyDimRow').classList.remove('hidden');
+        renderStoryCanvas(false);
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+  document.getElementById('btnStoryClearPhoto').addEventListener('click', () => {
+    state.storyPhotoImg = null;
+    document.getElementById('storyPhotoInput').value = '';
+    document.getElementById('storyDimRow').classList.add('hidden');
+    renderStoryCanvas(false);
+  });
+  document.getElementById('storyDimSlider').addEventListener('input', (e) => {
+    state.storyDim = Number(e.target.value);
+    document.getElementById('storyDimVal').textContent = `${state.storyDim}%`;
+    renderStoryCanvas(false);
+  });
+  ['stShowDate', 'stShowExercises', 'stShowSets', 'stShowStreak', 'stShowPr'].forEach((id) => {
+    document.getElementById(id).addEventListener('change', () => renderStoryCanvas(false));
+  });
+  document.getElementById('btnStoryShare').addEventListener('click', () => exportStoryImage(false));
+  document.getElementById('btnStoryPngAlpha').addEventListener('click', () => exportStoryImage(true));
+
+  // Friends & Leaderboard Tab Events
+  document.getElementById('btnOpenFriends').addEventListener('click', () => {
     document.getElementById('sideDrawerBackdrop').classList.add('hidden');
-    openModal('friendsModal');
-    await renderFriendsModal();
+    switchTab('friends');
+  });
+  document.querySelectorAll('#friendsSubGroup .seg-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.friendsSubTab = btn.dataset.fsub;
+      renderFriendsTab();
+    });
+  });
+  document.getElementById('lbMetricPills').addEventListener('click', (e) => {
+    const p = e.target.closest('[data-lb]');
+    if (!p) return;
+    state.lbMetric = p.dataset.lb;
+    document.querySelectorAll('#lbMetricPills .pill').forEach((x) => x.classList.toggle('active', x === p));
+    renderLeaderboard();
   });
   document.getElementById('friendSearchInput').addEventListener('input', async () => {
     const { data } = await sb.rpc('search_athletes', { p_query: document.getElementById('friendSearchInput').value.trim() });
     renderFriendSearchResults(data || []);
   });
-  document.getElementById('friendsModal').addEventListener('click', async (e) => {
+  document.getElementById('tab-friends').addEventListener('click', async (e) => {
     const addBtn = e.target.closest('[data-fr-add]');
     if (addBtn) {
       await sb.from('friendships').insert({ requester_id: state.user.id, addressee_id: addBtn.dataset.frAdd, status: 'pending' });
       const { data } = await sb.from('friendships').select('*');
       state.friendships = data || [];
       showToast('Richiesta di amicizia inviata ✓');
-      await renderFriendsModal();
+      await renderFriendsTab();
       return;
     }
     const accBtn = e.target.closest('[data-fr-accept]');
@@ -2624,7 +3041,7 @@ function initEvents() {
       state.friendships = data || [];
       applyRoleAndProfileUI();
       showToast('Amicizia accettata ✓');
-      await renderFriendsModal();
+      await renderFriendsTab();
       return;
     }
     const decBtn = e.target.closest('[data-fr-decline]');
@@ -2633,7 +3050,7 @@ function initEvents() {
       const { data } = await sb.from('friendships').select('*');
       state.friendships = data || [];
       applyRoleAndProfileUI();
-      await renderFriendsModal();
+      await renderFriendsTab();
       return;
     }
     const viewBtn = e.target.closest('[data-view-friend]');
