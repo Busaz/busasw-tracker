@@ -25,6 +25,7 @@ const state = {
   pendingCombos: [],
   friendships: [],
   comboTab: 'combo',
+  comboModalTarget: 'workout', // 'workout' | 'plan'
   social: [],
   checkins: [],
 
@@ -1557,16 +1558,34 @@ function renderPlanExSuggestions() {
     box.classList.add('hidden');
     return;
   }
-  const matches = state.exercises.filter((ex) => ex.name.toLowerCase().includes(q) || (ex.category || '').toLowerCase().includes(q)).slice(0, 12);
-  const exactMatch = state.exercises.some((ex) => ex.name.toLowerCase() === q);
-  let html = matches
+  const matches = state.exercises.filter((ex) => ex.name.toLowerCase().includes(q) || (ex.category || '').toLowerCase().includes(q)).slice(0, 10);
+  const comboMatches = state.combos
+    .filter((c) => c.name.toLowerCase().includes(q))
+    .slice(0, 4);
+  const exactMatch =
+    state.exercises.some((ex) => ex.name.toLowerCase() === q) ||
+    state.combos.some((c) => c.name.toLowerCase() === q);
+
+  let html = comboMatches
+    .map((c) => {
+      const prefix = c.kind === 'combo' ? '[COMBO]' : '[CIRCUITO]';
+      const stepsStr = (c.steps || []).map((s) => `${s.value}${s.metric === 'sec' ? 's' : ''} ${s.exercise}`).join(c.kind === 'combo' ? ' → ' : ' · ');
+      return `<button type="button" class="ac-item" data-ac-pick="${escapeHtml(prefix + ' ' + c.name)}">
+        <div><div class="ex-item-name">⚡ ${escapeHtml(c.name)}</div><div class="ex-item-meta">${escapeHtml(stepsStr)}</div></div>
+        <span class="badge-sa">${c.kind === 'combo' ? 'COMBO' : 'CIRC'}</span>
+      </button>`;
+    })
+    .join('');
+
+  html += matches
     .map((ex) => `<button type="button" class="ac-item" data-ac-pick="${escapeHtml(ex.name)}">
       <div><div class="ex-item-name">${escapeHtml(ex.name)}</div><div class="ex-item-meta">${escapeHtml(ex.category)} · ${escapeHtml(ex.level)}</div></div>
       <span class="${ex.type === 'BA' ? 'badge-ba' : 'badge-sa'}">${escapeHtml(ex.type || 'SA')}</span>
     </button>`)
     .join('');
-  if (matches.length === 0) {
-    html = `<div class="muted-text" style="padding:6px 8px;">Nessun esercizio trovato per "${escapeHtml(raw)}".</div>
+
+  if (matches.length === 0 && comboMatches.length === 0) {
+    html = `<div class="muted-text" style="padding:6px 8px;">Nessun esercizio o combo trovata per "${escapeHtml(raw)}".</div>
       <button type="button" class="ac-create" data-ac-create="${escapeHtml(raw)}">+ Aggiungi "${escapeHtml(raw)}" al Database</button>`;
   } else if (!exactMatch) {
     html += `<button type="button" class="ac-create" data-ac-create="${escapeHtml(raw)}">+ Crea nuovo esercizio "${escapeHtml(raw)}"</button>`;
@@ -1784,11 +1803,48 @@ function addComboStepRow(exName = '', val = 2, metric = 'reps') {
   container.appendChild(row);
 }
 
+async function addComboToCurrentPlan(item) {
+  const prefix = item.kind === 'combo' ? '[COMBO]' : '[CIRCUITO]';
+  const stepsTxt = (item.steps || [])
+    .map((s) => `${s.value}${s.metric === 'sec' ? 's' : ''} ${s.exercise}`)
+    .join(item.kind === 'combo' ? ' → ' : ' · ');
+  const targetUserId = state.viewingUserId || state.user.id;
+  const entry = {
+    id: `plan_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    userId: targetUserId,
+    date: state.planDate,
+    sessionName: document.getElementById('planSessionName').value.trim(),
+    sessionType: document.getElementById('planSessionType').value || 'SA',
+    order: getPlanForDate(state.planDate).length + 1,
+    exercise: `${prefix} ${item.name}`,
+    targetSets: item.kind === 'circuit' ? Number(item.rounds) || 3 : 4,
+    metricType: 'reps',
+    targetValue: '1',
+    load: item.kind === 'circuit' ? `Rec int. ${item.rest_between_sec || 0}s` : 'Combo',
+    restSec: item.kind === 'circuit' ? Math.max(90, Number(item.rest_between_sec) || 120) : 180,
+    notes: [stepsTxt, item.notes].filter(Boolean).join(' · '),
+    completed: false,
+    assignedByCoach: isViewingOther(),
+  };
+  state.plans.push(entry);
+  await upsertPlanDB(entry);
+  renderPlannerTab();
+  renderDayDetailModal();
+  renderTodayPlanRunner();
+  showToast(`${prefix} "${item.name}" aggiunta al piano del ${state.planDate} ✓`);
+}
+
 function renderComboModal() {
   const tab = state.comboTab;
+  const isPlanTarget = state.comboModalTarget === 'plan';
   document.querySelectorAll('#comboTabGroup .seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.ctab === tab));
   const listEl = document.getElementById('comboListPanel');
   const formEl = document.getElementById('comboCreateForm');
+
+  const submitBtn = formEl.querySelector('button[type="submit"]');
+  if (submitBtn) {
+    submitBtn.textContent = isPlanTarget ? 'SALVA & AGGIUNGI AL PIANO' : 'SALVA & USA IN ALLENA';
+  }
 
   if (tab === 'create') {
     listEl.classList.add('hidden');
@@ -1807,6 +1863,7 @@ function renderComboModal() {
     listEl.innerHTML = `<div class="empty-state">Nessun elemento ancora. Vai su <strong>+ Crea</strong> per creare la prima ${tab === 'combo' ? 'combo di skill' : 'routine di endurance'}!</div>`;
     return;
   }
+  const btnLabel = isPlanTarget ? '+ AGGIUNGI AL PIANO' : '▶ USA IN ALLENAMENTO';
   listEl.innerHTML = items
     .map((c) => {
       const stepsStr = (c.steps || []).map((s) => `${s.value}${s.metric === 'sec' ? 's' : ''} ${s.exercise}`).join(tab === 'combo' ? ' → ' : ' · ');
@@ -1819,7 +1876,7 @@ function renderComboModal() {
         </div>
         <div class="combo-steps-preview mono">${escapeHtml(stepsStr + extra)}</div>
         ${c.notes ? `<div class="muted-text">"${escapeHtml(c.notes)}"</div>` : ''}
-        <button type="button" class="btn-primary btn-md full-w" data-use-combo="${c.id}">▶ USA IN ALLENAMENTO</button>
+        <button type="button" class="btn-primary btn-md full-w" data-use-combo="${c.id}">${btnLabel}</button>
       </div>`;
     })
     .join('');
@@ -2357,13 +2414,20 @@ function initEvents() {
   });
 
   // Combos & Endurance Circuits Events
-  const openComboHandler = () => {
+  const openComboForWorkout = () => {
+    state.comboModalTarget = 'workout';
     state.comboTab = 'combo';
     renderComboModal();
     openModal('comboModal');
   };
-  document.getElementById('btnOpenComboModal').addEventListener('click', openComboHandler);
-  document.getElementById('btnOpenComboTop').addEventListener('click', openComboHandler);
+  document.getElementById('btnOpenComboModal').addEventListener('click', openComboForWorkout);
+  document.getElementById('btnOpenComboTop').addEventListener('click', openComboForWorkout);
+  document.getElementById('btnAddPlanCombo').addEventListener('click', () => {
+    state.comboModalTarget = 'plan';
+    state.comboTab = 'combo';
+    renderComboModal();
+    openModal('comboModal');
+  });
   document.querySelectorAll('#comboTabGroup .seg-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       state.comboTab = btn.dataset.ctab;
@@ -2378,11 +2442,16 @@ function initEvents() {
     const del = e.target.closest('.cs-del');
     if (del) del.closest('.combo-step-row').remove();
   });
-  document.getElementById('comboListPanel').addEventListener('click', (e) => {
+  document.getElementById('comboListPanel').addEventListener('click', async (e) => {
     const btn = e.target.closest('[data-use-combo]');
     if (!btn) return;
     const item = state.combos.find((c) => String(c.id) === btn.dataset.useCombo);
     if (!item) return;
+    if (state.comboModalTarget === 'plan') {
+      await addComboToCurrentPlan(item);
+      closeModal('comboModal');
+      return;
+    }
     const prefix = item.kind === 'combo' ? '[COMBO]' : '[CIRCUITO]';
     const stepsTxt = (item.steps || []).map((s) => `${s.value}${s.metric === 'sec' ? 's' : ''} ${s.exercise}`).join(item.kind === 'combo' ? ' → ' : ' · ');
     selectExercise(`${prefix} ${item.name}`, {
@@ -2423,12 +2492,16 @@ function initEvents() {
     const { data, error } = await sb.from('combos_circuits').insert(row).select().single();
     if (!error && data) {
       state.combos.unshift(data);
-      const prefix = kind === 'combo' ? '[COMBO]' : '[CIRCUITO]';
-      selectExercise(`${prefix} ${name}`, { metricType: 'reps', notes: steps.map((s) => `${s.value} ${s.exercise}`).join(' → ') });
       document.getElementById('comboCreateForm').reset();
       document.getElementById('comboStepsContainer').innerHTML = '';
       closeModal('comboModal');
-      showToast(kind === 'combo' && !coach ? 'Combo salvata (in attesa approvazione Coach) ✓' : 'Salvato e caricato in Allena ✓');
+      if (state.comboModalTarget === 'plan') {
+        await addComboToCurrentPlan(data);
+      } else {
+        const prefix = kind === 'combo' ? '[COMBO]' : '[CIRCUITO]';
+        selectExercise(`${prefix} ${name}`, { metricType: 'reps', notes: steps.map((s) => `${s.value} ${s.exercise}`).join(' → ') });
+        showToast(kind === 'combo' && !coach ? 'Combo salvata (in attesa approvazione Coach) ✓' : 'Salvato e caricato in Allena ✓');
+      }
     } else {
       showToast('Errore salvataggio');
     }
