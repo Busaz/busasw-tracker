@@ -1751,6 +1751,38 @@ select.text-input {
   color: var(--text);
 }
 
+/* ==================== v16 FREESTYLE & I18N ==================== */
+.badge-fr {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(168, 85, 247, 0.16);
+  border: 1px solid rgba(168, 85, 247, 0.4);
+  color: #D8B4FE;
+}
+
+.freestyle-prompt-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid rgba(220, 38, 38, 0.35);
+  background: linear-gradient(145deg, rgba(220, 38, 38, 0.08), var(--surface));
+}
+
+.fp-fr-chip {
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(168, 85, 247, 0.14);
+  border: 1px solid rgba(168, 85, 247, 0.35);
+  color: #E9D5FF;
+}
+
 /* ==================== TOAST ==================== */
 .toast {
   position: fixed;

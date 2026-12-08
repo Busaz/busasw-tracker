@@ -1,4 +1,5 @@
 import { CORE_PRESETS, DEFAULT_EXERCISES } from './data/exercises.js';
+import { getLang, t as tr, applyI18nDOM } from './i18n.js';
 
 const SUPABASE_URL = 'https://pzzbljlrqkfgnldgqraz.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_LMAD5b8R48r8s6dTW-E4YA_OUyjwC07';
@@ -25,6 +26,9 @@ const state = {
   pendingCombos: [],
   friendships: [],
   friendsSubTab: 'friends',
+  prCat: 'static',
+  doesFreestyleDraft: null,
+  lbCat: 'general',
   lbMetric: 'streak',
   lbData: [],
   pendingPR: null,
@@ -36,7 +40,7 @@ const state = {
   social: [],
   checkins: [],
 
-  prefs: loadJSON(PREFS_KEY, { sleep: 4, prep3s: false, restSec: 180 }),
+  prefs: loadJSON(PREFS_KEY, { sleep: 4, prep3s: false, restSec: 180, lang: 'it' }),
   authMode: 'login',
 
   // UI state
@@ -124,6 +128,43 @@ function escapeHtml(str) {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
+}
+
+function currentLang() {
+  return getLang(state.prefs);
+}
+
+function L(key) {
+  return tr(key, currentLang());
+}
+
+function getBadgeClass(type) {
+  if (type === 'BA') return 'badge-ba';
+  if (type === 'FR') return 'badge-fr';
+  return 'badge-sa';
+}
+
+function refreshExercisesDatalist() {
+  const dl = document.getElementById('allExercisesDatalist');
+  if (!dl) return;
+  dl.innerHTML = state.exercises.map((e) => `<option value="${escapeHtml(e.name)}"></option>`).join('');
+}
+
+function setLanguage(lang, notify = false) {
+  const clean = lang === 'en' ? 'en' : 'it';
+  state.prefs.lang = clean;
+  saveJSON(PREFS_KEY, state.prefs);
+  applyI18nDOM(clean);
+  document.querySelectorAll('#langToggleGroup .seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.lang === clean));
+  if (state.user) {
+    applyRoleAndProfileUI();
+    renderAll();
+    if (document.getElementById('tab-friends').classList.contains('active')) renderFriendsTab();
+  }
+  if (!document.getElementById('storyModal').classList.contains('hidden')) {
+    renderStoryCanvas(false);
+  }
+  if (notify) showToast(L('lang_saved'));
 }
 
 function parseLoadKg(loadStr) {
@@ -717,8 +758,9 @@ function renderActiveExerciseHeader() {
   document.getElementById('activeExerciseName').textContent = state.activeExercise;
   const typeEl = document.getElementById('activeExerciseType');
   typeEl.textContent = state.activeExerciseType || 'SA';
-  typeEl.className = state.activeExerciseType === 'BA' ? 'badge-ba' : 'badge-sa';
-  document.getElementById('activeSetBadge').textContent = `SERIE #${getNextSetNumber(state.activeExercise, state.activeDate)}`;
+  typeEl.className = getBadgeClass(state.activeExerciseType);
+  const setWord = currentLang() === 'en' ? 'SET' : 'SERIE';
+  document.getElementById('activeSetBadge').textContent = `${setWord} #${getNextSetNumber(state.activeExercise, state.activeDate)}`;
 }
 
 function renderPresetStrip() {
@@ -1251,7 +1293,9 @@ const IT_DAYS = ['Domenica', 'Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'V
 
 function formatDateIt(iso) {
   const [y, m, d] = iso.split('-').map(Number);
-  return `${IT_DAYS[new Date(y, m - 1, d).getDay()]} ${d} ${IT_MONTHS[m - 1]}`;
+  const days = L('daysFull');
+  const months = L('months');
+  return `${days[new Date(y, m - 1, d).getDay()]} ${d} ${months[m - 1]}`;
 }
 
 function isRestDay(dateStr) {
@@ -1352,8 +1396,8 @@ function renderCalendar() {
   document.getElementById('streakCount').textContent = String(stats.current);
   document.getElementById('monthWorkoutsCount').textContent = String(stats.monthWorkouts);
   document.getElementById('monthRestCount').textContent = String(stats.monthRest);
-  document.getElementById('bestStreakCount').textContent = `${stats.best}g`;
-  document.getElementById('calMonthTitle').textContent = `${IT_MONTHS[state.calMonth]} ${state.calYear}`;
+  document.getElementById('bestStreakCount').textContent = `${stats.best}${currentLang() === 'en' ? 'd' : 'g'}`;
+  document.getElementById('calMonthTitle').textContent = `${L('months')[state.calMonth]} ${state.calYear}`;
 
   const copyBanner = document.getElementById('copyModeBanner');
   if (state.copySourceDate) {
@@ -1618,7 +1662,7 @@ function renderPlanExSuggestions() {
   html += matches
     .map((ex) => `<button type="button" class="ac-item" data-ac-pick="${escapeHtml(ex.name)}">
       <div><div class="ex-item-name">${escapeHtml(ex.name)}</div><div class="ex-item-meta">${escapeHtml(ex.category)} · ${escapeHtml(ex.level)}</div></div>
-      <span class="${ex.type === 'BA' ? 'badge-ba' : 'badge-sa'}">${escapeHtml(ex.type || 'SA')}</span>
+      <span class="${getBadgeClass(ex.type)}">${escapeHtml(ex.type || 'SA')}</span>
     </button>`)
     .join('');
 
@@ -1763,7 +1807,7 @@ async function openCoachPanel() {
   openModal('coachModal');
 }
 
-// ==================== PERSONAL PRs PROFILE (v8) ====================
+// ==================== PERSONAL PRs PROFILE (v16 — 3 CATEGORIES + FREESTYLE) ====================
 const FULL_SKILL_PRS = [
   { key: 'full_planche', label: 'Full Planche', unit: 's' },
   { key: 'full_front_lever', label: 'Full Front Lever', unit: 's' },
@@ -1779,24 +1823,92 @@ const FULL_SKILL_PRS = [
   { key: 'oahs', label: 'One-Arm Handstand (OAHS)', unit: 's' },
 ];
 
+const FREESTYLE_SKILL_PRS = [
+  { key: 'fs_180', label: '180' },
+  { key: 'fs_360', label: '360' },
+  { key: 'fs_540', label: '540' },
+  { key: 'fs_720', label: '720' },
+  { key: 'fs_900', label: '900' },
+  { key: 'fs_swing_360', label: 'Swing 360' },
+  { key: 'fs_xgrip_360', label: 'X-Grip 360' },
+  { key: 'fs_dragon_360', label: 'Dragon 360' },
+  { key: 'fs_tornado_360', label: 'Tornado 360' },
+  { key: 'fs_switchblade', label: 'Switchblade' },
+  { key: 'fs_bar_hop', label: 'Bar Hop' },
+  { key: 'fs_dyn_mu', label: 'Dynamic Muscle-Up' },
+  { key: 'fs_180_mu', label: '180 Muscle-Up' },
+  { key: 'fs_360_mu', label: '360 Muscle-Up' },
+  { key: 'fs_clap_mu', label: 'Clap Muscle-Up' },
+  { key: 'fs_shrimp_flip', label: 'Shrimp Flip' },
+  { key: 'fs_alley_oop', label: 'Alley-Oop' },
+  { key: 'fs_geinger', label: 'Geinger' },
+  { key: 'fs_front_flip_regrab', label: 'Front Flip Regrab' },
+  { key: 'fs_back_flip_regrab', label: 'Back Flip Regrab' },
+  { key: 'fs_front_roll', label: 'Front Roll' },
+  { key: 'fs_back_roll', label: 'Back Roll' },
+  { key: 'fs_giant', label: 'Giant' },
+  { key: 'fs_deathspin', label: 'Deathspin' },
+];
+
+const STREET_BW_PRS = [
+  { key: 'w_pull', label: 'Weighted Pull-Up (1RM)', unit: 'kg', prefix: '+' },
+  { key: 'w_dip', label: 'Weighted Dip (1RM)', unit: 'kg', prefix: '+' },
+  { key: 'w_mu', label: 'Weighted Muscle-Up (1RM)', unit: 'kg', prefix: '+' },
+  { key: 'bw_pull', label: 'Bodyweight Pull-Up (Max Reps)', unit: ' reps', prefix: '' },
+  { key: 'bw_dip', label: 'Bodyweight Dip (Max Reps)', unit: ' reps', prefix: '' },
+  { key: 'bw_mu', label: 'Bodyweight Muscle-Up (Max Reps)', unit: ' reps', prefix: '' },
+];
+
+function countUnlockedFreestyle(prs = {}) {
+  const fs = prs.freestyle || {};
+  return FREESTYLE_SKILL_PRS.filter((s) => Boolean(fs[s.key])).length;
+}
+
 function computeAthleteRank(prs = {}) {
   const skills = prs.skills || {};
   const unlockedCount = FULL_SKILL_PRS.filter((s) => skills[s.key] && skills[s.key].unlocked && Number(skills[s.key].value) > 0).length;
   const eliteUnlocked = ['full_planche', 'maltese', 'victorian', 'iron_cross', 'hspu_90', 'oahs'].filter(
     (k) => skills[k] && skills[k].unlocked && Number(skills[k].value) > 0
   ).length;
+  const fsCount = countUnlockedFreestyle(prs);
   const wPull = Number(prs.w_pull) || 0;
-  if (eliteUnlocked >= 3 || (eliteUnlocked >= 2 && wPull >= 55)) return 'PRO';
-  if (eliteUnlocked >= 1 || unlockedCount >= 5 || wPull >= 45) return 'ELITE';
-  if (unlockedCount >= 3 || wPull >= 30) return 'AVANZATO';
-  if (unlockedCount >= 1 || (Number(prs.bw_mu) || 0) >= 1 || wPull >= 15) return 'INTERMEDIO';
+  if (eliteUnlocked >= 3 || (eliteUnlocked >= 2 && wPull >= 55) || fsCount >= 18) return 'PRO';
+  if (eliteUnlocked >= 1 || unlockedCount >= 5 || wPull >= 45 || fsCount >= 12) return 'ELITE';
+  if (unlockedCount >= 3 || wPull >= 30 || fsCount >= 6) return 'AVANZATO';
+  if (unlockedCount >= 1 || (Number(prs.bw_mu) || 0) >= 1 || wPull >= 15 || fsCount >= 2) return 'INTERMEDIO';
   return 'BASE';
+}
+
+function updateFreestyleCounterUI() {
+  const unlocked = document.querySelectorAll('#prFreestyleList .pr-lock-toggle.unlocked').length;
+  const el = document.getElementById('prFreestyleCounter');
+  if (el) el.textContent = `${unlocked} / ${FREESTYLE_SKILL_PRS.length}`;
+}
+
+function renderPRModalCategory() {
+  const cat = state.prCat || 'static';
+  document.querySelectorAll('#prCatGroup .seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.prcat === cat));
+  document.getElementById('prPanelStatic').classList.toggle('hidden', cat !== 'static');
+  document.getElementById('prPanelFreestyle').classList.toggle('hidden', cat !== 'freestyle');
+  document.getElementById('prPanelStreet').classList.toggle('hidden', cat !== 'street');
+
+  if (cat === 'freestyle') {
+    const doesFs = state.doesFreestyleDraft === true;
+    document.getElementById('prFreestylePrompt').classList.toggle('hidden', doesFs);
+    document.getElementById('prFreestyleActiveWrap').classList.toggle('hidden', !doesFs);
+    document.getElementById('chkDoesFreestyle').checked = doesFs;
+    updateFreestyleCounterUI();
+  }
 }
 
 function openPRModal() {
   const prs = (state.profile && state.profile.prs) || {};
   const skills = prs.skills || {};
-  document.getElementById('prRankBadge').textContent = `LIVELLO: ${computeAthleteRank(prs)}`;
+  const fsMap = prs.freestyle || {};
+  state.prCat = 'static';
+  state.doesFreestyleDraft = Boolean(prs.does_freestyle || countUnlockedFreestyle(prs) > 0);
+
+  document.getElementById('prRankBadge').textContent = `${L('pr_level_prefix')} ${computeAthleteRank(prs)}`;
 
   document.getElementById('prSkillsList').innerHTML = FULL_SKILL_PRS.map((s) => {
     const cur = skills[s.key] || { unlocked: false, value: '' };
@@ -1804,13 +1916,27 @@ function openPRModal() {
     return `<div class="pr-row" data-pr-key="${s.key}">
       <div class="pr-row-left">
         <span class="pr-row-name">${escapeHtml(s.label)}</span>
-        <span class="ex-item-meta">${s.unit === 's' ? 'Secondi in Full' : 'Ripetizioni in Full'}</span>
+        <span class="ex-item-meta">${s.unit === 's' ? L('unit_sec_full') : L('unit_reps_full')}</span>
       </div>
       <div class="pr-row-right">
         <button type="button" class="pr-lock-toggle ${isUnlocked ? 'unlocked' : 'locked'}" data-pr-toggle="${s.key}">
-          ${isUnlocked ? 'Sbloccata' : 'Non sbloccata'}
+          ${isUnlocked ? L('unlocked') : L('locked')}
         </button>
         <input type="number" step="0.5" min="0" class="pr-val-input mono" data-pr-input="${s.key}" value="${isUnlocked && cur.value !== '' ? escapeHtml(cur.value) : ''}" placeholder="${s.unit}" ${isUnlocked ? '' : 'disabled'} />
+      </div>
+    </div>`;
+  }).join('');
+
+  document.getElementById('prFreestyleList').innerHTML = FREESTYLE_SKILL_PRS.map((s) => {
+    const isUnlocked = Boolean(fsMap[s.key]);
+    return `<div class="pr-row" data-fs-key="${s.key}">
+      <div class="pr-row-left">
+        <span class="pr-row-name">${escapeHtml(s.label)}</span>
+      </div>
+      <div class="pr-row-right">
+        <button type="button" class="pr-lock-toggle ${isUnlocked ? 'unlocked' : 'locked'}" data-fs-toggle="${s.key}">
+          ${isUnlocked ? L('unlocked') : L('locked')}
+        </button>
       </div>
     </div>`;
   }).join('');
@@ -1821,22 +1947,26 @@ function openPRModal() {
   document.getElementById('prWMu').value = prs.w_mu ?? '';
   document.getElementById('prWPull').value = prs.w_pull ?? '';
   document.getElementById('prWDip').value = prs.w_dip ?? '';
+
+  renderPRModalCategory();
   openModal('prModal');
 }
 
-// ==================== COMBOS & ENDURANCE CIRCUITS (v8) ====================
+// ==================== COMBOS & ENDURANCE CIRCUITS (v8/v16) ====================
 function addComboStepRow(exName = '', val = 2, metric = 'reps') {
+  refreshExercisesDatalist();
   const container = document.getElementById('comboStepsContainer');
   const row = document.createElement('div');
   row.className = 'combo-step-row';
+  const ph = currentLang() === 'en' ? 'Skill (e.g. 360, Full Planche...)' : 'Esercizio (es. 360, Full Planche...)';
   row.innerHTML = `
-    <input type="text" class="text-input cs-ex" placeholder="Esercizio (es. Planche Push-Up)" value="${escapeHtml(exName)}" required />
+    <input type="text" list="allExercisesDatalist" class="text-input cs-ex" placeholder="${ph}" value="${escapeHtml(exName)}" required />
     <input type="number" step="0.5" min="1" class="text-input mono cs-val" value="${escapeHtml(val)}" required />
     <select class="text-input cs-metric">
       <option value="reps" ${metric === 'reps' ? 'selected' : ''}>reps</option>
       <option value="sec" ${metric === 'sec' ? 'selected' : ''}>sec</option>
     </select>
-    <button type="button" class="plan-act-btn cs-del" title="Rimuovi">✕</button>
+    <button type="button" class="plan-act-btn cs-del" title="Remove">✕</button>
   `;
   container.appendChild(row);
 }
@@ -2084,11 +2214,12 @@ function renderStoryCanvas(forceTransparent = false) {
 
   if (showPr) {
     ctx.fillStyle = '#DC2626';
-    ctx.fillRect(80, 290, 250, 56);
+    const prText = L('story_canvas_pr');
+    ctx.fillRect(80, 290, prText.length > 16 ? 340 : 280, 56);
     ctx.shadowBlur = 0;
-    ctx.font = '800 28px "Space Grotesk", sans-serif';
+    ctx.font = '800 26px "Space Grotesk", sans-serif';
     ctx.fillStyle = '#FFFFFF';
-    ctx.fillText('NEW PR UNLOCKED', 100, 328);
+    ctx.fillText(prText, 100, 327);
     ctx.shadowBlur = 18;
   }
 
@@ -2103,14 +2234,14 @@ function renderStoryCanvas(forceTransparent = false) {
 
   let yCursor = H - 220;
 
-  // Bottom Stats Strip (Serie + Streak)
+  // Bottom Stats Strip (Sets + Streak)
   if (showSets || showStreak) {
     const st = computeStreakStats();
     let xPos = 80;
     if (showSets) {
       ctx.font = '700 24px "Plus Jakarta Sans", sans-serif';
       ctx.fillStyle = '#A1A1AA';
-      ctx.fillText('SERIE TOTALI', xPos, yCursor - 76);
+      ctx.fillText(L('story_canvas_sets'), xPos, yCursor - 76);
       ctx.font = '700 76px "JetBrains Mono", monospace';
       ctx.fillStyle = '#F4F4F5';
       ctx.fillText(String(sets.length), xPos, yCursor);
@@ -2119,10 +2250,10 @@ function renderStoryCanvas(forceTransparent = false) {
     if (showStreak) {
       ctx.font = '700 24px "Plus Jakarta Sans", sans-serif';
       ctx.fillStyle = '#A1A1AA';
-      ctx.fillText('STREAK ATTIVA', xPos, yCursor - 76);
+      ctx.fillText(L('story_canvas_streak'), xPos, yCursor - 76);
       ctx.font = '700 76px "JetBrains Mono", monospace';
       ctx.fillStyle = '#DC2626';
-      ctx.fillText(`${st.current}G`, xPos, yCursor);
+      ctx.fillText(`${st.current}${L('story_canvas_day_unit')}`, xPos, yCursor);
     }
     yCursor -= 175;
   }
@@ -2240,16 +2371,16 @@ async function renderFriendsTab() {
 
   const listEl = document.getElementById('friendsList');
   if (accepted.length === 0) {
-    listEl.innerHTML = `<div class="empty-state">Nessun amico ancora. Cerca il nickname di un amico qui sotto!</div>`;
+    listEl.innerHTML = `<div class="empty-state">${escapeHtml(L('friends_empty'))}</div>`;
   } else {
     listEl.innerHTML = accepted
       .map((f) => {
         const otherId = f.requester_id === myId ? f.addressee_id : f.requester_id;
-        const u = peopleMap.get(otherId) || { display_name: 'Atleta', prs: {} };
+        const u = peopleMap.get(otherId) || { display_name: 'Athlete', prs: {} };
         const rank = computeAthleteRank(u.prs || {});
         return `<div class="athlete-row">
           <div><strong>${escapeHtml(u.display_name)}</strong> <span class="badge-sa">${rank}</span></div>
-          <button type="button" class="btn-ghost-sm" data-view-friend="${otherId}">Vedi PR →</button>
+          <button type="button" class="btn-ghost-sm" data-view-friend="${otherId}">${escapeHtml(L('view_pr_btn'))}</button>
         </div>`;
       })
       .join('');
@@ -2258,28 +2389,61 @@ async function renderFriendsTab() {
   renderFriendSearchResults(people || []);
 }
 
+function populateLeaderboardSkills() {
+  const cat = state.lbCat || 'general';
+  document.querySelectorAll('#lbCatPills .pill').forEach((p) => p.classList.toggle('active', p.dataset.lbCat === cat));
+  const wrap = document.getElementById('lbSkillSelectWrap');
+  const sel = document.getElementById('lbSkillSelect');
+  const fsHint = document.getElementById('lbFreestyleHint');
+
+  if (cat === 'general') {
+    wrap.classList.add('hidden');
+    fsHint.classList.add('hidden');
+    state.lbMetric = 'streak';
+    return;
+  }
+  if (cat === 'freestyle') {
+    wrap.classList.add('hidden');
+    fsHint.classList.remove('hidden');
+    state.lbMetric = 'freestyle_total';
+    return;
+  }
+
+  fsHint.classList.add('hidden');
+  wrap.classList.remove('hidden');
+  const options = cat === 'static' ? FULL_SKILL_PRS : STREET_BW_PRS;
+  sel.innerHTML = options.map((o) => `<option value="${o.key}">${escapeHtml(o.label)}</option>`).join('');
+  if (!options.some((o) => o.key === state.lbMetric)) {
+    state.lbMetric = options[0].key;
+  }
+  sel.value = state.lbMetric;
+}
+
 async function renderLeaderboard() {
+  populateLeaderboardSkills();
   const { data } = await sb.rpc('get_friends_leaderboard');
   state.lbData = data || [];
   const metric = state.lbMetric;
+  const staticSkill = FULL_SKILL_PRS.find((s) => s.key === metric);
+  const streetSkill = STREET_BW_PRS.find((s) => s.key === metric);
 
   const getScore = (row) => {
     const prs = row.prs || {};
     const skills = prs.skills || {};
     if (metric === 'streak') return computeStreakFromDates(row.workout_dates, row.rest_dates);
-    if (metric === 'w_pull') return Number(prs.w_pull) || 0;
-    if (metric === 'w_dip') return Number(prs.w_dip) || 0;
-    if (metric === 'w_mu') return Number(prs.w_mu) || 0;
-    if (metric === 'full_front_lever') return skills.full_front_lever?.unlocked ? Number(skills.full_front_lever.value) || 0 : 0;
-    if (metric === 'full_planche') return skills.full_planche?.unlocked ? Number(skills.full_planche.value) || 0 : 0;
+    if (metric === 'freestyle_total') return countUnlockedFreestyle(prs);
+    if (staticSkill) return skills[metric]?.unlocked ? Number(skills[metric].value) || 0 : 0;
+    if (streetSkill) return Number(prs[metric]) || 0;
     return 0;
   };
 
   const fmtScore = (val) => {
     if (val <= 0) return '—';
-    if (metric === 'streak') return `${val}g`;
-    if (metric.startsWith('w_')) return `+${val}kg`;
-    return `${val}s`;
+    if (metric === 'streak') return `${val}${currentLang() === 'en' ? 'd' : 'g'}`;
+    if (metric === 'freestyle_total') return `${val}/${FREESTYLE_SKILL_PRS.length}`;
+    if (staticSkill) return `${val}${staticSkill.unit}`;
+    if (streetSkill) return `${streetSkill.prefix}${val}${streetSkill.unit}`;
+    return String(val);
   };
 
   const ranked = state.lbData
@@ -2288,7 +2452,7 @@ async function renderLeaderboard() {
 
   const el = document.getElementById('leaderboardList');
   if (ranked.length === 0) {
-    el.innerHTML = `<div class="empty-state">Aggiungi amici per confrontare Streak e PR!</div>`;
+    el.innerHTML = `<div class="empty-state">${escapeHtml(L('lb_empty'))}</div>`;
     return;
   }
 
@@ -2297,12 +2461,20 @@ async function renderLeaderboard() {
       const pos = i + 1;
       const isMe = r.id === state.user.id;
       const rankCls = pos === 1 ? 'r1' : pos === 2 ? 'r2' : pos === 3 ? 'r3' : '';
+      let sub = `${computeAthleteRank(r.prs || {})} · ${(r.workout_dates || []).length} ${L('lb_workouts')}`;
+      if (metric === 'freestyle_total') {
+        const unlockedNames = FREESTYLE_SKILL_PRS.filter((s) => r.prs && r.prs.freestyle && r.prs.freestyle[s.key])
+          .slice(0, 4)
+          .map((s) => s.label)
+          .join(', ');
+        sub = unlockedNames ? `${unlockedNames}${r.score > 4 ? '…' : ''}` : `${computeAthleteRank(r.prs || {})} · 0 ${L('lb_unlocked')}`;
+      }
       return `<div class="lb-row ${isMe ? 'me' : ''}" data-view-friend="${r.id}">
         <div class="lb-left">
           <span class="lb-rank mono ${rankCls}">#${pos}</span>
           <div>
-            <div class="plan-item-title">${escapeHtml(r.display_name)} ${isMe ? '<span class="badge-set">TU</span>' : ''}</div>
-            <div class="plan-item-sub">${computeAthleteRank(r.prs || {})} · ${(r.workout_dates || []).length} allenamenti</div>
+            <div class="plan-item-title">${escapeHtml(r.display_name)} ${isMe ? `<span class="badge-set">${escapeHtml(L('lb_you'))}</span>` : ''}</div>
+            <div class="plan-item-sub">${escapeHtml(sub)}</div>
           </div>
         </div>
         <span class="lb-val mono ${pos === 1 && r.score > 0 ? 'accent' : ''}">${fmtScore(r.score)}</span>
@@ -2317,7 +2489,7 @@ function renderFriendSearchResults(people) {
   const matches = people.filter((p) => !q || p.display_name.toLowerCase().includes(q));
   const el = document.getElementById('friendSearchResults');
   if (matches.length === 0) {
-    el.innerHTML = `<div class="muted-text">Nessun utente trovato.</div>`;
+    el.innerHTML = `<div class="muted-text">${escapeHtml(L('no_users_found'))}</div>`;
     return;
   }
   el.innerHTML = matches
@@ -2326,9 +2498,9 @@ function renderFriendSearchResults(people) {
         (f) => (f.requester_id === myId && f.addressee_id === p.id) || (f.addressee_id === myId && f.requester_id === p.id)
       );
       const rank = computeAthleteRank(p.prs || {});
-      let actionHtml = `<button type="button" class="btn-primary-sm" data-fr-add="${p.id}">+ Aggiungi</button>`;
-      if (rel && rel.status === 'accepted') actionHtml = `<span class="status-badge status-pub">Amici ✓</span>`;
-      else if (rel && rel.status === 'pending') actionHtml = `<span class="status-badge status-wip">In attesa</span>`;
+      let actionHtml = `<button type="button" class="btn-primary-sm" data-fr-add="${p.id}">${escapeHtml(L('add_friend_btn'))}</button>`;
+      if (rel && rel.status === 'accepted') actionHtml = `<span class="status-badge status-pub">${escapeHtml(L('friends_badge'))}</span>`;
+      else if (rel && rel.status === 'pending') actionHtml = `<span class="status-badge status-wip">${escapeHtml(L('pending_badge'))}</span>`;
       return `<div class="athlete-row">
         <div><strong>${escapeHtml(p.display_name)}</strong> <span class="badge-set">${rank}</span></div>
         ${actionHtml}
@@ -2340,15 +2512,15 @@ function renderFriendSearchResults(people) {
 async function openFriendPublicProfile(targetId) {
   const { data, error } = await sb.rpc('get_friend_profile', { p_target_id: targetId });
   if (error || !data) {
-    showToast('Impossibile aprire profilo');
+    showToast('Error loading profile');
     return;
   }
   const prs = data.prs || {};
-  document.getElementById('fpRankBadge').textContent = `LIVELLO: ${computeAthleteRank(prs)}`;
-  document.getElementById('fpName').textContent = data.display_name || 'Atleta';
+  document.getElementById('fpRankBadge').textContent = `${L('pr_level_prefix')} ${computeAthleteRank(prs)}`;
+  document.getElementById('fpName').textContent = data.display_name || 'Athlete';
   document.getElementById('fpStatsRow').innerHTML = `
-    <div class="card kpi-card"><span class="kpi-label">GIORNI ALLENATI</span><span class="kpi-val mono">${data.workout_days || 0}</span></div>
-    <div class="card kpi-card"><span class="kpi-label">ULTIMO LOG</span><span class="kpi-val mono" style="font-size:17px;">${escapeHtml(data.last_workout_date || '—')}</span></div>
+    <div class="card kpi-card"><span class="kpi-label">${escapeHtml(L('fp_days'))}</span><span class="kpi-val mono">${data.workout_days || 0}</span></div>
+    <div class="card kpi-card"><span class="kpi-label">${escapeHtml(L('fp_last'))}</span><span class="kpi-val mono" style="font-size:17px;">${escapeHtml(data.last_workout_date || '—')}</span></div>
   `;
   document.getElementById('fpWeightedGrid').innerHTML = `
     <div class="f-stat"><span class="f-platform">Muscle-Up</span><span class="f-num mono">${prs.bw_mu || '—'}r</span><span class="f-delta">${prs.w_mu ? '+' + prs.w_mu + 'kg' : '—'}</span></div>
@@ -2359,7 +2531,19 @@ async function openFriendPublicProfile(targetId) {
   const unlocked = FULL_SKILL_PRS.filter((s) => skills[s.key] && skills[s.key].unlocked);
   document.getElementById('fpSkillsList').innerHTML = unlocked.length
     ? unlocked.map((s) => `<div class="pr-row"><span class="pr-row-name">${escapeHtml(s.label)}</span><span class="badge-sa mono">${escapeHtml(skills[s.key].value || '✓')}${s.unit}</span></div>`).join('')
-    : `<div class="empty-state">Nessuna skill in Full ancora inserita.</div>`;
+    : `<div class="empty-state">${escapeHtml(L('fp_no_static'))}</div>`;
+
+  const fsMap = prs.freestyle || {};
+  const unlockedFs = FREESTYLE_SKILL_PRS.filter((s) => Boolean(fsMap[s.key]));
+  const fsWrap = document.getElementById('fpFreestyleWrap');
+  if (unlockedFs.length > 0 || prs.does_freestyle) {
+    fsWrap.classList.remove('hidden');
+    document.getElementById('fpFreestyleList').innerHTML = unlockedFs.length
+      ? unlockedFs.map((s) => `<span class="fp-fr-chip">${escapeHtml(s.label)}</span>`).join('')
+      : `<div class="muted-text">${escapeHtml(L('fp_no_freestyle'))}</div>`;
+  } else {
+    fsWrap.classList.add('hidden');
+  }
   openModal('friendProfileModal');
 }
 
@@ -2589,7 +2773,7 @@ function renderExerciseSearchResults() {
       return `<div class="ex-item-wrap">
         <button type="button" class="ex-item" data-pick-ex="${escapeHtml(ex.name)}">
           <div><div class="ex-item-name">${escapeHtml(ex.name)}</div><div class="ex-item-meta">${escapeHtml(ex.category)} · ${escapeHtml(ex.level)}</div></div>
-          <span class="${ex.type === 'BA' ? 'badge-ba' : 'badge-sa'}">${escapeHtml(ex.type || 'SA')}</span>
+          <span class="${getBadgeClass(ex.type)}">${escapeHtml(ex.type || 'SA')}</span>
         </button>
         <button type="button" class="pin-btn ${isPinned ? 'pinned' : ''}" data-pin-ex="${escapeHtml(ex.name)}" title="Fissa nei 1-Tap">★</button>
       </div>`;
@@ -2818,10 +3002,29 @@ function initEvents() {
     openCoachPanel();
   });
 
-  // PR Profile Modal Events
+  // PR Profile Modal Events (v16 — 3 Categories + Freestyle Opt-in)
   document.getElementById('btnOpenPRs').addEventListener('click', () => {
     closeDrawer();
     openPRModal();
+  });
+  document.querySelectorAll('#prCatGroup .seg-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.prCat = btn.dataset.prcat;
+      renderPRModalCategory();
+    });
+  });
+  document.getElementById('btnFreestyleYes').addEventListener('click', () => {
+    state.doesFreestyleDraft = true;
+    renderPRModalCategory();
+  });
+  document.getElementById('btnFreestyleNo').addEventListener('click', () => {
+    state.doesFreestyleDraft = false;
+    state.prCat = 'street';
+    renderPRModalCategory();
+  });
+  document.getElementById('chkDoesFreestyle').addEventListener('change', (e) => {
+    state.doesFreestyleDraft = e.target.checked;
+    renderPRModalCategory();
   });
   document.getElementById('prSkillsList').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-pr-toggle]');
@@ -2831,10 +3034,19 @@ function initEvents() {
     const nowUnlocked = btn.classList.contains('locked');
     btn.classList.toggle('unlocked', nowUnlocked);
     btn.classList.toggle('locked', !nowUnlocked);
-    btn.textContent = nowUnlocked ? 'Sbloccata' : 'Non sbloccata';
+    btn.textContent = nowUnlocked ? L('unlocked') : L('locked');
     input.disabled = !nowUnlocked;
     if (!nowUnlocked) input.value = '';
     else input.focus();
+  });
+  document.getElementById('prFreestyleList').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-fs-toggle]');
+    if (!btn) return;
+    const nowUnlocked = btn.classList.contains('locked');
+    btn.classList.toggle('unlocked', nowUnlocked);
+    btn.classList.toggle('locked', !nowUnlocked);
+    btn.textContent = nowUnlocked ? L('unlocked') : L('locked');
+    updateFreestyleCounterUI();
   });
   document.getElementById('prForm').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -2845,8 +3057,17 @@ function initEvents() {
       const unlocked = btn && btn.classList.contains('unlocked');
       skills[s.key] = { unlocked, value: unlocked ? inp.value.trim() : '' };
     });
+    const freestyle = {};
+    if (state.doesFreestyleDraft) {
+      FREESTYLE_SKILL_PRS.forEach((s) => {
+        const btn = document.querySelector(`[data-fs-toggle="${s.key}"]`);
+        if (btn && btn.classList.contains('unlocked')) freestyle[s.key] = true;
+      });
+    }
     const prs = {
       skills,
+      does_freestyle: Boolean(state.doesFreestyleDraft),
+      freestyle,
       bw_mu: document.getElementById('prBwMu').value === '' ? '' : Number(document.getElementById('prBwMu').value),
       bw_pull: document.getElementById('prBwPull').value === '' ? '' : Number(document.getElementById('prBwPull').value),
       bw_dip: document.getElementById('prBwDip').value === '' ? '' : Number(document.getElementById('prBwDip').value),
@@ -2858,7 +3079,8 @@ function initEvents() {
     state.profile.prs = prs;
     state.profile.prs_completed = true;
     closeModal('prModal');
-    showToast(`Scheda PR salvata · Livello ${computeAthleteRank(prs)} ✓`);
+    applyRoleAndProfileUI();
+    showToast(`${L('pr_level_prefix')} ${computeAthleteRank(prs)} ✓`);
   });
 
   // Combos & Endurance Circuits Events
@@ -3013,11 +3235,14 @@ function initEvents() {
       renderFriendsTab();
     });
   });
-  document.getElementById('lbMetricPills').addEventListener('click', (e) => {
-    const p = e.target.closest('[data-lb]');
+  document.getElementById('lbCatPills').addEventListener('click', (e) => {
+    const p = e.target.closest('[data-lb-cat]');
     if (!p) return;
-    state.lbMetric = p.dataset.lb;
-    document.querySelectorAll('#lbMetricPills .pill').forEach((x) => x.classList.toggle('active', x === p));
+    state.lbCat = p.dataset.lbCat;
+    renderLeaderboard();
+  });
+  document.getElementById('lbSkillSelect').addEventListener('change', (e) => {
+    state.lbMetric = e.target.value;
     renderLeaderboard();
   });
   document.getElementById('friendSearchInput').addEventListener('input', async () => {
@@ -3481,14 +3706,18 @@ function initEvents() {
 
   // Settings & Sync
   document.getElementById('btnSync').addEventListener('click', () => loadUserData(false));
+  document.querySelectorAll('#langToggleGroup .seg-btn').forEach((btn) => {
+    btn.addEventListener('click', () => setLanguage(btn.dataset.lang, true));
+  });
   document.getElementById('btnSettings').addEventListener('click', () => {
     document.getElementById('sideDrawerBackdrop').classList.add('hidden');
     const p = state.profile || {};
     const labels = Array.isArray(p.pain_labels) && p.pain_labels.length >= 2 ? p.pain_labels : ['Fastidio / Dolore', 'Spalla / Gomito'];
-    document.getElementById('settingsAccountInfo').textContent = `${p.email || ''} (${p.role === 'coach' ? 'Coach' : 'Atleta'})`;
+    document.getElementById('settingsAccountInfo').textContent = `${p.email || ''} (${p.role === 'coach' ? 'Coach' : L('role_athlete')})`;
     document.getElementById('setDisplayName').value = p.display_name || '';
     document.getElementById('setPain1').value = labels[0];
     document.getElementById('setPain2').value = labels[1];
+    document.querySelectorAll('#langToggleGroup .seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.lang === currentLang()));
     openModal('settingsModal');
   });
 
@@ -3552,6 +3781,7 @@ function initEvents() {
 
 // ==================== BOOTSTRAP ====================
 async function init() {
+  applyI18nDOM(currentLang());
   state.sleep = Number(state.prefs.sleep) || 4;
   document.getElementById('sleepSlider').value = String(state.sleep);
   initEvents();
