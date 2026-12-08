@@ -814,16 +814,54 @@ function releaseWakeLock() {
   } catch {}
 }
 
+function getPrepSeconds() {
+  if (typeof state.prefs.prepSec === 'number' && !Number.isNaN(state.prefs.prepSec)) {
+    return Math.max(0, Math.min(30, Math.round(state.prefs.prepSec)));
+  }
+  return state.prefs.prep3s ? 3 : 0;
+}
+
+function setPrepSeconds(sec) {
+  const clean = Math.max(0, Math.min(30, Math.round(Number(sec) || 0)));
+  state.prefs.prepSec = clean;
+  state.prefs.prep3s = clean > 0;
+  saveJSON(PREFS_KEY, state.prefs);
+  syncPrepConfigUI();
+}
+
+function syncPrepConfigUI() {
+  const sec = getPrepSeconds();
+  const chk = document.getElementById('chkPrep3s');
+  if (chk) {
+    chk.checked = sec > 0;
+    const lbl = chk.parentElement && chk.parentElement.querySelector('span');
+    if (lbl) lbl.textContent = sec > 0 ? `${sec}s prep` : '3s prep';
+  }
+  const valLbl = document.getElementById('fsPrepValLabel');
+  if (valLbl) valLbl.textContent = `${sec}s`;
+  document.querySelectorAll('#fsPrepPills [data-fs-prep]').forEach((p) => {
+    p.classList.toggle('active', Number(p.dataset.fsPrep) === sec);
+  });
+}
+
 function openFullscreenTimer(mode) {
   state.fsMode = mode;
   document.getElementById('fullscreenTimer').classList.remove('hidden');
   document.getElementById('fsIsoControls').classList.toggle('hidden', mode !== 'iso');
   document.getElementById('fsRestControls').classList.toggle('hidden', mode !== 'rest');
   document.getElementById('fsProgressWrap').classList.toggle('hidden', mode !== 'rest');
-  document.getElementById('fsModeTag').textContent = mode === 'iso' ? 'TENUTA ISOMETRICA' : 'RECUPERO';
+  document.getElementById('fsModeTag').textContent = mode === 'iso' ? L('fs_iso_tag') : L('fs_rest_tag');
   document.getElementById('fsTitle').textContent = state.activeExercise;
+  syncPrepConfigUI();
   if (mode === 'iso') syncFullscreenIsoUI();
-  else updateRestUI();
+  else {
+    document.getElementById('fullscreenTimer').classList.remove('prepping', 'running');
+    document.getElementById('fsPrepStage').classList.add('hidden');
+    document.getElementById('fsMainStage').classList.remove('hidden');
+    document.getElementById('fsLivePill').classList.add('hidden');
+    document.getElementById('fsNudgeRow').classList.add('hidden');
+    updateRestUI();
+  }
   acquireWakeLock();
 }
 
@@ -835,14 +873,23 @@ function closeFullscreenTimer() {
 
 function syncFullscreenIsoUI() {
   if (state.fsMode !== 'iso') return;
+  const fsEl = document.getElementById('fullscreenTimer');
+  fsEl.classList.toggle('running', state.isoRunning);
+  fsEl.classList.toggle('prepping', state.isoPrepActive);
+
+  document.getElementById('fsPrepStage').classList.toggle('hidden', !state.isoPrepActive);
+  document.getElementById('fsMainStage').classList.toggle('hidden', state.isoPrepActive);
+  document.getElementById('fsLivePill').classList.toggle('hidden', !state.isoRunning);
+  document.getElementById('fsNudgeRow').classList.toggle('hidden', state.isoRunning || state.isoPrepActive || state.isoElapsedMs <= 0);
+  document.getElementById('fsPrepConfig').classList.toggle('dimmed', state.isoRunning || state.isoPrepActive);
   document.getElementById('fsTimeDisplay').textContent = `${(state.isoElapsedMs / 1000).toFixed(1)}s`;
-  document.getElementById('fullscreenTimer').classList.toggle('running', state.isoRunning);
+
   document.getElementById('btnFsIsoStartStop').textContent = state.isoRunning
     ? '■ STOP'
     : state.isoPrepActive
-      ? '✕ ANNULLA'
+      ? L('fs_cancel')
       : state.isoElapsedMs > 0
-        ? '▶ RIPRENDI'
+        ? L('fs_resume')
         : '▶ START';
 }
 
@@ -866,7 +913,7 @@ function startStopwatchNow() {
   document.getElementById('stopwatchBox').classList.add('running');
   document.getElementById('btnIsoStartStop').textContent = '■ STOP';
   syncFullscreenIsoUI();
-  playBeep(1040, 0.1, 1);
+  playBeep(1120, 0.14, 1);
   state.isoRafId = requestAnimationFrame(tickStopwatch);
 }
 
@@ -874,20 +921,33 @@ function stopStopwatch() {
   clearInterval(state.isoPrepTimer);
   state.isoPrepActive = false;
   document.getElementById('prepOverlay').classList.add('hidden');
-  document.getElementById('fsPrepHint').classList.add('hidden');
   state.isoRunning = false;
   cancelAnimationFrame(state.isoRafId);
   document.getElementById('stopwatchBox').classList.remove('running');
-  document.getElementById('btnIsoStartStop').textContent = state.isoElapsedMs > 0 ? '▶ RIPRENDI' : '▶ START TENUTA';
+  document.getElementById('btnIsoStartStop').textContent = state.isoElapsedMs > 0 ? L('fs_resume') : L('iso_start');
   syncFullscreenIsoUI();
 }
 
 function resetStopwatch() {
   stopStopwatch();
   state.isoElapsedMs = 0;
-  document.getElementById('btnIsoStartStop').textContent = '▶ START TENUTA';
+  document.getElementById('btnIsoStartStop').textContent = L('iso_start');
   document.getElementById('isoManualInput').value = '0.0';
   syncFullscreenIsoUI();
+}
+
+function triggerBigPrepNum(val, total) {
+  const numEl = document.getElementById('fsPrepBigNum');
+  const barEl = document.getElementById('fsPrepBarFill');
+  if (numEl) {
+    numEl.textContent = String(val);
+    numEl.style.animation = 'none';
+    void numEl.offsetWidth;
+    numEl.style.animation = '';
+  }
+  if (barEl && total > 0) {
+    barEl.style.width = `${Math.max(0, (val / total) * 100)}%`;
+  }
 }
 
 function toggleStopwatch() {
@@ -895,33 +955,28 @@ function toggleStopwatch() {
     stopStopwatch();
     return;
   }
-  if (document.getElementById('chkPrep3s').checked && state.isoElapsedMs === 0) {
+  const prepSec = getPrepSeconds();
+  if (prepSec > 0 && state.isoElapsedMs === 0) {
     state.isoPrepActive = true;
-    let count = 3;
+    let count = prepSec;
     const overlay = document.getElementById('prepOverlay');
     const countEl = document.getElementById('prepCount');
-    const fsPrep = document.getElementById('fsPrepHint');
-    const fsPrepCount = document.getElementById('fsPrepCount');
     overlay.classList.remove('hidden');
     countEl.textContent = String(count);
-    if (state.fsMode === 'iso') {
-      fsPrep.classList.remove('hidden');
-      fsPrepCount.textContent = String(count);
-    }
-    document.getElementById('btnIsoStartStop').textContent = '✕ ANNULLA';
+    triggerBigPrepNum(count, prepSec);
+    document.getElementById('btnIsoStartStop').textContent = L('fs_cancel');
     syncFullscreenIsoUI();
     playBeep(660, 0.08, 1);
     state.isoPrepTimer = setInterval(() => {
       count--;
       if (count > 0) {
         countEl.textContent = String(count);
-        fsPrepCount.textContent = String(count);
+        triggerBigPrepNum(count, prepSec);
         playBeep(660, 0.08, 1);
       } else {
         clearInterval(state.isoPrepTimer);
         state.isoPrepActive = false;
         overlay.classList.add('hidden');
-        fsPrep.classList.add('hidden');
         startStopwatchNow();
       }
     }, 1000);
@@ -3788,14 +3843,27 @@ function initEvents() {
       if (state.isoRunning) stopStopwatch();
       state.isoElapsedMs = Math.max(0, state.isoElapsedMs + parseFloat(btn.dataset.isoNudge) * 1000);
       isoInput.value = (state.isoElapsedMs / 1000).toFixed(1);
+      syncFullscreenIsoUI();
     });
   });
 
   const chkPrep = document.getElementById('chkPrep3s');
-  chkPrep.checked = Boolean(state.prefs.prep3s);
+  syncPrepConfigUI();
   chkPrep.addEventListener('change', () => {
-    state.prefs.prep3s = chkPrep.checked;
-    saveJSON(PREFS_KEY, state.prefs);
+    setPrepSeconds(chkPrep.checked ? (getPrepSeconds() || 3) : 0);
+  });
+
+  // Fullscreen Custom Prep Time Controls (v18)
+  document.getElementById('fsPrepPills').addEventListener('click', (e) => {
+    const p = e.target.closest('[data-fs-prep]');
+    if (!p) return;
+    setPrepSeconds(Number(p.dataset.fsPrep));
+  });
+  document.getElementById('btnFsPrepMinus').addEventListener('click', () => {
+    setPrepSeconds(getPrepSeconds() - 1);
+  });
+  document.getElementById('btnFsPrepPlus').addEventListener('click', () => {
+    setPrepSeconds(getPrepSeconds() + 1);
   });
 
   // Reps

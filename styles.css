@@ -1453,23 +1453,111 @@ select.text-input {
   position: fixed;
   inset: 0;
   z-index: 120;
-  background: #000000;
+  background: radial-gradient(circle at 50% 42%, #111114 0%, #030304 68%, #000000 100%);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: calc(18px + var(--safe-top)) 20px calc(28px + var(--safe-bottom));
+  padding: calc(18px + var(--safe-top)) 20px calc(24px + var(--safe-bottom));
+  transition: background 0.25s ease, box-shadow 0.25s ease;
 }
-.fs-timer.running { box-shadow: inset 0 0 90px rgba(220, 38, 38, 0.25); }
+.fs-timer.prepping {
+  background: radial-gradient(circle at 50% 42%, rgba(245, 158, 11, 0.22) 0%, #090704 58%, #000000 100%);
+  box-shadow: inset 0 0 110px rgba(245, 158, 11, 0.24);
+}
+.fs-timer.running {
+  background: radial-gradient(circle at 50% 42%, rgba(220, 38, 38, 0.24) 0%, #0B0404 58%, #000000 100%);
+  box-shadow: inset 0 0 110px rgba(220, 38, 38, 0.28);
+}
 .fs-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.fs-title { font-size: 22px; font-weight: 700; margin-top: 6px; }
-.fs-close { width: 44px; height: 44px; font-size: 18px; }
-.fs-center { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; }
-.fs-time { font-size: clamp(82px, 24vw, 176px); font-weight: 700; line-height: 1; letter-spacing: -0.04em; color: #FFFFFF; text-align: center; }
-.fs-prep { font-size: 22px; font-weight: 800; color: var(--amber); letter-spacing: 0.08em; }
-.fs-progress-wrap { width: min(420px, 88%); height: 8px; border-radius: 999px; background: #1C1C1F; overflow: hidden; }
+.fs-title { font-family: var(--font-display); font-size: 22px; font-weight: 700; margin-top: 6px; letter-spacing: -0.02em; }
+.fs-close { width: 44px; height: 44px; font-size: 18px; flex-shrink: 0; }
+
+.fs-center { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; min-height: 0; }
+.fs-main-stage, .fs-prep-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  width: 100%;
+}
+
+.fs-live-pill {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(220, 38, 38, 0.2);
+  border: 1px solid rgba(220, 38, 38, 0.55);
+  color: #FCA5A5;
+  text-transform: uppercase;
+}
+
+.fs-time {
+  font-size: clamp(82px, 24vw, 176px);
+  font-weight: 700;
+  line-height: 0.96;
+  letter-spacing: -0.04em;
+  color: #FFFFFF;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.fs-prep-kicker {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  color: #FCD34D;
+  text-transform: uppercase;
+}
+
+.fs-prep-big {
+  font-size: clamp(132px, 40vw, 230px);
+  font-weight: 700;
+  line-height: 0.9;
+  letter-spacing: -0.04em;
+  color: var(--amber);
+  text-shadow: 0 0 48px rgba(245, 158, 11, 0.45);
+  animation: fsPop 0.24s ease-out;
+}
+
+@keyframes fsPop {
+  0% { transform: scale(1.16); opacity: 0.6; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.fs-nudge-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.fs-progress-wrap { width: min(380px, 84%); height: 8px; border-radius: 999px; background: #1C1C1F; overflow: hidden; }
 .fs-progress-fill { height: 100%; width: 100%; background: var(--accent); transition: width 0.25s linear; }
+.fs-progress-fill.amber { background: var(--amber); transition: width 0.95s linear; }
+
+.fs-prep-config {
+  background: rgba(17, 17, 19, 0.88);
+  border: 1px solid var(--hairline);
+  border-radius: 16px;
+  padding: 11px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  transition: opacity 0.2s ease;
+}
+.fs-prep-config.dimmed { opacity: 0.32; pointer-events: none; }
+.fs-prep-config-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.fs-prep-stepper { display: flex; align-items: center; gap: 8px; }
+.fs-prep-val { font-size: 14px; font-weight: 700; color: var(--amber); min-width: 30px; text-align: center; }
+.fs-prep-pills { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.fs-prep-pills .pill { width: 100%; text-align: center; justify-content: center; padding: 7px 0; }
+
 .fs-controls { display: flex; flex-direction: column; gap: 12px; max-width: 480px; width: 100%; margin: 0 auto; }
-.fs-btn-big { height: 66px; font-size: 18px; border-radius: 16px; }
+.fs-btn-big { height: 66px; font-size: 18px; border-radius: 16px; letter-spacing: 0.04em; }
 
 .auth-screen {
   min-height: 100dvh;

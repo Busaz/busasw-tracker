@@ -249,6 +249,11 @@ export const I18N = {
     fs_iso_tag: 'TENUTA ISOMETRICA',
     fs_rest_tag: 'RECUPERO',
     fs_save_set: '✓ SALVA SERIE',
+    fs_prep_label: 'PREP TIME',
+    fs_get_ready: 'PREPARA',
+    fs_holding: 'IN TENUTA',
+    fs_cancel: '✕ ANNULLA',
+    fs_resume: '▶ RIPRENDI',
 
     // Toasts / Misc
     chat_btn: 'Chat',
@@ -520,6 +525,11 @@ export const I18N = {
     fs_iso_tag: 'ISOMETRIC HOLD',
     fs_rest_tag: 'REST TIMER',
     fs_save_set: '✓ SAVE SET',
+    fs_prep_label: 'PREP TIME',
+    fs_get_ready: 'GET READY',
+    fs_holding: 'HOLDING',
+    fs_cancel: '✕ CANCEL',
+    fs_resume: '▶ RESUME',
 
     // Toasts / Misc
     chat_btn: 'Chat',
