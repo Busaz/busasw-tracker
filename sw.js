@@ -1,14 +1,14 @@
-const CACHE_NAME = 'busasw-tracker-v12';
+const CACHE_NAME = 'sw-tracker-v13';
 const ASSETS = [
   './',
   './index.html',
   './styles.css?v=12',
-  './app.js?v=12',
+  './app.js?v=13',
   './data/exercises.js',
-  './manifest.json',
-  './icons/icon-192.png',
-  './icons/icon-512.png',
-  './icons/apple-touch-icon.png',
+  './manifest.json?v=13',
+  './icons/icon-192.png?v=13',
+  './icons/icon-512.png?v=13',
+  './icons/apple-touch-icon.png?v=13',
 ];
 
 self.addEventListener('install', (event) => {

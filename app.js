@@ -2295,7 +2295,7 @@ async function handleAuthSubmit(e) {
     state.viewingUserId = state.user.id;
     showAppShell();
     await loadUserData(true);
-    showToast('Benvenuto su BusaSW Tracker!');
+    showToast('Benvenuto su Calisthenics Tracker!');
     if (state.profile && !state.profile.prs_completed) {
       openPRModal();
     }
