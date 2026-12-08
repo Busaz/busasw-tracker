@@ -851,6 +851,7 @@ function syncPrepConfigUI() {
 
 function openFullscreenTimer(mode) {
   state.fsMode = mode;
+  document.body.style.overflow = 'hidden';
   document.getElementById('fullscreenTimer').classList.remove('hidden');
   document.getElementById('fsIsoControls').classList.toggle('hidden', mode !== 'iso');
   document.getElementById('fsRestControls').classList.toggle('hidden', mode !== 'rest');
@@ -872,6 +873,7 @@ function openFullscreenTimer(mode) {
 
 function closeFullscreenTimer() {
   state.fsMode = null;
+  document.body.style.overflow = '';
   document.getElementById('fullscreenTimer').classList.add('hidden');
   releaseWakeLock();
 }
@@ -1734,6 +1736,29 @@ async function pasteCopiedSessionTo(destDate) {
   showToast(`Sessione copiata sul ${destDate} ✓`);
 }
 
+async function saveDaySessionMeta() {
+  if (!state.planDate || !state.user) return;
+  const items = getPlanForDate(state.planDate);
+  if (items.length === 0) return;
+  const newName = document.getElementById('planSessionName').value.trim();
+  const newType = document.getElementById('planSessionType').value || 'SA';
+  const changed = items.some((it) => (it.sessionName || '') !== newName || (it.sessionType || 'SA') !== newType);
+  if (!changed) return;
+  const targetUserId = state.viewingUserId || state.user.id;
+  for (const it of items) {
+    it.sessionName = newName;
+    it.sessionType = newType;
+  }
+  renderPlannerTab();
+  renderTodayPlanRunner();
+  await sb
+    .from('plans')
+    .update({ session_name: newName, session_type: newType })
+    .eq('user_id', targetUserId)
+    .eq('date', state.planDate)
+    .neq('session_type', 'REST');
+}
+
 function renderPlannerTab() {
   renderCalendar();
   const upEl = document.getElementById('upcomingPlansList');
@@ -1748,18 +1773,36 @@ function renderPlannerTab() {
     upEl.innerHTML = `<div class="empty-state">Tocca qualsiasi giorno sul calendario sopra per programmare un allenamento o un Rest Day.</div>`;
     return;
   }
+  const exWord = currentLang() === 'en' ? 'exercises' : 'esercizi';
+  const openWord = currentLang() === 'en' ? 'Open / Edit →' : 'Apri / Modifica →';
   upEl.innerHTML = dates
     .map((d) => {
       const rows = byDate.get(d).sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0));
       const title = rows[0].sessionName || `Sessione ${rows[0].sessionType || 'SA'}`;
-      const exNames = rows.map((r) => `${r.exercise} (${r.targetSets}×${r.targetValue || '?'}${r.metricType === 'sec' ? 's' : ''})`).join(' · ');
-      return `<div class="social-card" data-open-plan-date="${escapeHtml(d)}">
-        <div class="social-card-top">
-          <span class="badge-sa mono">${escapeHtml(d)} · ${escapeHtml(rows[0].sessionType || 'SA')}</span>
-          <span class="badge-set mono">${rows.length} esercizi</span>
+      const rowsHtml = rows
+        .map((r, i) => {
+          const val = `${r.targetSets}×${r.targetValue || '—'}${r.metricType === 'sec' ? 's' : 'r'}`;
+          const extra = r.load ? ` · ${r.load}` : '';
+          return `<div class="up-plan-row">
+            <span class="up-plan-ex"><span class="accent mono">${i + 1}.</span> ${escapeHtml(r.exercise)}</span>
+            <span class="up-plan-meta mono">${escapeHtml(val + extra)}</span>
+          </div>`;
+        })
+        .join('');
+      return `<div class="social-card up-plan-card">
+        <button type="button" class="up-plan-head" data-toggle-plan-card="${escapeHtml(d)}">
+          <div class="social-card-top">
+            <span class="badge-sa mono">${escapeHtml(d)} · ${escapeHtml(rows[0].sessionType || 'SA')}</span>
+            <span class="badge-set mono">${rows.length} ${exWord} ▾</span>
+          </div>
+          <div class="social-title">${escapeHtml(title)}</div>
+        </button>
+        <div class="up-plan-body hidden" data-plan-card-body="${escapeHtml(d)}">
+          ${rowsHtml}
+          <div style="margin-top:6px;display:flex;justify-content:flex-end;">
+            <button type="button" class="btn-ghost-sm" data-open-plan-date="${escapeHtml(d)}">${openWord}</button>
+          </div>
         </div>
-        <div class="social-title">${escapeHtml(title)}</div>
-        <div class="social-metrics">${escapeHtml(exNames)}</div>
       </div>`;
     })
     .join('');
@@ -3237,7 +3280,10 @@ function renderSocialChart() {
 
 // ==================== MODALS & EXERCISE SEARCH ====================
 function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
-function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+function closeModal(id) {
+  if (id === 'dayDetailModal') saveDaySessionMeta();
+  document.getElementById(id).classList.add('hidden');
+}
 
 function renderExerciseSearchResults() {
   const raw = document.getElementById('exerciseSearchInput').value.trim();
@@ -4088,9 +4134,20 @@ function initEvents() {
     const delBtn = e.target.closest('[data-plan-del]');
     if (delBtn) deletePlanItem(delBtn.dataset.planDel);
   });
+  document.getElementById('planSessionName').addEventListener('change', saveDaySessionMeta);
+  document.getElementById('planSessionName').addEventListener('blur', saveDaySessionMeta);
+  document.getElementById('planSessionType').addEventListener('change', saveDaySessionMeta);
   document.getElementById('upcomingPlansList').addEventListener('click', (e) => {
-    const card = e.target.closest('[data-open-plan-date]');
-    if (card) openDayDetailModal(card.dataset.openPlanDate);
+    const openBtn = e.target.closest('[data-open-plan-date]');
+    if (openBtn) {
+      openDayDetailModal(openBtn.dataset.openPlanDate);
+      return;
+    }
+    const tog = e.target.closest('[data-toggle-plan-card]');
+    if (tog) {
+      const body = document.querySelector(`[data-plan-card-body="${tog.dataset.togglePlanCard}"]`);
+      if (body) body.classList.toggle('hidden');
+    }
   });
 
   document.getElementById('planPresetChips').addEventListener('click', (e) => {
@@ -4365,7 +4422,7 @@ function initEvents() {
     btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
   });
   document.querySelectorAll('.modal').forEach((m) => {
-    m.addEventListener('click', (e) => { if (e.target === m) m.classList.add('hidden'); });
+    m.addEventListener('click', (e) => { if (e.target === m) closeModal(m.id); });
   });
 }
 

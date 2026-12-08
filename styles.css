@@ -1452,20 +1452,26 @@ select.text-input {
 .fs-timer {
   position: fixed;
   inset: 0;
-  z-index: 120;
-  background: radial-gradient(circle at 50% 42%, #111114 0%, #030304 68%, #000000 100%);
+  width: 100vw;
+  height: 100dvh;
+  z-index: 160;
+  overflow: hidden;
+  background-color: #000000;
+  background-image: radial-gradient(circle at 50% 42%, #141418 0%, #050506 68%, #000000 100%);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   padding: calc(18px + var(--safe-top)) 20px calc(24px + var(--safe-bottom));
-  transition: background 0.25s ease, box-shadow 0.25s ease;
+  transition: background-color 0.2s ease, box-shadow 0.2s ease;
 }
 .fs-timer.prepping {
-  background: radial-gradient(circle at 50% 42%, rgba(245, 158, 11, 0.22) 0%, #090704 58%, #000000 100%);
+  background-color: #060400;
+  background-image: radial-gradient(circle at 50% 42%, rgba(245, 158, 11, 0.24) 0%, #090704 60%, #000000 100%);
   box-shadow: inset 0 0 110px rgba(245, 158, 11, 0.24);
 }
 .fs-timer.running {
-  background: radial-gradient(circle at 50% 42%, rgba(220, 38, 38, 0.24) 0%, #0B0404 58%, #000000 100%);
+  background-color: #060000;
+  background-image: radial-gradient(circle at 50% 42%, rgba(220, 38, 38, 0.24) 0%, #0B0404 60%, #000000 100%);
   box-shadow: inset 0 0 110px rgba(220, 38, 38, 0.28);
 }
 .fs-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
@@ -2118,3 +2124,71 @@ select.text-input {
   45% { transform: scale(1.018); border-color: var(--green); }
   100% { transform: scale(1); }
 }
+
+/* ==================== v22 POLISH: SINGLE-LINE BRAND, ROUNDED-SQUARE SLIDERS, EXPANDABLE PLANS ==================== */
+.brand { flex-shrink: 0; }
+.brand-title { white-space: nowrap; }
+.drawer-sync-btn { width: 100%; justify-content: center; height: 38px; border-radius: 11px; }
+
+/* Custom Rounded-Square White Sliders with Dark Gray Border */
+input[type="range"].range-input {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 7px;
+  border-radius: 999px;
+  background: #1C1C20;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  outline: none;
+}
+input[type="range"].range-input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: #FFFFFF;
+  border: 2px solid #3F3F46;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+input[type="range"].range-input::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: #FFFFFF;
+  border: 2px solid #3F3F46;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+
+/* Expandable Upcoming Planned Session Cards */
+.up-plan-card { gap: 0; padding: 13px 14px; }
+.up-plan-head {
+  width: 100%;
+  background: transparent;
+  border: none;
+  color: inherit;
+  padding: 0;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  cursor: pointer;
+}
+.up-plan-body {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.up-plan-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+.up-plan-ex { font-weight: 600; color: var(--text); }
+.up-plan-meta { font-size: 12px; color: var(--text-2); flex-shrink: 0; }
