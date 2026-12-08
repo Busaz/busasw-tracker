@@ -2357,11 +2357,13 @@ function initEvents() {
   });
 
   // Combos & Endurance Circuits Events
-  document.getElementById('btnOpenComboModal').addEventListener('click', () => {
+  const openComboHandler = () => {
     state.comboTab = 'combo';
     renderComboModal();
     openModal('comboModal');
-  });
+  };
+  document.getElementById('btnOpenComboModal').addEventListener('click', openComboHandler);
+  document.getElementById('btnOpenComboTop').addEventListener('click', openComboHandler);
   document.querySelectorAll('#comboTabGroup .seg-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       state.comboTab = btn.dataset.ctab;
