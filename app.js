@@ -42,6 +42,7 @@ const state = {
   storyDim: 45,
   comboTab: 'combo',
   comboModalTarget: 'workout', // 'workout' | 'plan'
+  todayPlanOpen: false,
   social: [],
   checkins: [],
 
@@ -1130,6 +1131,12 @@ async function commitCurrentSet() {
   renderTodayPlanRunner();
   renderTodayLog();
   renderRecentHistory();
+  const swBox = document.getElementById('stopwatchBox');
+  if (swBox) {
+    swBox.classList.remove('set-saved-pop');
+    void swBox.offsetWidth;
+    swBox.classList.add('set-saved-pop');
+  }
   startRestTimer(restSec);
   showToast(`#${entry.setNumber} · ${val}${state.metricType === 'sec' ? 's' : ' reps'} ✓`);
   checkAndPromptNewPR(entry);
@@ -1461,6 +1468,10 @@ function computeStreakStats(workoutsArr = state.workouts, plansArr = state.plans
 function renderTodayPlanRunner() {
   const card = document.getElementById('todayPlanCard');
   const listEl = document.getElementById('todayPlanList');
+  const bodyEl = document.getElementById('todayPlanBody');
+  const toggleBtn = document.getElementById('btnToggleTodayPlan');
+  const ratioEl = document.getElementById('todayPlanRatio');
+  const fillEl = document.getElementById('todayPlanProgressFill');
   if (isWorkoutLocked(state.activeDate) || isViewingOther()) {
     card.classList.add('hidden');
     return;
@@ -1468,7 +1479,11 @@ function renderTodayPlanRunner() {
   const items = getPlanForDate(state.activeDate);
   if (isRestDay(state.activeDate) && items.length === 0) {
     card.classList.remove('hidden');
-    document.getElementById('todayPlanTitle').textContent = 'Rest Day programmato — Recupero & SNC';
+    document.getElementById('todayPlanTitle').textContent = 'Rest Day — Recupero & SNC';
+    if (ratioEl) ratioEl.textContent = 'REST';
+    if (fillEl) fillEl.style.width = '100%';
+    if (bodyEl) bodyEl.classList.add('hidden');
+    if (toggleBtn) toggleBtn.classList.remove('open');
     listEl.innerHTML = '';
     return;
   }
@@ -1480,10 +1495,14 @@ function renderTodayPlanRunner() {
   const coachTag = items.some((i) => i.assignedByCoach) ? ' · COACH' : '';
   document.getElementById('todayPlanTitle').textContent = `${items[0].sessionName || 'Sessione'} (${items[0].sessionType || 'SA'}${coachTag})`;
 
+  let totalTargetSets = 0;
+  let totalDoneSets = 0;
   listEl.innerHTML = items
     .map((it) => {
       const doneCount = getRealWorkouts().filter((w) => w.date === state.activeDate && w.exercise.toLowerCase() === it.exercise.toLowerCase()).length;
       const target = Number(it.targetSets) || 4;
+      totalTargetSets += target;
+      totalDoneSets += Math.min(doneCount, target);
       const isDone = doneCount >= target;
       const isActive = it.exercise.toLowerCase() === state.activeExercise.toLowerCase();
       const targetStr = [it.targetValue ? `${it.targetValue}${it.metricType === 'sec' ? 's' : ' reps'}` : '', it.load, it.restSec ? `Rec ${formatSecClock(it.restSec)}` : ''].filter(Boolean).join(' · ');
@@ -1496,14 +1515,26 @@ function renderTodayPlanRunner() {
       </button>`;
     })
     .join('');
+
+  const pct = totalTargetSets > 0 ? Math.min(100, Math.round((totalDoneSets / totalTargetSets) * 100)) : 0;
+  if (ratioEl) {
+    ratioEl.textContent = `${totalDoneSets}/${totalTargetSets}`;
+    ratioEl.classList.toggle('done', totalTargetSets > 0 && totalDoneSets >= totalTargetSets);
+  }
+  if (fillEl) fillEl.style.width = `${pct}%`;
+  if (bodyEl) bodyEl.classList.toggle('hidden', !state.todayPlanOpen);
+  if (toggleBtn) toggleBtn.classList.toggle('open', Boolean(state.todayPlanOpen));
 }
 
 function renderCalendar() {
   const stats = computeStreakStats();
+  const unit = currentLang() === 'en' ? 'd' : 'g';
+  const hdrStreak = document.getElementById('headerStreakVal');
+  if (hdrStreak) hdrStreak.textContent = `${stats.current}${unit}`;
   document.getElementById('streakCount').textContent = String(stats.current);
   document.getElementById('monthWorkoutsCount').textContent = String(stats.monthWorkouts);
   document.getElementById('monthRestCount').textContent = String(stats.monthRest);
-  document.getElementById('bestStreakCount').textContent = `${stats.best}${currentLang() === 'en' ? 'd' : 'g'}`;
+  document.getElementById('bestStreakCount').textContent = `${stats.best}${unit}`;
   document.getElementById('calMonthTitle').textContent = `${L('months')[state.calMonth]} ${state.calYear}`;
 
   const copyBanner = document.getElementById('copyModeBanner');
@@ -2138,12 +2169,13 @@ function renderComboModal() {
     listEl.innerHTML = `<div class="empty-state">Nessun elemento ancora. Vai su <strong>+ Crea</strong> per creare la prima ${tab === 'combo' ? 'combo di skill' : 'routine di endurance'}!</div>`;
     return;
   }
-  const btnLabel = isPlanTarget ? '+ AGGIUNGI AL PIANO' : '▶ USA IN ALLENAMENTO';
+  const btnLabel = isPlanTarget ? L('combo_use_plan') : L('combo_use_workout');
   listEl.innerHTML = items
     .map((c) => {
       const stepsStr = (c.steps || []).map((s) => `${s.value}${s.metric === 'sec' ? 's' : ''} ${s.exercise}`).join(tab === 'combo' ? ' → ' : ' · ');
-      const extra = tab === 'circuit' ? ` · ${c.rounds || 1} giri · Rec ${c.rest_between_sec || 0}s` : '';
-      const badge = c.is_global ? '<span class="badge-sa">GLOBALE</span>' : c.status === 'pending' ? '<span class="status-badge status-wip">IN ATTESA COACH</span>' : '<span class="badge-set">PRIVATA</span>';
+      const extra = tab === 'circuit' ? ` · ${c.rounds || 1} rounds · Rec ${c.rest_between_sec || 0}s` : '';
+      const badge = c.is_global ? '<span class="badge-sa">GLOBAL</span>' : c.status === 'pending' ? '<span class="status-badge status-wip">PENDING</span>' : '<span class="badge-set">PRIVATE</span>';
+      const canDelete = Boolean(state.user && (c.created_by === state.user.id || isCoach()));
       return `<div class="combo-card">
         <div class="social-card-top">
           <strong>${escapeHtml(c.name)}</strong>
@@ -2151,7 +2183,10 @@ function renderComboModal() {
         </div>
         <div class="combo-steps-preview mono">${escapeHtml(stepsStr + extra)}</div>
         ${c.notes ? `<div class="muted-text">"${escapeHtml(c.notes)}"</div>` : ''}
-        <button type="button" class="btn-primary btn-md full-w" data-use-combo="${c.id}">${btnLabel}</button>
+        <div class="combo-actions-row">
+          <button type="button" class="btn-primary btn-md full-w" data-use-combo="${c.id}">${btnLabel}</button>
+          ${canDelete ? `<button type="button" class="combo-del-btn" data-del-combo="${c.id}" title="Elimina">✕</button>` : ''}
+        </div>
       </div>`;
     })
     .join('');
@@ -3141,7 +3176,7 @@ function renderIsoChart() {
   if (state.charts.iso) state.charts.iso.destroy();
   state.charts.iso = new Chart(document.getElementById('isoChart'), {
     type: 'line',
-    data: { labels: finalLabels, datasets: [{ label: `${skill} (max s)`, data, borderColor: '#FFFFFF', backgroundColor: 'rgba(255, 255, 255, 0.08)', fill: true, tension: 0.3, pointRadius: 4, pointBackgroundColor: '#FFFFFF' }] },
+    data: { labels: finalLabels, datasets: [{ label: `${skill} (max s)`, data, borderColor: '#DC2626', backgroundColor: 'rgba(185, 28, 28, 0.14)', fill: true, tension: 0.3, pointRadius: 4, pointBackgroundColor: '#DC2626' }] },
     options: CHART_COMMON,
   });
 }
@@ -3162,7 +3197,7 @@ function renderWeightedChart() {
     data: {
       labels,
       datasets: [
-        { label: 'Weighted Pull-Up (+kg)', data: dates.length ? dates.map((d) => pullMap.get(d) ?? null) : [0], backgroundColor: '#FFFFFF', borderRadius: 6 },
+        { label: 'Weighted Pull-Up (+kg)', data: dates.length ? dates.map((d) => pullMap.get(d) ?? null) : [0], backgroundColor: '#B91C1C', borderRadius: 6 },
         { label: 'Weighted MU (+kg)', data: dates.length ? dates.map((d) => muMap.get(d) ?? null) : [0], backgroundColor: '#52525B', borderRadius: 6 },
       ],
     },
@@ -3567,6 +3602,23 @@ function initEvents() {
     if (del) del.closest('.combo-step-row').remove();
   });
   document.getElementById('comboListPanel').addEventListener('click', async (e) => {
+    const delBtn = e.target.closest('[data-del-combo]');
+    if (delBtn) {
+      const id = Number(delBtn.dataset.delCombo);
+      const item = state.combos.find((c) => Number(c.id) === id);
+      const msg = currentLang() === 'en' ? `Delete "${item ? item.name : 'Combo'}"?` : `Eliminare "${item ? item.name : 'Combo'}"?`;
+      if (!window.confirm(msg)) return;
+      const { error } = await sb.from('combos_circuits').delete().eq('id', id);
+      if (error) {
+        showToast(currentLang() === 'en' ? 'Cannot delete combo' : 'Impossibile eliminare');
+        return;
+      }
+      state.combos = state.combos.filter((c) => Number(c.id) !== id);
+      state.pendingCombos = state.pendingCombos.filter((c) => Number(c.id) !== id);
+      renderComboModal();
+      showToast(currentLang() === 'en' ? 'Deleted ✓' : 'Eliminata ✓');
+      return;
+    }
     const btn = e.target.closest('[data-use-combo]');
     if (!btn) return;
     const item = state.combos.find((c) => String(c.id) === btn.dataset.useCombo);
@@ -3839,6 +3891,11 @@ function initEvents() {
     if (btn) selectExercise(btn.dataset.repeatEx);
   });
 
+  document.getElementById('headerStreakPill').addEventListener('click', () => switchTab('plan'));
+  document.getElementById('btnToggleTodayPlan').addEventListener('click', () => {
+    state.todayPlanOpen = !state.todayPlanOpen;
+    renderTodayPlanRunner();
+  });
   document.getElementById('btnEditTodayPlan').addEventListener('click', () => {
     switchTab('plan');
     openDayDetailModal(state.activeDate);
@@ -3847,7 +3904,10 @@ function initEvents() {
     const btn = e.target.closest('[data-run-plan-id]');
     if (!btn) return;
     const it = state.plans.find((p) => p.id === btn.dataset.runPlanId);
-    if (it) selectExercise(it.exercise, { metricType: it.metricType, load: it.load, restSec: it.restSec, notes: it.notes });
+    if (it) {
+      state.todayPlanOpen = false;
+      selectExercise(it.exercise, { metricType: it.metricType, load: it.load, restSec: it.restSec, notes: it.notes });
+    }
   });
 
   document.getElementById('presetStrip').addEventListener('click', (e) => {
