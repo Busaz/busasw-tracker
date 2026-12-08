@@ -21,6 +21,10 @@ const state = {
   feedbacks: [],
   exercises: [...DEFAULT_EXERCISES],
   pendingExercises: [],
+  combos: [],
+  pendingCombos: [],
+  friendships: [],
+  comboTab: 'combo',
   social: [],
   checkins: [],
 
@@ -337,6 +341,16 @@ async function loadUserData(silent = false) {
       }));
     }
 
+    // 3b. Combos & Endurance Circuits + Friendships
+    const [ccRes, frRes] = await Promise.all([
+      sb.from('combos_circuits').select('*').order('created_at', { ascending: false }),
+      sb.from('friendships').select('*'),
+    ]);
+    const allCC = ccRes.data || [];
+    state.pendingCombos = isCoach() ? allCC.filter((c) => c.kind === 'combo' && c.status === 'pending') : [];
+    state.combos = allCC.filter((c) => c.is_global || c.created_by === state.user.id);
+    state.friendships = frRes.data || [];
+
     // 4. Workouts, Plans & Coach Feedback for currently viewed user
     await loadViewedUserRecords();
 
@@ -396,10 +410,17 @@ function applyRoleAndProfileUI() {
       })
       .join('');
 
+    const pendingTotal = state.pendingExercises.length + state.pendingCombos.length;
     const badge = document.getElementById('pendingExBadge');
-    badge.textContent = String(state.pendingExercises.length);
-    badge.classList.toggle('hidden', state.pendingExercises.length === 0);
+    badge.textContent = String(pendingTotal);
+    badge.classList.toggle('hidden', pendingTotal === 0);
   }
+
+  // Friend request notification badge
+  const incomingReqs = state.friendships.filter((f) => f.addressee_id === state.user.id && f.status === 'pending');
+  const frBadge = document.getElementById('friendReqBadge');
+  frBadge.textContent = String(incomingReqs.length);
+  frBadge.classList.toggle('hidden', incomingReqs.length === 0);
 
   // Coach viewing another athlete notice
   const viewingOther = isViewingOther();
@@ -1645,15 +1666,15 @@ async function openCoachPanel() {
     .join('');
 
   const pendEl = document.getElementById('coachPendingExList');
-  if (state.pendingExercises.length === 0) {
-    pendEl.innerHTML = `<div class="empty-state">Nessun nuovo esercizio in attesa di approvazione.</div>`;
+  if (state.pendingExercises.length === 0 && state.pendingCombos.length === 0) {
+    pendEl.innerHTML = `<div class="empty-state">Nessun esercizio o combo in attesa di approvazione.</div>`;
   } else {
-    pendEl.innerHTML = state.pendingExercises
+    const exHtml = state.pendingExercises
       .map((ex) => {
         const author = state.allProfiles.find((p) => p.id === ex.created_by)?.display_name || 'Atleta';
         return `<div class="pending-ex-card">
           <div>
-            <strong>${escapeHtml(ex.name)}</strong> <span class="${ex.type === 'BA' ? 'badge-ba' : 'badge-sa'}">${escapeHtml(ex.type)}</span>
+            <span class="badge-set">ESERCIZIO</span> <strong>${escapeHtml(ex.name)}</strong> <span class="${ex.type === 'BA' ? 'badge-ba' : 'badge-sa'}">${escapeHtml(ex.type)}</span>
             <div class="plan-item-sub">${escapeHtml(ex.category)} · ${escapeHtml(ex.level)} · proposto da ${escapeHtml(author)}</div>
           </div>
           <div class="form-row-2">
@@ -1663,9 +1684,248 @@ async function openCoachPanel() {
         </div>`;
       })
       .join('');
+    const comboHtml = state.pendingCombos
+      .map((cb) => {
+        const author = state.allProfiles.find((p) => p.id === cb.created_by)?.display_name || 'Atleta';
+        const stepsTxt = (cb.steps || []).map((s) => `${s.value} ${s.exercise}`).join(' → ');
+        return `<div class="pending-ex-card">
+          <div>
+            <span class="badge-sa">COMBO</span> <strong>${escapeHtml(cb.name)}</strong>
+            <div class="plan-item-sub">${escapeHtml(stepsTxt)} · proposta da ${escapeHtml(author)}</div>
+          </div>
+          <div class="form-row-2">
+            <button type="button" class="btn-primary btn-md" data-approve-combo="${cb.id}">✓ Approva nel DB</button>
+            <button type="button" class="btn-ghost-md" data-reject-combo="${cb.id}">✕ Resta privata</button>
+          </div>
+        </div>`;
+      })
+      .join('');
+    pendEl.innerHTML = exHtml + comboHtml;
   }
 
   openModal('coachModal');
+}
+
+// ==================== PERSONAL PRs PROFILE (v8) ====================
+const FULL_SKILL_PRS = [
+  { key: 'full_planche', label: 'Full Planche', unit: 's' },
+  { key: 'full_front_lever', label: 'Full Front Lever', unit: 's' },
+  { key: 'front_lever_touch', label: 'Front Lever Touch', unit: 's' },
+  { key: 'back_lever', label: 'Back Lever', unit: 's' },
+  { key: 'human_flag', label: 'Human Flag', unit: 's' },
+  { key: 'maltese', label: 'Maltese', unit: 's' },
+  { key: 'victorian', label: 'Victorian', unit: 's' },
+  { key: 'iron_cross', label: 'Iron Cross', unit: 's' },
+  { key: 'handstand', label: 'Freestanding Handstand', unit: 's' },
+  { key: 'hspu_90', label: '90° HSPU', unit: 'reps' },
+  { key: 'oap', label: 'One-Arm Pull-Up (OAP)', unit: 'reps' },
+  { key: 'oahs', label: 'One-Arm Handstand (OAHS)', unit: 's' },
+];
+
+function computeAthleteRank(prs = {}) {
+  const skills = prs.skills || {};
+  const unlockedCount = FULL_SKILL_PRS.filter((s) => skills[s.key] && skills[s.key].unlocked && Number(skills[s.key].value) > 0).length;
+  const eliteUnlocked = ['full_planche', 'maltese', 'victorian', 'iron_cross', 'hspu_90', 'oahs'].filter(
+    (k) => skills[k] && skills[k].unlocked && Number(skills[k].value) > 0
+  ).length;
+  const wPull = Number(prs.w_pull) || 0;
+  if (eliteUnlocked >= 3 || (eliteUnlocked >= 2 && wPull >= 55)) return 'PRO';
+  if (eliteUnlocked >= 1 || unlockedCount >= 5 || wPull >= 45) return 'ELITE';
+  if (unlockedCount >= 3 || wPull >= 30) return 'AVANZATO';
+  if (unlockedCount >= 1 || (Number(prs.bw_mu) || 0) >= 1 || wPull >= 15) return 'INTERMEDIO';
+  return 'BASE';
+}
+
+function openPRModal() {
+  const prs = (state.profile && state.profile.prs) || {};
+  const skills = prs.skills || {};
+  document.getElementById('prRankBadge').textContent = `LIVELLO: ${computeAthleteRank(prs)}`;
+
+  document.getElementById('prSkillsList').innerHTML = FULL_SKILL_PRS.map((s) => {
+    const cur = skills[s.key] || { unlocked: false, value: '' };
+    const isUnlocked = Boolean(cur.unlocked);
+    return `<div class="pr-row" data-pr-key="${s.key}">
+      <div class="pr-row-left">
+        <span class="pr-row-name">${escapeHtml(s.label)}</span>
+        <span class="ex-item-meta">${s.unit === 's' ? 'Secondi in Full' : 'Ripetizioni in Full'}</span>
+      </div>
+      <div class="pr-row-right">
+        <button type="button" class="pr-lock-toggle ${isUnlocked ? 'unlocked' : 'locked'}" data-pr-toggle="${s.key}">
+          ${isUnlocked ? '✓ Sbloccata' : '🔒 Non sbloccata'}
+        </button>
+        <input type="number" step="0.5" min="0" class="pr-val-input mono" data-pr-input="${s.key}" value="${isUnlocked && cur.value !== '' ? escapeHtml(cur.value) : ''}" placeholder="${s.unit}" ${isUnlocked ? '' : 'disabled'} />
+      </div>
+    </div>`;
+  }).join('');
+
+  document.getElementById('prBwMu').value = prs.bw_mu ?? '';
+  document.getElementById('prBwPull').value = prs.bw_pull ?? '';
+  document.getElementById('prBwDip').value = prs.bw_dip ?? '';
+  document.getElementById('prWMu').value = prs.w_mu ?? '';
+  document.getElementById('prWPull').value = prs.w_pull ?? '';
+  document.getElementById('prWDip').value = prs.w_dip ?? '';
+  openModal('prModal');
+}
+
+// ==================== COMBOS & ENDURANCE CIRCUITS (v8) ====================
+function addComboStepRow(exName = '', val = 2, metric = 'reps') {
+  const container = document.getElementById('comboStepsContainer');
+  const row = document.createElement('div');
+  row.className = 'combo-step-row';
+  row.innerHTML = `
+    <input type="text" class="text-input cs-ex" placeholder="Esercizio (es. Planche Push-Up)" value="${escapeHtml(exName)}" required />
+    <input type="number" step="0.5" min="1" class="text-input mono cs-val" value="${escapeHtml(val)}" required />
+    <select class="text-input cs-metric">
+      <option value="reps" ${metric === 'reps' ? 'selected' : ''}>reps</option>
+      <option value="sec" ${metric === 'sec' ? 'selected' : ''}>sec</option>
+    </select>
+    <button type="button" class="plan-act-btn cs-del" title="Rimuovi">✕</button>
+  `;
+  container.appendChild(row);
+}
+
+function renderComboModal() {
+  const tab = state.comboTab;
+  document.querySelectorAll('#comboTabGroup .seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.ctab === tab));
+  const listEl = document.getElementById('comboListPanel');
+  const formEl = document.getElementById('comboCreateForm');
+
+  if (tab === 'create') {
+    listEl.classList.add('hidden');
+    formEl.classList.remove('hidden');
+    if (document.getElementById('comboStepsContainer').children.length === 0) {
+      addComboStepRow('Planche Push-Up', 2, 'reps');
+      addComboStepRow('Planche Press', 1, 'reps');
+    }
+    return;
+  }
+
+  formEl.classList.add('hidden');
+  listEl.classList.remove('hidden');
+  const items = state.combos.filter((c) => c.kind === tab);
+  if (items.length === 0) {
+    listEl.innerHTML = `<div class="empty-state">Nessun elemento ancora. Vai su <strong>+ Crea</strong> per creare la prima ${tab === 'combo' ? 'combo di skill' : 'routine di endurance'}!</div>`;
+    return;
+  }
+  listEl.innerHTML = items
+    .map((c) => {
+      const stepsStr = (c.steps || []).map((s) => `${s.value}${s.metric === 'sec' ? 's' : ''} ${s.exercise}`).join(tab === 'combo' ? ' → ' : ' · ');
+      const extra = tab === 'circuit' ? ` · ${c.rounds || 1} giri · Rec ${c.rest_between_sec || 0}s` : '';
+      const badge = c.is_global ? '<span class="badge-sa">GLOBALE</span>' : c.status === 'pending' ? '<span class="status-badge status-wip">IN ATTESA COACH</span>' : '<span class="badge-set">PRIVATA</span>';
+      return `<div class="combo-card">
+        <div class="social-card-top">
+          <strong>${escapeHtml(c.name)}</strong>
+          ${badge}
+        </div>
+        <div class="combo-steps-preview mono">${escapeHtml(stepsStr + extra)}</div>
+        ${c.notes ? `<div class="muted-text">"${escapeHtml(c.notes)}"</div>` : ''}
+        <button type="button" class="btn-primary btn-md full-w" data-use-combo="${c.id}">▶ USA IN ALLENAMENTO</button>
+      </div>`;
+    })
+    .join('');
+}
+
+// ==================== FRIENDS & PUBLIC PROFILES (v8) ====================
+async function renderFriendsModal() {
+  const myId = state.user.id;
+  const incoming = state.friendships.filter((f) => f.addressee_id === myId && f.status === 'pending');
+  const accepted = state.friendships.filter((f) => f.status === 'accepted' && (f.requester_id === myId || f.addressee_id === myId));
+
+  // Fetch names via search_athletes('')
+  const { data: people } = await sb.rpc('search_athletes', { p_query: '' });
+  const peopleMap = new Map((people || []).map((p) => [p.id, p]));
+
+  const reqWrap = document.getElementById('friendRequestsWrap');
+  if (incoming.length > 0) {
+    reqWrap.classList.remove('hidden');
+    document.getElementById('friendRequestsList').innerHTML = incoming
+      .map((f) => {
+        const u = peopleMap.get(f.requester_id) || { display_name: 'Atleta' };
+        return `<div class="athlete-row">
+          <div><strong>${escapeHtml(u.display_name)}</strong><div class="plan-item-sub">Vuole aggiungerti agli amici</div></div>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="btn-primary-sm" data-fr-accept="${f.id}">✓</button>
+            <button type="button" class="chip-sm danger" data-fr-decline="${f.id}">✕</button>
+          </div>
+        </div>`;
+      })
+      .join('');
+  } else {
+    reqWrap.classList.add('hidden');
+  }
+
+  const listEl = document.getElementById('friendsList');
+  if (accepted.length === 0) {
+    listEl.innerHTML = `<div class="empty-state">Nessun amico ancora. Cerca il nickname di un amico qui sotto!</div>`;
+  } else {
+    listEl.innerHTML = accepted
+      .map((f) => {
+        const otherId = f.requester_id === myId ? f.addressee_id : f.requester_id;
+        const u = peopleMap.get(otherId) || { display_name: 'Atleta', prs: {} };
+        const rank = computeAthleteRank(u.prs || {});
+        return `<div class="athlete-row">
+          <div>
+            <strong>${escapeHtml(u.display_name)}</strong> <span class="badge-sa">${rank}</span>
+          </div>
+          <button type="button" class="btn-ghost-sm" data-view-friend="${otherId}">Vedi PR →</button>
+        </div>`;
+      })
+      .join('');
+  }
+
+  renderFriendSearchResults(people || []);
+}
+
+function renderFriendSearchResults(people) {
+  const q = document.getElementById('friendSearchInput').value.trim().toLowerCase();
+  const myId = state.user.id;
+  const matches = people.filter((p) => !q || p.display_name.toLowerCase().includes(q));
+  const el = document.getElementById('friendSearchResults');
+  if (matches.length === 0) {
+    el.innerHTML = `<div class="muted-text">Nessun utente trovato.</div>`;
+    return;
+  }
+  el.innerHTML = matches
+    .map((p) => {
+      const rel = state.friendships.find(
+        (f) => (f.requester_id === myId && f.addressee_id === p.id) || (f.addressee_id === myId && f.requester_id === p.id)
+      );
+      const rank = computeAthleteRank(p.prs || {});
+      let actionHtml = `<button type="button" class="btn-primary-sm" data-fr-add="${p.id}">+ Aggiungi</button>`;
+      if (rel && rel.status === 'accepted') actionHtml = `<span class="status-badge status-pub">Amici ✓</span>`;
+      else if (rel && rel.status === 'pending') actionHtml = `<span class="status-badge status-wip">In attesa</span>`;
+      return `<div class="athlete-row">
+        <div><strong>${escapeHtml(p.display_name)}</strong> <span class="badge-set">${rank}</span></div>
+        ${actionHtml}
+      </div>`;
+    })
+    .join('');
+}
+
+async function openFriendPublicProfile(targetId) {
+  const { data, error } = await sb.rpc('get_friend_profile', { p_target_id: targetId });
+  if (error || !data) {
+    showToast('Impossibile aprire profilo');
+    return;
+  }
+  const prs = data.prs || {};
+  document.getElementById('fpRankBadge').textContent = `LIVELLO: ${computeAthleteRank(prs)}`;
+  document.getElementById('fpName').textContent = data.display_name || 'Atleta';
+  document.getElementById('fpStatsRow').innerHTML = `
+    <div class="card kpi-card"><span class="kpi-label">GIORNI ALLENATI</span><span class="kpi-val mono">${data.workout_days || 0}</span></div>
+    <div class="card kpi-card"><span class="kpi-label">ULTIMO LOG</span><span class="kpi-val mono" style="font-size:17px;">${escapeHtml(data.last_workout_date || '—')}</span></div>
+  `;
+  document.getElementById('fpWeightedGrid').innerHTML = `
+    <div class="f-stat"><span class="f-platform">Muscle-Up</span><span class="f-num mono">${prs.bw_mu || '—'}r</span><span class="f-delta">${prs.w_mu ? '+' + prs.w_mu + 'kg' : '—'}</span></div>
+    <div class="f-stat"><span class="f-platform">Pull-Up</span><span class="f-num mono">${prs.bw_pull || '—'}r</span><span class="f-delta">${prs.w_pull ? '+' + prs.w_pull + 'kg' : '—'}</span></div>
+    <div class="f-stat"><span class="f-platform">Dip</span><span class="f-num mono">${prs.bw_dip || '—'}r</span><span class="f-delta">${prs.w_dip ? '+' + prs.w_dip + 'kg' : '—'}</span></div>
+  `;
+  const skills = prs.skills || {};
+  const unlocked = FULL_SKILL_PRS.filter((s) => skills[s.key] && skills[s.key].unlocked);
+  document.getElementById('fpSkillsList').innerHTML = unlocked.length
+    ? unlocked.map((s) => `<div class="pr-row"><span class="pr-row-name">${escapeHtml(s.label)}</span><span class="badge-sa mono">${escapeHtml(skills[s.key].value || '✓')}${s.unit}</span></div>`).join('')
+    : `<div class="empty-state">Nessuna skill in Full ancora inserita.</div>`;
+  openModal('friendProfileModal');
 }
 
 // ==================== SOCIAL TAB (COACH ONLY) ====================
@@ -1960,6 +2220,9 @@ async function handleAuthSubmit(e) {
     showAppShell();
     await loadUserData(true);
     showToast('Benvenuto su BusaSW Tracker!');
+    if (state.profile && !state.profile.prs_completed) {
+      openPRModal();
+    }
   } catch (err) {
     const msg = String(err.message || err);
     errEl.textContent = msg.includes('Codice invito')
@@ -2034,6 +2297,182 @@ function initEvents() {
       showToast('Esercizio lasciato privato');
       await loadUserData(true);
       await openCoachPanel();
+      return;
+    }
+    const appCombo = e.target.closest('[data-approve-combo]');
+    if (appCombo) {
+      await sb.from('combos_circuits').update({ is_global: true, status: 'approved' }).eq('id', Number(appCombo.dataset.approveCombo));
+      showToast('Combo approvata nel DB globale ✓');
+      await loadUserData(true);
+      await openCoachPanel();
+      return;
+    }
+    const rejCombo = e.target.closest('[data-reject-combo]');
+    if (rejCombo) {
+      await sb.from('combos_circuits').update({ is_global: false, status: 'rejected' }).eq('id', Number(rejCombo.dataset.rejectCombo));
+      showToast('Combo lasciata privata');
+      await loadUserData(true);
+      await openCoachPanel();
+    }
+  });
+
+  // PR Profile Modal Events
+  document.getElementById('btnOpenPRs').addEventListener('click', openPRModal);
+  document.getElementById('prSkillsList').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-pr-toggle]');
+    if (!btn) return;
+    const key = btn.dataset.prToggle;
+    const input = document.querySelector(`[data-pr-input="${key}"]`);
+    const nowUnlocked = btn.classList.contains('locked');
+    btn.classList.toggle('unlocked', nowUnlocked);
+    btn.classList.toggle('locked', !nowUnlocked);
+    btn.textContent = nowUnlocked ? '✓ Sbloccata' : '🔒 Non sbloccata';
+    input.disabled = !nowUnlocked;
+    if (!nowUnlocked) input.value = '';
+    else input.focus();
+  });
+  document.getElementById('prForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const skills = {};
+    FULL_SKILL_PRS.forEach((s) => {
+      const btn = document.querySelector(`[data-pr-toggle="${s.key}"]`);
+      const inp = document.querySelector(`[data-pr-input="${s.key}"]`);
+      const unlocked = btn && btn.classList.contains('unlocked');
+      skills[s.key] = { unlocked, value: unlocked ? inp.value.trim() : '' };
+    });
+    const prs = {
+      skills,
+      bw_mu: document.getElementById('prBwMu').value === '' ? '' : Number(document.getElementById('prBwMu').value),
+      bw_pull: document.getElementById('prBwPull').value === '' ? '' : Number(document.getElementById('prBwPull').value),
+      bw_dip: document.getElementById('prBwDip').value === '' ? '' : Number(document.getElementById('prBwDip').value),
+      w_mu: document.getElementById('prWMu').value === '' ? '' : Number(document.getElementById('prWMu').value),
+      w_pull: document.getElementById('prWPull').value === '' ? '' : Number(document.getElementById('prWPull').value),
+      w_dip: document.getElementById('prWDip').value === '' ? '' : Number(document.getElementById('prWDip').value),
+    };
+    await sb.from('profiles').update({ prs, prs_completed: true }).eq('id', state.user.id);
+    state.profile.prs = prs;
+    state.profile.prs_completed = true;
+    closeModal('prModal');
+    showToast(`Scheda PR salvata · Livello ${computeAthleteRank(prs)} ✓`);
+  });
+
+  // Combos & Endurance Circuits Events
+  document.getElementById('btnOpenComboModal').addEventListener('click', () => {
+    state.comboTab = 'combo';
+    renderComboModal();
+    openModal('comboModal');
+  });
+  document.querySelectorAll('#comboTabGroup .seg-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.comboTab = btn.dataset.ctab;
+      renderComboModal();
+    });
+  });
+  document.getElementById('comboKind').addEventListener('change', (e) => {
+    document.getElementById('circuitExtraFields').classList.toggle('hidden', e.target.value !== 'circuit');
+  });
+  document.getElementById('btnAddComboStep').addEventListener('click', () => addComboStepRow('', 5, 'reps'));
+  document.getElementById('comboStepsContainer').addEventListener('click', (e) => {
+    const del = e.target.closest('.cs-del');
+    if (del) del.closest('.combo-step-row').remove();
+  });
+  document.getElementById('comboListPanel').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-use-combo]');
+    if (!btn) return;
+    const item = state.combos.find((c) => String(c.id) === btn.dataset.useCombo);
+    if (!item) return;
+    const prefix = item.kind === 'combo' ? '[COMBO]' : '[CIRCUITO]';
+    const stepsTxt = (item.steps || []).map((s) => `${s.value}${s.metric === 'sec' ? 's' : ''} ${s.exercise}`).join(item.kind === 'combo' ? ' → ' : ' · ');
+    selectExercise(`${prefix} ${item.name}`, {
+      metricType: 'reps',
+      load: item.kind === 'circuit' ? `${item.rounds || 1} giri · Rec ${item.rest_between_sec || 0}s` : 'Combo',
+      notes: stepsTxt,
+    });
+    document.getElementById('repsInput').value = String(item.kind === 'circuit' ? item.rounds || 1 : 1);
+    closeModal('comboModal');
+    showToast(`Caricato ${prefix} ${item.name}`);
+  });
+  document.getElementById('comboCreateForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const kind = document.getElementById('comboKind').value;
+    const name = document.getElementById('comboName').value.trim();
+    const steps = [...document.querySelectorAll('#comboStepsContainer .combo-step-row')]
+      .map((r) => ({
+        exercise: r.querySelector('.cs-ex').value.trim(),
+        value: Number(r.querySelector('.cs-val').value) || 1,
+        metric: r.querySelector('.cs-metric').value,
+      }))
+      .filter((s) => s.exercise);
+    if (!name || steps.length === 0) return;
+
+    const shareCircuit = kind === 'circuit' && document.getElementById('circuitSharePublic').checked;
+    const coach = isCoach();
+    const row = {
+      kind,
+      name,
+      steps,
+      rest_between_sec: kind === 'circuit' ? Number(document.getElementById('circuitRestSec').value) || 0 : 0,
+      rounds: kind === 'circuit' ? Number(document.getElementById('circuitRounds').value) || 1 : 1,
+      notes: document.getElementById('comboNotes').value.trim(),
+      is_global: coach || shareCircuit,
+      status: coach || kind === 'circuit' ? 'approved' : 'pending',
+      created_by: state.user.id,
+    };
+    const { data, error } = await sb.from('combos_circuits').insert(row).select().single();
+    if (!error && data) {
+      state.combos.unshift(data);
+      const prefix = kind === 'combo' ? '[COMBO]' : '[CIRCUITO]';
+      selectExercise(`${prefix} ${name}`, { metricType: 'reps', notes: steps.map((s) => `${s.value} ${s.exercise}`).join(' → ') });
+      document.getElementById('comboCreateForm').reset();
+      document.getElementById('comboStepsContainer').innerHTML = '';
+      closeModal('comboModal');
+      showToast(kind === 'combo' && !coach ? 'Combo salvata (in attesa approvazione Coach) ✓' : 'Salvato e caricato in Allena ✓');
+    } else {
+      showToast('Errore salvataggio');
+    }
+  });
+
+  // Friends Events
+  document.getElementById('btnOpenFriends').addEventListener('click', async () => {
+    openModal('friendsModal');
+    await renderFriendsModal();
+  });
+  document.getElementById('friendSearchInput').addEventListener('input', async () => {
+    const { data } = await sb.rpc('search_athletes', { p_query: document.getElementById('friendSearchInput').value.trim() });
+    renderFriendSearchResults(data || []);
+  });
+  document.getElementById('friendsModal').addEventListener('click', async (e) => {
+    const addBtn = e.target.closest('[data-fr-add]');
+    if (addBtn) {
+      await sb.from('friendships').insert({ requester_id: state.user.id, addressee_id: addBtn.dataset.frAdd, status: 'pending' });
+      const { data } = await sb.from('friendships').select('*');
+      state.friendships = data || [];
+      showToast('Richiesta di amicizia inviata ✓');
+      await renderFriendsModal();
+      return;
+    }
+    const accBtn = e.target.closest('[data-fr-accept]');
+    if (accBtn) {
+      await sb.from('friendships').update({ status: 'accepted' }).eq('id', accBtn.dataset.frAccept);
+      const { data } = await sb.from('friendships').select('*');
+      state.friendships = data || [];
+      applyRoleAndProfileUI();
+      showToast('Amicizia accettata ✓');
+      await renderFriendsModal();
+      return;
+    }
+    const decBtn = e.target.closest('[data-fr-decline]');
+    if (decBtn) {
+      await sb.from('friendships').delete().eq('id', decBtn.dataset.frDecline);
+      const { data } = await sb.from('friendships').select('*');
+      state.friendships = data || [];
+      applyRoleAndProfileUI();
+      await renderFriendsModal();
+      return;
+    }
+    const viewBtn = e.target.closest('[data-view-friend]');
+    if (viewBtn) {
+      await openFriendPublicProfile(viewBtn.dataset.viewFriend);
     }
   });
 

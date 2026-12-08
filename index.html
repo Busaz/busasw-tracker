@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="./styles.css?v=7" />
+  <link rel="stylesheet" href="./styles.css?v=8" />
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 </head>
@@ -78,6 +78,10 @@
         <span id="userRoleTag" class="brand-tag">ATLETA</span>
       </div>
       <div class="top-actions">
+        <button id="btnOpenPRs" class="icon-btn" type="button" title="I miei PR" aria-label="I miei PR">🏆</button>
+        <button id="btnOpenFriends" class="icon-btn rel-btn" type="button" title="Amici" aria-label="Amici">
+          🤝<span id="friendReqBadge" class="corner-dot hidden">0</span>
+        </button>
         <button id="btnSync" class="sync-pill synced" type="button" title="Sincronizza con Supabase">
           <span class="sync-dot"></span>
           <span id="syncLabel">Cloud</span>
@@ -178,7 +182,10 @@
           <div class="presets-wrap">
             <div class="section-head">
               <span class="section-label">1-TAP PREFERITI (★)</span>
-              <button type="button" id="btnOpenExerciseModal" class="link-btn">Cerca nel DB (<span id="dbCount">185</span>) →</button>
+              <div class="head-links">
+                <button type="button" id="btnOpenComboModal" class="link-btn">⚡ Combo/Circuiti</button>
+                <button type="button" id="btnOpenExerciseModal" class="link-btn">DB (<span id="dbCount">185</span>) →</button>
+              </div>
             </div>
             <div id="presetStrip" class="preset-strip"></div>
           </div>
@@ -616,7 +623,7 @@
       <div id="coachAthletesList" class="social-list"></div>
 
       <hr class="divider" />
-      <div class="section-label">ESERCIZI PROPOSTI DA APPROVARE</div>
+      <div class="section-label">ESERCIZI &amp; COMBO DA APPROVARE</div>
       <div id="coachPendingExList" class="social-list"></div>
 
       <hr class="divider" />
@@ -1063,9 +1070,165 @@
     </div>
   </div>
 
+  <!-- ==================== MODAL: PERSONAL PRs PROFILE ==================== -->
+  <div id="prModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <div>
+          <h3>🏆 I tuoi PR &amp; Livello</h3>
+          <span id="prRankBadge" class="badge-sa" style="margin-top:4px;display:inline-block;">LIVELLO: BASE</span>
+        </div>
+        <button type="button" class="icon-btn" data-close-modal="prModal">✕</button>
+      </div>
+      <form id="prForm" class="modal-form">
+        <span class="section-label">SKILL IN FULL (SPUNTA SE NON ANCORA SBLOCCATA)</span>
+        <div id="prSkillsList" class="pr-list"></div>
+
+        <hr class="divider" />
+        <span class="section-label">MASSIMALI CORPO LIBERO (MAX REPS)</span>
+        <div class="form-row-3">
+          <div>
+            <label class="field-label">MUSCLE-UP</label>
+            <input type="number" id="prBwMu" class="text-input mono" min="0" placeholder="0" />
+          </div>
+          <div>
+            <label class="field-label">PULL-UP</label>
+            <input type="number" id="prBwPull" class="text-input mono" min="0" placeholder="0" />
+          </div>
+          <div>
+            <label class="field-label">DIP</label>
+            <input type="number" id="prBwDip" class="text-input mono" min="0" placeholder="0" />
+          </div>
+        </div>
+
+        <span class="section-label" style="margin-top:4px;">MASSIMALI ZAVORRATI (1RM +KG)</span>
+        <div class="form-row-3">
+          <div>
+            <label class="field-label">W. MUSCLE-UP</label>
+            <input type="number" step="0.5" id="prWMu" class="text-input mono" min="0" placeholder="+kg" />
+          </div>
+          <div>
+            <label class="field-label">W. PULL-UP</label>
+            <input type="number" step="0.5" id="prWPull" class="text-input mono" min="0" placeholder="+kg" />
+          </div>
+          <div>
+            <label class="field-label">W. DIP</label>
+            <input type="number" step="0.5" id="prWDip" class="text-input mono" min="0" placeholder="+kg" />
+          </div>
+        </div>
+
+        <button type="submit" class="btn-primary btn-lg full-w">SALVA SCHEDA PR ✓</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: COMBOS & ENDURANCE CIRCUITS ==================== -->
+  <div id="comboModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h3>⚡ Combo &amp; Circuiti Endurance</h3>
+        <button type="button" class="icon-btn" data-close-modal="comboModal">✕</button>
+      </div>
+
+      <div class="seg-control full-w" id="comboTabGroup" style="display:grid;grid-template-columns:1fr 1fr 1fr;">
+        <button type="button" class="seg-btn active" data-ctab="combo">Combo</button>
+        <button type="button" class="seg-btn" data-ctab="circuit">Circuiti</button>
+        <button type="button" class="seg-btn" data-ctab="create">+ Crea</button>
+      </div>
+
+      <div id="comboListPanel" class="social-list"></div>
+
+      <form id="comboCreateForm" class="modal-form hidden">
+        <div class="form-row-2">
+          <div>
+            <label class="field-label">TIPO</label>
+            <select id="comboKind" class="text-input">
+              <option value="combo">Combo Skill (moderata Coach)</option>
+              <option value="circuit">Circuito Endurance</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label">NOME</label>
+            <input type="text" id="comboName" class="text-input" required placeholder="es. 2 Planche PU to Press" />
+          </div>
+        </div>
+
+        <div class="section-head" style="margin-bottom:0;">
+          <span class="field-label">ESERCIZI / STEP IN SEQUENZA</span>
+          <button type="button" id="btnAddComboStep" class="link-btn">+ Aggiungi step</button>
+        </div>
+        <div id="comboStepsContainer" class="pr-list"></div>
+
+        <div id="circuitExtraFields" class="modal-form hidden">
+          <div class="form-row-2">
+            <div>
+              <label class="field-label">RECUPERO INTERNO (SEC)</label>
+              <input type="number" id="circuitRestSec" class="text-input mono" value="30" min="0" />
+            </div>
+            <div>
+              <label class="field-label">GIRI (ROUNDS)</label>
+              <input type="number" id="circuitRounds" class="text-input mono" value="3" min="1" />
+            </div>
+          </div>
+          <label class="toggle-inline">
+            <input type="checkbox" id="circuitSharePublic" checked />
+            <span>Condividi questo circuito con tutti gli altri utenti</span>
+          </label>
+        </div>
+
+        <label class="field-label">NOTE</label>
+        <input type="text" id="comboNotes" class="text-input" placeholder="es. Senza scendere dalle parallele..." />
+
+        <button type="submit" class="btn-primary btn-lg full-w">SALVA &amp; USA SUBITO</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: FRIENDS & REQUESTS ==================== -->
+  <div id="friendsModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h3>🤝 Amici &amp; Community</h3>
+        <button type="button" class="icon-btn" data-close-modal="friendsModal">✕</button>
+      </div>
+
+      <div id="friendRequestsWrap" class="hidden">
+        <div class="section-label accent" style="margin-bottom:6px;">RICHIESTE RICEVUTE</div>
+        <div id="friendRequestsList" class="social-list" style="margin-bottom:10px;"></div>
+      </div>
+
+      <div class="section-label">I TUOI AMICI</div>
+      <div id="friendsList" class="social-list"></div>
+
+      <hr class="divider" />
+      <div class="section-label">CERCA &amp; AGGIUNGI AMICO</div>
+      <input type="search" id="friendSearchInput" class="text-input" placeholder="Cerca per nickname..." autocomplete="off" />
+      <div id="friendSearchResults" class="social-list"></div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: FRIEND PUBLIC PROFILE VIEWER ==================== -->
+  <div id="friendProfileModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <div>
+          <span id="fpRankBadge" class="badge-sa">LIVELLO</span>
+          <h3 id="fpName" style="margin-top:4px;">Atleta</h3>
+        </div>
+        <button type="button" class="icon-btn" data-close-modal="friendProfileModal">✕</button>
+      </div>
+      <div id="fpStatsRow" class="kpi-grid"></div>
+      <hr class="divider" />
+      <div class="section-label">MASSIMALI &amp; ZAVORRE</div>
+      <div id="fpWeightedGrid" class="follower-grid"></div>
+      <div class="section-label">SKILL IN FULL SBLOCCATE</div>
+      <div id="fpSkillsList" class="pr-list"></div>
+    </div>
+  </div>
+
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status"></div>
 
-  <script type="module" src="./app.js?v=7"></script>
+  <script type="module" src="./app.js?v=8"></script>
 </body>
 </html>
