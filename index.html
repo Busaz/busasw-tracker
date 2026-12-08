@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="./styles.css?v=18" />
+  <link rel="stylesheet" href="./styles.css?v=19" />
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 </head>
@@ -70,19 +70,18 @@
 
   <!-- ==================== MAIN APP SHELL ==================== -->
   <div id="appShell" class="app-shell hidden">
-    <!-- Top Header -->
+    <!-- Ultra-Minimal Header (8A) -->
     <header class="top-bar">
       <div class="brand">
-        <span class="brand-dot"></span>
-        <span class="brand-title">SW <span class="accent">TRACKER</span></span>
-        <span id="userRoleTag" class="brand-tag">ATLETA</span>
+        <span id="topBarTitle" class="brand-title" data-i18n="nav_workouts">Allena</span>
+        <span id="userRoleTag" class="brand-tag hidden">COACH</span>
       </div>
       <div class="top-actions">
-        <button id="btnSync" class="sync-pill synced" type="button" title="Sincronizza con Supabase">
+        <button id="btnSync" class="sync-pill synced" type="button" title="Sync">
           <span class="sync-dot"></span>
           <span id="syncLabel">Cloud</span>
         </button>
-        <button id="btnOpenDrawer" class="icon-btn rel-btn" type="button" aria-label="Apri menu">
+        <button id="btnOpenDrawer" class="icon-btn rel-btn" type="button" aria-label="Menu">
           <svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <line x1="3" y1="7" x2="21" y2="7"></line>
             <line x1="3" y1="12" x2="21" y2="12"></line>
@@ -279,95 +278,6 @@
               <button type="button" id="btnRepsSave" class="btn-primary btn-lg full-w" data-i18n="reps_save_btn">
                 +1 SERIE (SALVA &amp; RECUPERO)
               </button>
-            </div>
-
-            <!-- Load / Band / Setup -->
-            <div class="field-block">
-              <div class="field-label-row">
-                <label class="field-label" for="loadInput" data-i18n="load_label">CARICO / ELASTICO / SETUP</label>
-                <span class="rest-select-inline">
-                  <span data-i18n="rest_short">Rec:</span>
-                  <select id="restPresetSelect" class="mini-select mono">
-                    <option value="90">1'30"</option>
-                    <option value="120">2'00"</option>
-                    <option value="180" selected>3'00"</option>
-                    <option value="210">3'30"</option>
-                    <option value="240">4'00"</option>
-                    <option value="300">5'00"</option>
-                  </select>
-                </span>
-              </div>
-              <input type="text" id="loadInput" class="text-input" placeholder="es. Parallele, +40kg, Elastico Leggero..." data-i18n-ph="load_ph" />
-              <div class="quick-pills scroll-x" id="loadChips">
-                <button type="button" class="pill" data-load="BW">BW</button>
-                <button type="button" class="pill" data-load="Parallele">Parallele</button>
-                <button type="button" class="pill" data-load="Sbarra">Sbarra</button>
-                <button type="button" class="pill" data-load="Anelli">Anelli</button>
-                <button type="button" class="pill" data-load="+20kg">+20kg</button>
-                <button type="button" class="pill" data-load="+40kg">+40kg</button>
-                <button type="button" class="pill" data-load="+60kg">+60kg</button>
-                <button type="button" class="pill" data-load="Elastico Leggero">Elast. Legg.</button>
-                <button type="button" class="pill" data-load="Elastico Medio">Elast. Med.</button>
-              </div>
-            </div>
-
-            <!-- Customizable Full-Range Sliders -->
-            <div class="sliders-stack">
-              <div class="slider-row">
-                <div class="slider-head">
-                  <span class="field-label" data-i18n="rpe_label">RPE SFORZO (1-10)</span>
-                  <span id="rpeBadge" class="val-badge mono">8/10 · Duro</span>
-                </div>
-                <div class="slider-ctrl">
-                  <button type="button" class="mini-step" data-slider="rpeSlider" data-delta="-1">−</button>
-                  <input type="range" id="rpeSlider" class="range-input" min="1" max="10" step="1" value="8" />
-                  <button type="button" class="mini-step" data-slider="rpeSlider" data-delta="1">+</button>
-                </div>
-              </div>
-
-              <div class="slider-row">
-                <div class="slider-head">
-                  <span id="pain1Label" class="field-label">DORSALE SX POST-SET (0-10)</span>
-                  <span id="latBadge" class="val-badge green mono">0/10 · Nessun dolore</span>
-                </div>
-                <div class="slider-ctrl">
-                  <button type="button" class="mini-step" data-slider="latSlider" data-delta="-1">−</button>
-                  <input type="range" id="latSlider" class="range-input" min="0" max="10" step="1" value="0" />
-                  <button type="button" class="mini-step" data-slider="latSlider" data-delta="1">+</button>
-                </div>
-              </div>
-
-              <div id="latWarning" class="alert-warn hidden" data-i18n="lat_warn">
-                Fastidio rilevato: gestisci il carico e fai uscite lente e controllate.
-              </div>
-
-              <div class="slider-row">
-                <div class="slider-head">
-                  <span id="pain2Label" class="field-label">BICIPITE DX (0-10)</span>
-                  <span id="bicepBadge" class="val-badge green mono">0/10 · OK</span>
-                </div>
-                <div class="slider-ctrl">
-                  <button type="button" class="mini-step" data-slider="bicepSlider" data-delta="-1">−</button>
-                  <input type="range" id="bicepSlider" class="range-input" min="0" max="10" step="1" value="0" />
-                  <button type="button" class="mini-step" data-slider="bicepSlider" data-delta="1">+</button>
-                </div>
-              </div>
-
-              <div class="slider-row">
-                <div class="slider-head">
-                  <span class="field-label" data-i18n="sleep_label">QUALITÀ SONNO (1=Pessimo · 5=Top)</span>
-                  <span id="sleepBadge" class="val-badge mono">4/5 · Bene</span>
-                </div>
-                <div class="slider-ctrl">
-                  <button type="button" class="mini-step" data-slider="sleepSlider" data-delta="-1">−</button>
-                  <input type="range" id="sleepSlider" class="range-input" min="1" max="5" step="1" value="4" />
-                  <button type="button" class="mini-step" data-slider="sleepSlider" data-delta="1">+</button>
-                </div>
-              </div>
-            </div>
-
-            <div class="field-block compact-top">
-              <input type="text" id="setNotesInput" class="text-input" placeholder="Note rapide / sensazioni / clip ok..." data-i18n-ph="set_notes_ph" />
             </div>
           </div>
         </div><!-- /#workoutInputArea -->
@@ -1100,6 +1010,118 @@
     </div>
   </div>
 
+  <!-- ==================== MODAL: POST-SAVE SET DETAILS SHEET (v19 — 5C) ==================== -->
+  <div id="setDetailsModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h3 data-i18n="save_sheet_title">Dettagli Serie</h3>
+        <button type="button" class="icon-btn" data-close-modal="setDetailsModal">✕</button>
+      </div>
+
+      <div class="save-set-summary">
+        <div>
+          <div id="saveSheetExName" class="plan-item-title">Straddle Planche</div>
+          <div id="saveSheetSetNum" class="plan-item-sub mono">SERIE #1</div>
+        </div>
+        <div id="saveSheetVal" class="save-set-val mono">0.0s</div>
+      </div>
+
+      <div class="modal-form">
+        <!-- Load / Setup + Rest Preset -->
+        <div class="field-block">
+          <div class="field-label-row">
+            <label class="field-label" for="loadInput" data-i18n="load_label">CARICO / ELASTICO / SETUP</label>
+            <span class="rest-select-inline">
+              <span data-i18n="rest_short">Rec:</span>
+              <select id="restPresetSelect" class="mini-select mono">
+                <option value="90">1'30"</option>
+                <option value="120">2'00"</option>
+                <option value="180" selected>3'00"</option>
+                <option value="210">3'30"</option>
+                <option value="240">4'00"</option>
+                <option value="300">5'00"</option>
+              </select>
+            </span>
+          </div>
+          <input type="text" id="loadInput" class="text-input" placeholder="es. Parallele, +40kg, Elastico Leggero..." data-i18n-ph="load_ph" />
+          <div class="quick-pills scroll-x" id="loadChips">
+            <button type="button" class="pill" data-load="BW">BW</button>
+            <button type="button" class="pill" data-load="Parallele">Parallele</button>
+            <button type="button" class="pill" data-load="Sbarra">Sbarra</button>
+            <button type="button" class="pill" data-load="Anelli">Anelli</button>
+            <button type="button" class="pill" data-load="+20kg">+20kg</button>
+            <button type="button" class="pill" data-load="+40kg">+40kg</button>
+            <button type="button" class="pill" data-load="+60kg">+60kg</button>
+            <button type="button" class="pill" data-load="Elastico Leggero">Elast. Legg.</button>
+            <button type="button" class="pill" data-load="Elastico Medio">Elast. Med.</button>
+          </div>
+        </div>
+
+        <!-- Telemetry Sliders -->
+        <div class="sliders-stack">
+          <div class="slider-row">
+            <div class="slider-head">
+              <span class="field-label" data-i18n="rpe_label">RPE SFORZO (1-10)</span>
+              <span id="rpeBadge" class="val-badge mono">8/10 · Duro</span>
+            </div>
+            <div class="slider-ctrl">
+              <button type="button" class="mini-step" data-slider="rpeSlider" data-delta="-1">−</button>
+              <input type="range" id="rpeSlider" class="range-input" min="1" max="10" step="1" value="8" />
+              <button type="button" class="mini-step" data-slider="rpeSlider" data-delta="1">+</button>
+            </div>
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-head">
+              <span id="pain1Label" class="field-label">DORSALE SX POST-SET (0-10)</span>
+              <span id="latBadge" class="val-badge green mono">0/10 · Nessun dolore</span>
+            </div>
+            <div class="slider-ctrl">
+              <button type="button" class="mini-step" data-slider="latSlider" data-delta="-1">−</button>
+              <input type="range" id="latSlider" class="range-input" min="0" max="10" step="1" value="0" />
+              <button type="button" class="mini-step" data-slider="latSlider" data-delta="1">+</button>
+            </div>
+          </div>
+
+          <div id="latWarning" class="alert-warn hidden" data-i18n="lat_warn">
+            Fastidio rilevato: gestisci il carico e fai uscite lente e controllate.
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-head">
+              <span id="pain2Label" class="field-label">BICIPITE DX (0-10)</span>
+              <span id="bicepBadge" class="val-badge green mono">0/10 · OK</span>
+            </div>
+            <div class="slider-ctrl">
+              <button type="button" class="mini-step" data-slider="bicepSlider" data-delta="-1">−</button>
+              <input type="range" id="bicepSlider" class="range-input" min="0" max="10" step="1" value="0" />
+              <button type="button" class="mini-step" data-slider="bicepSlider" data-delta="1">+</button>
+            </div>
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-head">
+              <span class="field-label" data-i18n="sleep_label">QUALITÀ SONNO (1=Pessimo · 5=Top)</span>
+              <span id="sleepBadge" class="val-badge mono">4/5 · Bene</span>
+            </div>
+            <div class="slider-ctrl">
+              <button type="button" class="mini-step" data-slider="sleepSlider" data-delta="-1">−</button>
+              <input type="range" id="sleepSlider" class="range-input" min="1" max="5" step="1" value="4" />
+              <button type="button" class="mini-step" data-slider="sleepSlider" data-delta="1">+</button>
+            </div>
+          </div>
+        </div>
+
+        <input type="text" id="setNotesInput" class="text-input" placeholder="Note rapide / sensazioni / clip ok..." data-i18n-ph="set_notes_ph" />
+
+        <div class="form-row-2">
+          <button type="button" class="btn-ghost-lg" data-close-modal="setDetailsModal" data-i18n="cancel_btn">Annulla</button>
+          <button type="button" id="btnConfirmSaveSet" class="btn-primary btn-lg" data-i18n="save_sheet_confirm">Conferma &amp; Salva ✓</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== MODAL: CONFIRM FINISH & LOCK WORKOUT ==================== -->
   <div id="confirmFinishModal" class="modal hidden" role="dialog" aria-modal="true">
     <div class="modal-sheet">
@@ -1493,6 +1515,6 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status"></div>
 
-  <script type="module" src="./app.js?v=18"></script>
+  <script type="module" src="./app.js?v=19"></script>
 </body>
 </html>

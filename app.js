@@ -263,6 +263,11 @@ function switchTab(target) {
   document.querySelectorAll('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === target));
   document.querySelectorAll('.tab-panel').forEach((p) => p.classList.remove('active'));
   document.getElementById(`tab-${target}`).classList.add('active');
+  const titleEl = document.getElementById('topBarTitle');
+  if (titleEl) {
+    const keyMap = { workouts: 'nav_workouts', plan: 'nav_plan', friends: 'nav_friends', social: 'nav_social', dashboard: 'nav_dashboard' };
+    titleEl.textContent = L(keyMap[target] || 'nav_workouts');
+  }
   window.scrollTo({ top: 0, behavior: 'instant' });
   if (target === 'dashboard') renderDashboard();
   if (target === 'social') renderSocialTab();
@@ -447,7 +452,11 @@ async function loadViewedUserRecords() {
 function applyRoleAndProfileUI() {
   const coach = isCoach();
   const viewed = getViewedProfile() || state.profile;
-  document.getElementById('userRoleTag').textContent = coach ? 'COACH' : 'ATLETA';
+  const roleTag = document.getElementById('userRoleTag');
+  if (roleTag) {
+    roleTag.textContent = coach ? 'COACH' : L('role_athlete');
+    roleTag.classList.toggle('hidden', !coach);
+  }
   document.getElementById('coachBar').classList.toggle('hidden', !coach);
   document.getElementById('navSocialBtn').classList.toggle('hidden', !coach);
   document.getElementById('bottomNav').classList.remove('nav-3');
@@ -911,7 +920,9 @@ function startStopwatchNow() {
   state.isoRunning = true;
   state.isoStartTs = performance.now() - state.isoElapsedMs;
   document.getElementById('stopwatchBox').classList.add('running');
-  document.getElementById('btnIsoStartStop').textContent = '■ STOP';
+  const btn = document.getElementById('btnIsoStartStop');
+  btn.textContent = '■ STOP';
+  btn.classList.add('is-running');
   syncFullscreenIsoUI();
   playBeep(1120, 0.14, 1);
   state.isoRafId = requestAnimationFrame(tickStopwatch);
@@ -924,7 +935,9 @@ function stopStopwatch() {
   state.isoRunning = false;
   cancelAnimationFrame(state.isoRafId);
   document.getElementById('stopwatchBox').classList.remove('running');
-  document.getElementById('btnIsoStartStop').textContent = state.isoElapsedMs > 0 ? L('fs_resume') : L('iso_start');
+  const btn = document.getElementById('btnIsoStartStop');
+  btn.textContent = state.isoElapsedMs > 0 ? L('fs_resume') : L('iso_start');
+  btn.classList.remove('is-running');
   syncFullscreenIsoUI();
 }
 
@@ -1042,10 +1055,10 @@ function stopRestTimer(hide = true) {
   if (state.fsMode === 'rest' && hide) closeFullscreenTimer();
 }
 
-// ==================== SAVE, DELETE, LOCK & COACH FEEDBACK ====================
-async function saveCurrentSet() {
+// ==================== SAVE, POST-SAVE SHEET (v19), DELETE, LOCK & COACH FEEDBACK ====================
+function saveCurrentSet() {
   if (isViewingOther() || isWorkoutLocked(state.activeDate)) {
-    showToast('Sessione in sola lettura');
+    showToast(currentLang() === 'en' ? 'Read-only session' : 'Sessione in sola lettura');
     return;
   }
   let val = 0;
@@ -1054,15 +1067,38 @@ async function saveCurrentSet() {
     const parsed = parseFloat(String(document.getElementById('isoManualInput').value || '').replace(',', '.'));
     val = !Number.isNaN(parsed) && parsed > 0 ? Math.round(parsed * 10) / 10 : Math.round((state.isoElapsedMs / 1000) * 10) / 10;
     if (val <= 0) {
-      showToast('Inserisci i secondi o avvia il cronometro');
+      showToast(currentLang() === 'en' ? 'Enter seconds or start the stopwatch' : 'Inserisci i secondi o avvia il cronometro');
       return;
     }
   } else {
     val = Number(document.getElementById('repsInput').value) || 0;
     if (val <= 0) {
-      showToast('Inserisci almeno 1 ripetizione');
+      showToast(currentLang() === 'en' ? 'Enter at least 1 rep' : 'Inserisci almeno 1 ripetizione');
       return;
     }
+  }
+
+  if (state.fsMode === 'iso') closeFullscreenTimer();
+
+  state.pendingSaveVal = val;
+  const setNum = getNextSetNumber(state.activeExercise, state.activeDate);
+  const setWord = currentLang() === 'en' ? 'SET' : 'SERIE';
+  document.getElementById('saveSheetExName').textContent = state.activeExercise;
+  document.getElementById('saveSheetSetNum').textContent = `${setWord} #${setNum} · ${state.sessionType}`;
+  document.getElementById('saveSheetVal').textContent = `${val}${state.metricType === 'sec' ? 's' : ' reps'}`;
+  updateWellnessBadges();
+  openModal('setDetailsModal');
+}
+
+async function commitCurrentSet() {
+  if (isViewingOther() || isWorkoutLocked(state.activeDate)) {
+    closeModal('setDetailsModal');
+    return;
+  }
+  const val = Number(state.pendingSaveVal) || 0;
+  if (val <= 0) {
+    closeModal('setDetailsModal');
+    return;
   }
 
   const restSec = Number(document.getElementById('restPresetSelect').value) || 180;
@@ -1085,6 +1121,8 @@ async function saveCurrentSet() {
     notes: document.getElementById('setNotesInput').value.trim(),
   };
 
+  state.pendingSaveVal = null;
+  closeModal('setDetailsModal');
   state.workouts.push(entry);
   if (state.metricType === 'sec') resetStopwatch();
   document.getElementById('setNotesInput').value = '';
@@ -1093,7 +1131,7 @@ async function saveCurrentSet() {
   renderTodayLog();
   renderRecentHistory();
   startRestTimer(restSec);
-  showToast(`Serie #${entry.setNumber} salvata (${val}${state.metricType === 'sec' ? 's' : ' reps'})`);
+  showToast(`#${entry.setNumber} · ${val}${state.metricType === 'sec' ? 's' : ' reps'} ✓`);
   checkAndPromptNewPR(entry);
 
   const { error } = await sb.from('workouts').insert({
@@ -1114,7 +1152,7 @@ async function saveCurrentSet() {
     sleep: entry.sleep,
     notes: entry.notes,
   });
-  if (error) showToast('Errore salvataggio cloud');
+  if (error) showToast('Cloud sync error');
 }
 
 async function deleteSet(id) {
@@ -2249,12 +2287,7 @@ function renderStoryCanvas(forceTransparent = false) {
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, W, H);
     } else {
-      ctx.fillStyle = '#060606';
-      ctx.fillRect(0, 0, W, H);
-      const rg = ctx.createRadialGradient(W * 0.5, H * 0.16, 40, W * 0.5, H * 0.16, 820);
-      rg.addColorStop(0, 'rgba(220, 38, 38, 0.22)');
-      rg.addColorStop(1, 'rgba(6, 6, 6, 0)');
-      ctx.fillStyle = rg;
+      ctx.fillStyle = '#09090B';
       ctx.fillRect(0, 0, W, H);
     }
   }
@@ -2264,14 +2297,14 @@ function renderStoryCanvas(forceTransparent = false) {
   ctx.shadowBlur = 18;
   ctx.shadowOffsetY = 4;
 
-  // 2. Top Brand Header + Date
-  ctx.fillStyle = '#DC2626';
-  ctx.fillRect(80, 120, 92, 9);
+  // 2. Top Brand Header + Date (Editorial Monochrome)
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(80, 120, 72, 6);
 
   ctx.font = '700 44px "Space Grotesk", "Segoe UI", sans-serif';
-  ctx.fillStyle = '#F4F4F5';
+  ctx.fillStyle = '#FFFFFF';
   ctx.fillText('SW', 80, 192);
-  ctx.fillStyle = '#DC2626';
+  ctx.fillStyle = '#A1A1AA';
   ctx.fillText('TRACKER', 164, 192);
 
   if (showDate) {
@@ -2282,13 +2315,13 @@ function renderStoryCanvas(forceTransparent = false) {
   }
 
   if (showPr) {
-    ctx.fillStyle = '#DC2626';
-    const prText = L('story_canvas_pr');
-    ctx.fillRect(80, 290, prText.length > 16 ? 340 : 280, 56);
-    ctx.shadowBlur = 0;
-    ctx.font = '800 26px "Space Grotesk", sans-serif';
     ctx.fillStyle = '#FFFFFF';
-    ctx.fillText(prText, 100, 327);
+    const prText = L('story_canvas_pr');
+    ctx.fillRect(80, 290, prText.length > 16 ? 340 : 280, 54);
+    ctx.shadowBlur = 0;
+    ctx.font = '800 25px "Space Grotesk", sans-serif';
+    ctx.fillStyle = '#09090B';
+    ctx.fillText(prText, 100, 326);
     ctx.shadowBlur = 18;
   }
 
@@ -2321,7 +2354,7 @@ function renderStoryCanvas(forceTransparent = false) {
       ctx.fillStyle = '#A1A1AA';
       ctx.fillText(L('story_canvas_streak'), xPos, yCursor - 76);
       ctx.font = '700 76px "JetBrains Mono", monospace';
-      ctx.fillStyle = '#DC2626';
+      ctx.fillStyle = '#FFFFFF';
       ctx.fillText(`${st.current}${L('story_canvas_day_unit')}`, xPos, yCursor);
     }
     yCursor -= 175;
@@ -2343,7 +2376,7 @@ function renderStoryCanvas(forceTransparent = false) {
       ctx.fillText(exName.length > 26 ? exName.slice(0, 25) + '…' : exName, 80, yCursor - 40);
 
       ctx.font = '600 32px "JetBrains Mono", monospace';
-      ctx.fillStyle = '#DC2626';
+      ctx.fillStyle = '#A1A1AA';
       ctx.fillText(`${exSets.length}x  ·  Best ${valStr}`, 80, yCursor + 2);
       yCursor -= 118;
     }
@@ -3108,7 +3141,7 @@ function renderIsoChart() {
   if (state.charts.iso) state.charts.iso.destroy();
   state.charts.iso = new Chart(document.getElementById('isoChart'), {
     type: 'line',
-    data: { labels: finalLabels, datasets: [{ label: `${skill} (max s)`, data, borderColor: '#DC2626', backgroundColor: 'rgba(220, 38, 38, 0.16)', fill: true, tension: 0.3, pointRadius: 4, pointBackgroundColor: '#DC2626' }] },
+    data: { labels: finalLabels, datasets: [{ label: `${skill} (max s)`, data, borderColor: '#FFFFFF', backgroundColor: 'rgba(255, 255, 255, 0.08)', fill: true, tension: 0.3, pointRadius: 4, pointBackgroundColor: '#FFFFFF' }] },
     options: CHART_COMMON,
   });
 }
@@ -3122,15 +3155,15 @@ function renderWeightedChart() {
     else if (/pull/i.test(w.exercise)) pullMap.set(w.date, Math.max(pullMap.get(w.date) || 0, kg));
   }
   const dates = [...new Set([...pullMap.keys(), ...muMap.keys()])].sort();
-  const labels = dates.length ? dates.map((d) => d.slice(5)) : ['Nessun dato'];
+  const labels = dates.length ? dates.map((d) => d.slice(5)) : ['—'];
   if (state.charts.weighted) state.charts.weighted.destroy();
   state.charts.weighted = new Chart(document.getElementById('weightedChart'), {
     type: 'bar',
     data: {
       labels,
       datasets: [
-        { label: 'Weighted Pull-Up (+kg)', data: dates.length ? dates.map((d) => pullMap.get(d) ?? null) : [0], backgroundColor: '#DC2626', borderRadius: 6 },
-        { label: 'Weighted MU (+kg)', data: dates.length ? dates.map((d) => muMap.get(d) ?? null) : [0], backgroundColor: '#A3A3A3', borderRadius: 6 },
+        { label: 'Weighted Pull-Up (+kg)', data: dates.length ? dates.map((d) => pullMap.get(d) ?? null) : [0], backgroundColor: '#FFFFFF', borderRadius: 6 },
+        { label: 'Weighted MU (+kg)', data: dates.length ? dates.map((d) => muMap.get(d) ?? null) : [0], backgroundColor: '#52525B', borderRadius: 6 },
       ],
     },
     options: CHART_COMMON,
@@ -3147,9 +3180,9 @@ function renderSocialChart() {
       data: {
         labels: valid.map((c) => (c.date ? c.date.slice(5) : c.week)),
         datasets: [
-          { label: 'Instagram', data: valid.map((c) => Number(c.followersIG) || null), borderColor: '#DC2626', tension: 0.3, pointRadius: 4 },
-          { label: 'TikTok', data: valid.map((c) => Number(c.followersTT) || null), borderColor: '#F5F5F5', tension: 0.3, pointRadius: 4 },
-          { label: 'YouTube', data: valid.map((c) => Number(c.subsYT) || null), borderColor: '#737373', tension: 0.3, pointRadius: 3 },
+          { label: 'Instagram', data: valid.map((c) => Number(c.followersIG) || null), borderColor: '#FFFFFF', tension: 0.3, pointRadius: 4 },
+          { label: 'TikTok', data: valid.map((c) => Number(c.followersTT) || null), borderColor: '#A1A1AA', tension: 0.3, pointRadius: 4 },
+          { label: 'YouTube', data: valid.map((c) => Number(c.subsYT) || null), borderColor: '#52525B', tension: 0.3, pointRadius: 3 },
         ],
       },
       options: CHART_COMMON,
@@ -3160,7 +3193,7 @@ function renderSocialChart() {
       type: 'bar',
       data: {
         labels: items.map((s) => (s.title || 'Reel').slice(0, 14) + '…'),
-        datasets: [{ label: 'Views Totali', data: items.map((s) => (Number(s.viewsIG) || 0) + (Number(s.viewsTT) || 0) + (Number(s.viewsYT) || 0)), backgroundColor: '#DC2626', borderRadius: 6 }],
+        datasets: [{ label: 'Total Views', data: items.map((s) => (Number(s.viewsIG) || 0) + (Number(s.viewsTT) || 0) + (Number(s.viewsYT) || 0)), backgroundColor: '#FFFFFF', borderRadius: 6 }],
       },
       options: CHART_COMMON,
     });
@@ -3837,6 +3870,7 @@ function initEvents() {
 
   document.getElementById('btnIsoStartStop').addEventListener('click', toggleStopwatch);
   document.getElementById('btnIsoSave').addEventListener('click', saveCurrentSet);
+  document.getElementById('btnConfirmSaveSet').addEventListener('click', commitCurrentSet);
   document.getElementById('btnIsoReset').addEventListener('click', resetStopwatch);
   document.querySelectorAll('[data-iso-nudge]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -3921,10 +3955,7 @@ function initEvents() {
   document.getElementById('btnCloseFullscreen').addEventListener('click', closeFullscreenTimer);
   document.getElementById('btnFsIsoStartStop').addEventListener('click', toggleStopwatch);
   document.getElementById('btnFsIsoReset').addEventListener('click', resetStopwatch);
-  document.getElementById('btnFsIsoSave').addEventListener('click', () => {
-    saveCurrentSet();
-    if (state.restRunning) openFullscreenTimer('rest');
-  });
+  document.getElementById('btnFsIsoSave').addEventListener('click', saveCurrentSet);
   document.getElementById('btnFsRestToggle').addEventListener('click', toggleRestPause);
   document.getElementById('btnFsRestStop').addEventListener('click', () => stopRestTimer(true));
   document.getElementById('btnFsRestAdd30').addEventListener('click', () => {

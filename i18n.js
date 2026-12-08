@@ -255,6 +255,9 @@ export const I18N = {
     fs_cancel: '✕ ANNULLA',
     fs_resume: '▶ RIPRENDI',
 
+    // Save Set Details Sheet (v19)
+    save_sheet_title: 'Dettagli Serie',
+    save_sheet_confirm: 'Conferma & Salva ✓',
     // Toasts / Misc
     chat_btn: 'Chat',
     chat_empty: 'Nessun messaggio ancora. Scrivi qualcosa o condividi una Combo / Allenamento!',
@@ -531,6 +534,9 @@ export const I18N = {
     fs_cancel: '✕ CANCEL',
     fs_resume: '▶ RESUME',
 
+    // Save Set Details Sheet (v19)
+    save_sheet_title: 'Set Details',
+    save_sheet_confirm: 'Confirm & Save ✓',
     // Toasts / Misc
     chat_btn: 'Chat',
     chat_empty: 'No messages yet. Say hi or share a Combo / Workout!',
