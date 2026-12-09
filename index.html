@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="./styles.css?v=26" />
+  <link rel="stylesheet" href="./styles.css?v=27" />
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 </head>
@@ -1477,17 +1477,37 @@
     </div>
   </div>
 
-  <!-- ==================== MODAL: SHARE PROFILE PNG + INVITE LINK (v26) ==================== -->
+  <!-- ==================== MODAL: SHARE PROFILE PNG + INVITE LINK (v26/v27) ==================== -->
   <div id="shareProfileModal" class="modal hidden" role="dialog" aria-modal="true">
-    <div class="modal-sheet">
+    <div class="modal-sheet sp-sheet">
       <div class="modal-head">
         <h3 data-i18n="sp_title">Condividi Scheda Atleta</h3>
         <button type="button" class="icon-btn" data-close-modal="shareProfileModal">✕</button>
       </div>
-      <div class="story-preview-wrap">
+      <div class="story-preview-wrap sp-preview-wrap">
         <canvas id="shareProfileCanvas" width="1080" height="1920"></canvas>
       </div>
-      <div class="form-row-2">
+
+      <div class="sp-controls-scroll">
+        <div class="story-toggles">
+          <label class="toggle-inline"><input type="checkbox" id="spShowAvatar" checked /><span data-i18n="sp_opt_avatar">Foto</span></label>
+          <label class="toggle-inline"><input type="checkbox" id="spShowBody" checked /><span data-i18n="sp_opt_body">Dati Fisici</span></label>
+          <label class="toggle-inline"><input type="checkbox" id="spShowStreak" checked /><span data-i18n="sp_opt_streak">Streak &amp; Giorni</span></label>
+          <label class="toggle-inline"><input type="checkbox" id="spShowFreestyle" checked /><span data-i18n="sp_opt_freestyle">Freestyle</span></label>
+        </div>
+
+        <div id="spStreetWrap" class="hidden">
+          <div class="field-label" style="margin-bottom:6px;" data-i18n="sp_choose_street">STREETLIFTING &amp; CORPO LIBERO DA MOSTRARE</div>
+          <div id="spStreetChips" class="repeat-chips"></div>
+        </div>
+
+        <div id="spSkillsWrap" class="hidden">
+          <div class="field-label" style="margin-bottom:6px;" data-i18n="sp_choose_skills">SKILL STATICHE DA MOSTRARE</div>
+          <div id="spSkillsChips" class="repeat-chips"></div>
+        </div>
+      </div>
+
+      <div class="form-row-2" style="flex-shrink:0;">
         <button type="button" id="btnShareProfileExport" class="btn-primary btn-lg" data-i18n="sp_share_btn">Condividi PNG + Link</button>
         <button type="button" id="btnCopyFriendLink" class="btn-ghost-lg" data-i18n="sp_copy_link">Copia Link Amico</button>
       </div>
@@ -1654,7 +1674,7 @@
         </button>
 
         <button type="button" id="btnOpenPRs" class="drawer-item">
-          <svg class="ico" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55-.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>
+          <svg class="ico" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>
           <span data-i18n="drawer_prs">Record &amp; PR Personali</span>
         </button>
 
@@ -1683,6 +1703,6 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status"></div>
 
-  <script type="module" src="./app.js?v=26"></script>
+  <script type="module" src="./app.js?v=27"></script>
 </body>
 </html>

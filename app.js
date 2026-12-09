@@ -19,6 +19,8 @@ const state = {
   peopleMap: new Map(),
   pendingCopyWorkout: null,
   viewingProfileData: null,
+  spSelectedStreet: new Set(),
+  spSelectedSkills: new Set(),
   swReg: null,
 
   workouts: [],
@@ -3018,16 +3020,60 @@ function loadCorsImage(url) {
 async function openShareProfileModal() {
   const data = state.viewingProfileData;
   if (!data) return;
+  const prs = data.prs || {};
+  const skills = prs.skills || {};
+
+  // Pre-select up to 3 populated Streetlifting/BW PRs
+  const availStreet = STREET_BW_PRS.filter((s) => Number(prs[s.key]) > 0);
+  state.spSelectedStreet = new Set(availStreet.slice(0, 3).map((s) => s.key));
+  const streetWrap = document.getElementById('spStreetWrap');
+  const streetChips = document.getElementById('spStreetChips');
+  if (availStreet.length > 0) {
+    streetWrap.classList.remove('hidden');
+    streetChips.innerHTML = availStreet
+      .map((s) => {
+        const active = state.spSelectedStreet.has(s.key) ? 'active' : '';
+        return `<button type="button" class="pill ${active}" data-sp-street="${s.key}">${escapeHtml(s.label.replace(' (1RM)', '').replace(' (Max Reps)', ''))}: ${s.prefix}${prs[s.key]}${s.unit}</button>`;
+      })
+      .join('');
+  } else {
+    streetWrap.classList.add('hidden');
+    streetChips.innerHTML = '';
+  }
+
+  // Pre-select up to 5 unlocked Static Skills
+  const availSkills = FULL_SKILL_PRS.filter((s) => skills[s.key] && skills[s.key].unlocked);
+  state.spSelectedSkills = new Set(availSkills.slice(0, 5).map((s) => s.key));
+  const skillsWrap = document.getElementById('spSkillsWrap');
+  const skillsChips = document.getElementById('spSkillsChips');
+  if (availSkills.length > 0) {
+    skillsWrap.classList.remove('hidden');
+    skillsChips.innerHTML = availSkills
+      .map((s) => {
+        const active = state.spSelectedSkills.has(s.key) ? 'active' : '';
+        return `<button type="button" class="pill ${active}" data-sp-skill="${s.key}">${escapeHtml(s.label)} (${escapeHtml(skills[s.key].value || '✓')}${s.unit})</button>`;
+      })
+      .join('');
+  } else {
+    skillsWrap.classList.add('hidden');
+    skillsChips.innerHTML = '';
+  }
+
   openModal('shareProfileModal');
   await renderShareProfileCanvas(data);
 }
 
 async function renderShareProfileCanvas(data) {
   const canvas = document.getElementById('shareProfileCanvas');
-  if (!canvas) return;
+  if (!canvas || !data) return;
   const ctx = canvas.getContext('2d');
   const W = 1080, H = 1920;
   ctx.clearRect(0, 0, W, H);
+
+  const showAvatar = document.getElementById('spShowAvatar').checked;
+  const showBody = document.getElementById('spShowBody').checked;
+  const showStreak = document.getElementById('spShowStreak').checked;
+  const showFreestyle = document.getElementById('spShowFreestyle').checked;
 
   // 1. Background (OLED + Crimson Top Glow)
   ctx.fillStyle = '#060606';
@@ -3040,151 +3086,183 @@ async function renderShareProfileCanvas(data) {
 
   // 2. Brand Top
   ctx.fillStyle = '#DC2626';
-  ctx.fillRect(80, 110, 86, 8);
+  ctx.fillRect(80, 100, 86, 8);
   ctx.font = '700 40px "Space Grotesk", sans-serif';
   ctx.fillStyle = '#F4F4F5';
-  ctx.fillText('SW', 80, 174);
+  ctx.fillText('SW', 80, 164);
   ctx.fillStyle = '#DC2626';
-  ctx.fillText('TRACKER', 156, 174);
+  ctx.fillText('TRACKER', 156, 164);
 
   const prs = data.prs || {};
   const rank = computeAthleteRank(prs);
   ctx.font = '700 28px "JetBrains Mono", monospace';
   ctx.fillStyle = '#FCA5A5';
   ctx.textAlign = 'right';
-  ctx.fillText(rank, W - 80, 172);
+  ctx.fillText(rank, W - 80, 162);
   ctx.textAlign = 'left';
 
-  // 3. Avatar Circle (Center)
-  const cx = W / 2, cy = 410, r = 145;
-  const avatarImg = await loadCorsImage(data.avatar_url);
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.closePath();
-  ctx.clip();
-  if (avatarImg) {
-    const scale = Math.max((r * 2) / avatarImg.width, (r * 2) / avatarImg.height);
-    const dw = avatarImg.width * scale;
-    const dh = avatarImg.height * scale;
-    ctx.drawImage(avatarImg, cx - dw / 2, cy - dh / 2, dw, dh);
-  } else {
-    ctx.fillStyle = '#18181B';
-    ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
-    ctx.font = '700 104px "Space Grotesk", sans-serif';
-    ctx.fillStyle = '#F4F4F5';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(getInitials(data.display_name), cx, cy + 4);
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'alphabetic';
-  }
-  ctx.restore();
+  let y = 240;
 
-  // Crimson Ring around Avatar
-  ctx.beginPath();
-  ctx.arc(cx, cy, r + 4, 0, Math.PI * 2);
-  ctx.lineWidth = 7;
-  ctx.strokeStyle = '#DC2626';
-  ctx.stroke();
+  // 3. Avatar Circle (optional)
+  if (showAvatar) {
+    const cx = W / 2, cy = 370, r = 135;
+    const avatarImg = await loadCorsImage(data.avatar_url);
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.closePath();
+    ctx.clip();
+    if (avatarImg) {
+      const scale = Math.max((r * 2) / avatarImg.width, (r * 2) / avatarImg.height);
+      const dw = avatarImg.width * scale;
+      const dh = avatarImg.height * scale;
+      ctx.drawImage(avatarImg, cx - dw / 2, cy - dh / 2, dw, dh);
+    } else {
+      ctx.fillStyle = '#18181B';
+      ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+      ctx.font = '700 96px "Space Grotesk", sans-serif';
+      ctx.fillStyle = '#F4F4F5';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(getInitials(data.display_name), cx, cy + 4);
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+    }
+    ctx.restore();
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, r + 4, 0, Math.PI * 2);
+    ctx.lineWidth = 7;
+    ctx.strokeStyle = '#DC2626';
+    ctx.stroke();
+    y = 585;
+  }
 
   // 4. Athlete Name & Body/Experience Line
   ctx.textAlign = 'center';
-  ctx.font = '700 66px "Space Grotesk", sans-serif';
+  ctx.font = '700 64px "Space Grotesk", sans-serif';
   ctx.fillStyle = '#FFFFFF';
-  ctx.fillText(String(data.display_name || 'Athlete').slice(0, 20), cx, 645);
+  ctx.fillText(String(data.display_name || 'Athlete').slice(0, 20), W / 2, y);
+  y += 56;
 
-  const metaParts = [];
-  if (data.height_cm) metaParts.push(`${data.height_cm} cm`);
-  if (data.weight_kg !== null && data.weight_kg !== undefined) metaParts.push(`${data.weight_kg} kg`);
-  const dur = formatTrainingDuration(data.training_start);
-  if (dur) metaParts.push(dur);
-  if (metaParts.length > 0) {
-    ctx.font = '600 32px "JetBrains Mono", monospace';
-    ctx.fillStyle = '#A1A1AA';
-    ctx.fillText(metaParts.join('  ·  '), cx, 706);
+  if (showBody) {
+    const metaParts = [];
+    if (data.height_cm) metaParts.push(`${data.height_cm} cm`);
+    if (data.weight_kg !== null && data.weight_kg !== undefined) metaParts.push(`${data.weight_kg} kg`);
+    const dur = formatTrainingDuration(data.training_start);
+    if (dur) metaParts.push(dur);
+    if (metaParts.length > 0) {
+      ctx.font = '600 30px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#A1A1AA';
+      ctx.fillText(metaParts.join('  ·  '), W / 2, y);
+      y += 56;
+    }
   }
   ctx.textAlign = 'left';
+  y += 22;
 
-  // 5. KPI Strip (Streak · Workouts · Weighted Pull)
-  const streak = computeStreakFromDates(data.workout_dates || [], data.rest_dates || []);
-  const unit = currentLang() === 'en' ? 'D' : 'G';
-  const kpis = [
-    { lbl: L('fp_streak'), val: `${streak}${unit}`, accent: true },
-    { lbl: L('fp_days'), val: String(data.workout_days || 0), accent: false },
-    { lbl: 'W. PULL-UP', val: prs.w_pull ? `+${prs.w_pull}kg` : '—', accent: false },
-  ];
-  const cardW = 290, gap = 25, startX = (W - (cardW * 3 + gap * 2)) / 2;
-  kpis.forEach((k, idx) => {
-    const x = startX + idx * (cardW + gap);
-    ctx.fillStyle = '#111114';
-    ctx.strokeStyle = 'rgba(255,255,255,0.1)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.roundRect(x, 775, cardW, 175, 22);
-    ctx.fill();
-    ctx.stroke();
+  // 5. Streak & Days KPI Strip (optional)
+  if (showStreak) {
+    const streak = computeStreakFromDates(data.workout_dates || [], data.rest_dates || []);
+    const unit = currentLang() === 'en' ? 'D' : 'G';
+    const kpis = [
+      { lbl: L('fp_streak'), val: `${streak}${unit}`, accent: true },
+      { lbl: L('fp_days'), val: String(data.workout_days || 0), accent: false },
+    ];
+    const cardW = 445, gap = 30, startX = 80;
+    kpis.forEach((k, idx) => {
+      const x = startX + idx * (cardW + gap);
+      ctx.fillStyle = '#111114';
+      ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(x, y, cardW, 152, 22);
+      ctx.fill();
+      ctx.stroke();
 
-    ctx.font = '700 22px "Plus Jakarta Sans", sans-serif';
-    ctx.fillStyle = '#71717A';
-    ctx.fillText(k.lbl, x + 26, 825);
-    ctx.font = '700 58px "JetBrains Mono", monospace';
-    ctx.fillStyle = k.accent ? '#DC2626' : '#F4F4F5';
-    ctx.fillText(k.val, x + 26, 912);
-  });
+      ctx.font = '700 22px "Plus Jakarta Sans", sans-serif';
+      ctx.fillStyle = '#71717A';
+      ctx.fillText(k.lbl, x + 28, y + 48);
+      ctx.font = '700 56px "JetBrains Mono", monospace';
+      ctx.fillStyle = k.accent ? '#DC2626' : '#F4F4F5';
+      ctx.fillText(k.val, x + 28, y + 122);
+    });
+    y += 205;
+  }
 
-  // 6. Unlocked Skills Section
+  // 6. Selected Streetlifting & Bodyweight PRs
+  const chosenStreet = STREET_BW_PRS.filter((s) => state.spSelectedStreet.has(s.key) && Number(prs[s.key]) > 0);
+  if (chosenStreet.length > 0) {
+    ctx.font = '700 24px "Plus Jakarta Sans", sans-serif';
+    ctx.fillStyle = '#DC2626';
+    ctx.fillText(L('sp_canvas_street'), 80, y);
+    y += 22;
+    ctx.fillStyle = 'rgba(255,255,255,0.12)';
+    ctx.fillRect(80, y, W - 160, 2);
+    y += 52;
+
+    for (const s of chosenStreet.slice(0, 4)) {
+      const cleanLabel = s.label.replace(' (1RM)', '').replace(' (Max Reps)', '');
+      ctx.font = '700 34px "Space Grotesk", sans-serif';
+      ctx.fillStyle = '#F4F4F5';
+      ctx.fillText(cleanLabel, 80, y);
+      ctx.font = '700 34px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#FFFFFF';
+      ctx.textAlign = 'right';
+      ctx.fillText(`${s.prefix}${prs[s.key]}${s.unit}`, W - 80, y);
+      ctx.textAlign = 'left';
+      y += 62;
+    }
+    y += 22;
+  }
+
+  // 7. Selected Static Skills + Freestyle
   const skills = prs.skills || {};
-  const unlockedStatic = FULL_SKILL_PRS.filter((s) => skills[s.key] && skills[s.key].unlocked);
-  const fsCount = countUnlockedFreestyle(prs);
+  const chosenSkills = FULL_SKILL_PRS.filter((s) => state.spSelectedSkills.has(s.key) && skills[s.key] && skills[s.key].unlocked);
+  const fsCount = showFreestyle ? countUnlockedFreestyle(prs) : 0;
 
-  let y = 1040;
-  ctx.font = '700 26px "Plus Jakarta Sans", sans-serif';
-  ctx.fillStyle = '#DC2626';
-  ctx.fillText(L('sp_canvas_skills'), 80, y);
-  y += 26;
-  ctx.fillStyle = 'rgba(255,255,255,0.12)';
-  ctx.fillRect(80, y, W - 160, 2);
-  y += 66;
+  if (chosenSkills.length > 0 || fsCount > 0) {
+    ctx.font = '700 24px "Plus Jakarta Sans", sans-serif';
+    ctx.fillStyle = '#DC2626';
+    ctx.fillText(L('sp_canvas_skills'), 80, y);
+    y += 22;
+    ctx.fillStyle = 'rgba(255,255,255,0.12)';
+    ctx.fillRect(80, y, W - 160, 2);
+    y += 52;
 
-  const listToDraw = unlockedStatic.slice(0, 6);
-  if (listToDraw.length === 0 && fsCount === 0) {
-    ctx.font = '500 34px "Plus Jakarta Sans", sans-serif';
-    ctx.fillStyle = '#71717A';
-    ctx.fillText(L('fp_no_static'), 80, y);
-  } else {
-    for (const s of listToDraw) {
-      ctx.font = '700 38px "Space Grotesk", sans-serif';
+    for (const s of chosenSkills) {
+      if (y > H - 270) break;
+      ctx.font = '700 36px "Space Grotesk", sans-serif';
       ctx.fillStyle = '#F4F4F5';
       ctx.fillText(s.label, 80, y);
-      ctx.font = '700 36px "JetBrains Mono", monospace';
+      ctx.font = '700 34px "JetBrains Mono", monospace';
       ctx.fillStyle = '#DC2626';
       ctx.textAlign = 'right';
       ctx.fillText(`${skills[s.key].value || '✓'}${s.unit}`, W - 80, y);
       ctx.textAlign = 'left';
-      y += 74;
+      y += 64;
     }
-    if (fsCount > 0) {
-      y += 10;
-      ctx.font = '700 32px "JetBrains Mono", monospace';
+    if (fsCount > 0 && y <= H - 235) {
+      y += 8;
+      ctx.font = '700 30px "JetBrains Mono", monospace';
       ctx.fillStyle = '#D8B4FE';
       ctx.fillText(`FREESTYLE: ${fsCount}/${FREESTYLE_SKILL_PRS.length} ${L('lb_unlocked').toUpperCase()}`, 80, y);
     }
   }
 
-  // 7. Invite Footer
+  // 8. Invite Footer
   ctx.fillStyle = 'rgba(220, 38, 38, 0.16)';
   ctx.strokeStyle = 'rgba(220, 38, 38, 0.45)';
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.roundRect(80, H - 200, W - 160, 108, 22);
+  ctx.roundRect(80, H - 190, W - 160, 102, 22);
   ctx.fill();
   ctx.stroke();
 
   ctx.textAlign = 'center';
-  ctx.font = '700 30px "Space Grotesk", sans-serif';
+  ctx.font = '700 29px "Space Grotesk", sans-serif';
   ctx.fillStyle = '#F4F4F5';
-  ctx.fillText(L('sp_canvas_footer'), W / 2, H - 134);
+  ctx.fillText(L('sp_canvas_footer'), W / 2, H - 128);
   ctx.textAlign = 'left';
 }
 
@@ -4073,6 +4151,27 @@ function initEvents() {
   document.getElementById('btnShareProfileCard').addEventListener('click', openShareProfileModal);
   document.getElementById('btnShareProfileExport').addEventListener('click', exportShareProfilePng);
   document.getElementById('btnCopyFriendLink').addEventListener('click', copyFriendInviteLink);
+  ['spShowAvatar', 'spShowBody', 'spShowStreak', 'spShowFreestyle'].forEach((id) => {
+    document.getElementById(id).addEventListener('change', () => renderShareProfileCanvas(state.viewingProfileData));
+  });
+  document.getElementById('spStreetChips').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-sp-street]');
+    if (!btn) return;
+    const key = btn.dataset.spStreet;
+    if (state.spSelectedStreet.has(key)) state.spSelectedStreet.delete(key);
+    else state.spSelectedStreet.add(key);
+    btn.classList.toggle('active', state.spSelectedStreet.has(key));
+    renderShareProfileCanvas(state.viewingProfileData);
+  });
+  document.getElementById('spSkillsChips').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-sp-skill]');
+    if (!btn) return;
+    const key = btn.dataset.spSkill;
+    if (state.spSelectedSkills.has(key)) state.spSelectedSkills.delete(key);
+    else state.spSelectedSkills.add(key);
+    btn.classList.toggle('active', state.spSelectedSkills.has(key));
+    renderShareProfileCanvas(state.viewingProfileData);
+  });
   document.getElementById('epAvatarInput').addEventListener('change', async (e) => {
     const file = e.target.files && e.target.files[0];
     if (!file || !state.user) return;
