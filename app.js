@@ -1069,9 +1069,78 @@ function setIsoCueSec(sec) {
   syncIsoCueUI();
 }
 
-function tickStopwatch() {
-  if (!state.isoRunning) return;
-  state.isoElapsedMs = performance.now() - state.isoStartTs;
+let isoWakeLock = null;
+let isoSilentAudio = null;
+let isoBgTimer = null;
+
+function startBgAudioKeepAlive() {
+  try {
+    ensureAudioSession();
+    if (!isoSilentAudio) {
+      const len = 4000;
+      const buf = new ArrayBuffer(44 + len);
+      const view = new DataView(buf);
+      const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+      writeStr(0, 'RIFF');
+      view.setUint32(4, 36 + len, true);
+      writeStr(8, 'WAVE');
+      writeStr(12, 'fmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true);
+      view.setUint32(24, 8000, true);
+      view.setUint32(28, 8000, true);
+      view.setUint16(32, 1, true);
+      view.setUint16(34, 8, true);
+      writeStr(36, 'data');
+      view.setUint32(40, len, true);
+      for (let i = 44; i < 44 + len; i++) view.setUint8(i, 128);
+      const url = URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+      isoSilentAudio = new Audio(url);
+      isoSilentAudio.loop = true;
+      isoSilentAudio.volume = 0.01;
+    }
+    isoSilentAudio.play().catch(() => {});
+  } catch {}
+}
+
+function stopBgAudioKeepAlive() {
+  try {
+    if (isoSilentAudio) {
+      isoSilentAudio.pause();
+      isoSilentAudio.currentTime = 0;
+    }
+  } catch {}
+}
+
+async function requestIsoWakeLock() {
+  try {
+    if ('wakeLock' in navigator && !isoWakeLock) {
+      isoWakeLock = await navigator.wakeLock.request('screen');
+      isoWakeLock.addEventListener('release', () => { isoWakeLock = null; });
+    }
+  } catch {}
+}
+
+function releaseIsoWakeLock() {
+  try {
+    if (isoWakeLock) {
+      isoWakeLock.release().catch(() => {});
+      isoWakeLock = null;
+    }
+  } catch {}
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && (state.isoRunning || state.isoPrepActive)) {
+    requestIsoWakeLock();
+    if (state.isoRunning) checkStopwatchCueAndRender();
+  }
+});
+
+function checkStopwatchCueAndRender() {
+  if (!state.isoRunning) return false;
+  state.isoElapsedMs = Date.now() - state.isoStartTs;
   if (state.isoCueMode !== 'off' && state.isoCueSec > 0) {
     const cueMs = state.isoCueSec * 1000;
     if (state.isoCueMode === 'once') {
@@ -1080,8 +1149,10 @@ function tickStopwatch() {
         renderStopwatch();
         stopStopwatch();
         playBeep(1046, 0.16, 2);
-        showToast(currentLang() === 'en' ? `Target ${state.isoCueSec}s reached ✓` : `Target ${state.isoCueSec}s raggiunto ✓`);
-        return;
+        const msg = currentLang() === 'en' ? `Target ${state.isoCueSec}s reached ✓` : `Target ${state.isoCueSec}s raggiunto ✓`;
+        showToast(msg);
+        sendAppNotification('SW Tracker', msg);
+        return false;
       }
     } else if (state.isoCueMode === 'repeat') {
       const step = Math.floor(state.isoElapsedMs / cueMs);
@@ -1092,28 +1163,41 @@ function tickStopwatch() {
     }
   }
   renderStopwatch();
+  return true;
+}
+
+function tickStopwatch() {
+  if (!checkStopwatchCueAndRender()) return;
   state.isoRafId = requestAnimationFrame(tickStopwatch);
 }
 
 function startStopwatchNow() {
   if (state.isoElapsedMs === 0) state.isoCueLastMark = 0;
   state.isoRunning = true;
-  state.isoStartTs = performance.now() - state.isoElapsedMs;
+  state.isoStartTs = Date.now() - state.isoElapsedMs;
   document.getElementById('stopwatchBox').classList.add('running');
   const btn = document.getElementById('btnIsoStartStop');
   btn.textContent = '■ STOP';
   btn.classList.add('is-running');
   syncFullscreenIsoUI();
+  requestIsoWakeLock();
+  startBgAudioKeepAlive();
+  clearInterval(isoBgTimer);
+  isoBgTimer = setInterval(checkStopwatchCueAndRender, 200);
   playBeep(1120, 0.14, 1);
   state.isoRafId = requestAnimationFrame(tickStopwatch);
 }
 
 function stopStopwatch() {
   clearInterval(state.isoPrepTimer);
+  clearInterval(isoBgTimer);
+  isoBgTimer = null;
   state.isoPrepActive = false;
   document.getElementById('prepOverlay').classList.add('hidden');
   state.isoRunning = false;
   cancelAnimationFrame(state.isoRafId);
+  stopBgAudioKeepAlive();
+  releaseIsoWakeLock();
   document.getElementById('stopwatchBox').classList.remove('running');
   const btn = document.getElementById('btnIsoStartStop');
   btn.textContent = state.isoElapsedMs > 0 ? L('fs_resume') : L('iso_start');
@@ -1152,6 +1236,8 @@ function toggleStopwatch() {
   const prepSec = getPrepSeconds();
   if (prepSec > 0 && state.isoElapsedMs === 0) {
     state.isoPrepActive = true;
+    requestIsoWakeLock();
+    startBgAudioKeepAlive();
     let count = prepSec;
     const overlay = document.getElementById('prepOverlay');
     const countEl = document.getElementById('prepCount');
