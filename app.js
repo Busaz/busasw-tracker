@@ -2260,11 +2260,12 @@ function addComboStepRow(exName = '', val = 2, metric = 'reps') {
   container.appendChild(row);
 }
 
-async function addComboToCurrentPlan(item) {
+async function addComboToCurrentPlan(item, reps = 1) {
   const prefix = item.kind === 'combo' ? '[COMBO]' : '[CIRCUITO]';
   const stepsTxt = (item.steps || [])
     .map((s) => `${s.value}${s.metric === 'sec' ? 's' : ''} ${s.exercise}`)
     .join(item.kind === 'combo' ? ' → ' : ' · ');
+  const count = Math.max(1, Number(reps) || 1);
   const targetUserId = state.viewingUserId || state.user.id;
   const entry = {
     id: `plan_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -2274,9 +2275,9 @@ async function addComboToCurrentPlan(item) {
     sessionType: document.getElementById('planSessionType').value || 'SA',
     order: getPlanForDate(state.planDate).length + 1,
     exercise: `${prefix} ${item.name}`,
-    targetSets: item.kind === 'circuit' ? Number(item.rounds) || 3 : 4,
+    targetSets: item.kind === 'circuit' ? count : 4,
     metricType: 'reps',
-    targetValue: '1',
+    targetValue: item.kind === 'circuit' ? '1' : String(count),
     load: item.kind === 'circuit' ? `Rec int. ${item.rest_between_sec || 0}s` : 'Combo',
     restSec: item.kind === 'circuit' ? Math.max(90, Number(item.rest_between_sec) || 120) : 180,
     notes: [stepsTxt, item.notes].filter(Boolean).join(' · '),
@@ -2288,7 +2289,8 @@ async function addComboToCurrentPlan(item) {
   renderPlannerTab();
   renderDayDetailModal();
   renderTodayPlanRunner();
-  showToast(`${prefix} "${item.name}" aggiunta al piano del ${state.planDate} ✓`);
+  const unitTxt = item.kind === 'circuit' ? (currentLang() === 'en' ? 'rds' : 'giri') : 'rep';
+  showToast(`${prefix} "${item.name}" (${count} ${unitTxt}) → ${state.planDate} ✓`);
 }
 
 function renderComboModal() {
@@ -2327,6 +2329,8 @@ function renderComboModal() {
       const extra = tab === 'circuit' ? ` · ${c.rounds || 1} rounds · Rec ${c.rest_between_sec || 0}s` : '';
       const badge = c.is_global ? '<span class="badge-sa">GLOBAL</span>' : c.status === 'pending' ? '<span class="status-badge status-wip">PENDING</span>' : '<span class="badge-set">PRIVATE</span>';
       const canDelete = Boolean(state.user && (c.created_by === state.user.id || isCoach()));
+      const defaultReps = tab === 'circuit' ? Math.max(1, Number(c.rounds) || 1) : 1;
+      const unitLabel = tab === 'circuit' ? (currentLang() === 'en' ? 'rds' : 'giri') : 'rep';
       return `<div class="combo-card">
         <div class="social-card-top">
           <strong>${escapeHtml(c.name)}</strong>
@@ -2335,7 +2339,13 @@ function renderComboModal() {
         <div class="combo-steps-preview mono">${escapeHtml(stepsStr + extra)}</div>
         ${c.notes ? `<div class="muted-text">"${escapeHtml(c.notes)}"</div>` : ''}
         <div class="combo-actions-row">
-          <button type="button" class="btn-primary btn-md full-w" data-use-combo="${c.id}">${btnLabel}</button>
+          <div class="combo-rep-stepper">
+            <button type="button" class="combo-step-btn" data-combo-dec="${c.id}" aria-label="-">−</button>
+            <input type="number" class="combo-rep-input mono" value="${defaultReps}" min="1" max="99" inputmode="numeric" />
+            <span class="combo-rep-unit">${unitLabel}</span>
+            <button type="button" class="combo-step-btn" data-combo-inc="${c.id}" aria-label="+">+</button>
+          </div>
+          <button type="button" class="btn-primary btn-md" style="flex:1;" data-use-combo="${c.id}">${btnLabel}</button>
           ${canDelete ? `<button type="button" class="combo-del-btn" data-del-combo="${c.id}" title="Elimina">✕</button>` : ''}
         </div>
       </div>`;
@@ -4352,12 +4362,25 @@ function initEvents() {
       showToast(currentLang() === 'en' ? 'Deleted ✓' : 'Eliminata ✓');
       return;
     }
+    const stepDec = e.target.closest('[data-combo-dec]');
+    const stepInc = e.target.closest('[data-combo-inc]');
+    if (stepDec || stepInc) {
+      const card = (stepDec || stepInc).closest('.combo-card');
+      const inp = card && card.querySelector('.combo-rep-input');
+      if (inp) {
+        const cur = Math.max(1, Number(inp.value) || 1);
+        inp.value = String(stepInc ? Math.min(99, cur + 1) : Math.max(1, cur - 1));
+      }
+      return;
+    }
     const btn = e.target.closest('[data-use-combo]');
     if (!btn) return;
     const item = state.combos.find((c) => String(c.id) === btn.dataset.useCombo);
     if (!item) return;
+    const card = btn.closest('.combo-card');
+    const repsVal = Math.max(1, Math.min(99, Number(card && card.querySelector('.combo-rep-input')?.value) || (item.kind === 'circuit' ? Number(item.rounds) || 1 : 1)));
     if (state.comboModalTarget === 'plan') {
-      await addComboToCurrentPlan(item);
+      await addComboToCurrentPlan(item, repsVal);
       closeModal('comboModal');
       return;
     }
@@ -4365,12 +4388,13 @@ function initEvents() {
     const stepsTxt = (item.steps || []).map((s) => `${s.value}${s.metric === 'sec' ? 's' : ''} ${s.exercise}`).join(item.kind === 'combo' ? ' → ' : ' · ');
     selectExercise(`${prefix} ${item.name}`, {
       metricType: 'reps',
-      load: item.kind === 'circuit' ? `${item.rounds || 1} giri · Rec ${item.rest_between_sec || 0}s` : 'Combo',
+      load: item.kind === 'circuit' ? `${repsVal} giri · Rec ${item.rest_between_sec || 0}s` : 'Combo',
       notes: stepsTxt,
     });
-    document.getElementById('repsInput').value = String(item.kind === 'circuit' ? item.rounds || 1 : 1);
+    document.getElementById('repsInput').value = String(repsVal);
     closeModal('comboModal');
-    showToast(`Caricato ${prefix} ${item.name}`);
+    const unitTxt = item.kind === 'circuit' ? (currentLang() === 'en' ? 'rds' : 'giri') : 'rep';
+    showToast(`Caricato ${prefix} ${item.name} (${repsVal} ${unitTxt})`);
   });
   document.getElementById('comboCreateForm').addEventListener('submit', async (e) => {
     e.preventDefault();

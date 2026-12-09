@@ -2101,6 +2101,51 @@ select.text-input {
 .save-set-val { font-size: 22px; font-weight: 700; color: var(--text); }
 
 .combo-actions-row { display: flex; align-items: center; gap: 8px; }
+.combo-rep-stepper {
+  display: inline-flex;
+  align-items: center;
+  height: 40px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.combo-step-btn {
+  width: 30px;
+  height: 100%;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-size: 17px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+.combo-step-btn:active { background: rgba(220, 38, 38, 0.25); }
+.combo-rep-input {
+  width: 32px;
+  height: 100%;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  text-align: center;
+  font-size: 14px;
+  font-weight: 700;
+  padding: 0;
+  -moz-appearance: textfield;
+}
+.combo-rep-input::-webkit-inner-spin-button,
+.combo-rep-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.combo-rep-unit {
+  font-size: 11px;
+  color: var(--text-2);
+  padding-right: 4px;
+  user-select: none;
+}
 .combo-del-btn {
   width: 40px;
   height: 40px;
