@@ -477,7 +477,7 @@ async function loadUserData(silent = false) {
       sb.rpc('search_athletes', { p_query: '' }),
     ]);
     const allCC = ccRes.data || [];
-    state.pendingCombos = isCoach() ? allCC.filter((c) => c.kind === 'combo' && c.status === 'pending') : [];
+    state.pendingCombos = isCoach() ? allCC.filter((c) => c.status === 'pending') : [];
     state.combos = allCC.filter((c) => c.is_global || c.created_by === state.user.id);
     state.friendships = frRes.data || [];
     state.peopleMap = new Map((pplRes.data || []).map((p) => [p.id, p]));
@@ -2077,10 +2077,11 @@ async function openCoachPanel() {
     const comboHtml = state.pendingCombos
       .map((cb) => {
         const author = state.allProfiles.find((p) => p.id === cb.created_by)?.display_name || 'Atleta';
-        const stepsTxt = (cb.steps || []).map((s) => `${s.value} ${s.exercise}`).join(' → ');
+        const isCirc = cb.kind === 'circuit';
+        const stepsTxt = (cb.steps || []).map((s) => `${s.value}${s.metric === 'sec' ? 's' : ''} ${s.exercise}`).join(isCirc ? ' · ' : ' → ');
         return `<div class="pending-ex-card">
           <div>
-            <span class="badge-sa">COMBO</span> <strong>${escapeHtml(cb.name)}</strong>
+            <span class="badge-sa">${isCirc ? 'CIRCUITO' : 'COMBO'}</span> <strong>${escapeHtml(cb.name)}</strong>
             <div class="plan-item-sub">${escapeHtml(stepsTxt)} · proposta da ${escapeHtml(author)}</div>
           </div>
           <div class="form-row-2">
@@ -4102,7 +4103,7 @@ function initEvents() {
     const appCombo = e.target.closest('[data-approve-combo]');
     if (appCombo) {
       await sb.from('combos_circuits').update({ is_global: true, status: 'approved' }).eq('id', Number(appCombo.dataset.approveCombo));
-      showToast('Combo approvata nel DB globale ✓');
+      showToast('Approvato nel DB globale ✓');
       await loadUserData(true);
       await openCoachPanel();
       return;
@@ -4110,7 +4111,7 @@ function initEvents() {
     const rejCombo = e.target.closest('[data-reject-combo]');
     if (rejCombo) {
       await sb.from('combos_circuits').update({ is_global: false, status: 'rejected' }).eq('id', Number(rejCombo.dataset.rejectCombo));
-      showToast('Combo lasciata privata');
+      showToast('Lasciato privato');
       await loadUserData(true);
       await openCoachPanel();
     }
@@ -4409,7 +4410,6 @@ function initEvents() {
       .filter((s) => s.exercise);
     if (!name || steps.length === 0) return;
 
-    const shareCircuit = kind === 'circuit' && document.getElementById('circuitSharePublic').checked;
     const coach = isCoach();
     const row = {
       kind,
@@ -4418,8 +4418,8 @@ function initEvents() {
       rest_between_sec: kind === 'circuit' ? Number(document.getElementById('circuitRestSec').value) || 0 : 0,
       rounds: kind === 'circuit' ? Number(document.getElementById('circuitRounds').value) || 1 : 1,
       notes: document.getElementById('comboNotes').value.trim(),
-      is_global: coach || shareCircuit,
-      status: coach || kind === 'circuit' ? 'approved' : 'pending',
+      is_global: coach,
+      status: coach ? 'approved' : 'pending',
       created_by: state.user.id,
     };
     const { data, error } = await sb.from('combos_circuits').insert(row).select().single();
@@ -4433,7 +4433,7 @@ function initEvents() {
       } else {
         const prefix = kind === 'combo' ? '[COMBO]' : '[CIRCUITO]';
         selectExercise(`${prefix} ${name}`, { metricType: 'reps', notes: steps.map((s) => `${s.value} ${s.exercise}`).join(' → ') });
-        showToast(kind === 'combo' && !coach ? 'Combo salvata (in attesa approvazione Coach) ✓' : 'Salvato e caricato in Allena ✓');
+        showToast(!coach ? 'Salvato (in attesa approvazione Coach) ✓' : 'Salvato e caricato in Allena ✓');
       }
     } else {
       showToast('Errore salvataggio');
