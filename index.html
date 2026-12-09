@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="./styles.css?v=25" />
+  <link rel="stylesheet" href="./styles.css?v=26" />
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 </head>
@@ -31,6 +31,9 @@
         <span class="brand-title">CALISTHENICS <span class="accent">TRACKER</span></span>
       </div>
       <p class="muted-text" style="text-align:center;" data-i18n="auth_sub">Calisthenics Performance &amp; Coaching App</p>
+      <div id="authFriendInviteNotice" class="alert-warn hidden" style="border-color:rgba(34,197,94,0.4);background:rgba(34,197,94,0.1);color:#86EFAC;" data-i18n="sp_invite_banner">
+        Sei stato invitato su SW Tracker! Accedi o registrati per aggiungere subito il tuo amico.
+      </div>
 
       <div class="seg-control full-w" id="authModeGroup" style="display:grid;grid-template-columns:1fr 1fr;">
         <button type="button" class="seg-btn active" data-auth-mode="login" data-i18n="auth_login">Accedi</button>
@@ -1458,6 +1461,7 @@
           <button type="button" id="btnOpenEditProfile" class="btn-primary btn-md" data-i18n="fp_edit_btn">Modifica Profilo</button>
           <button type="button" id="btnOpenPrsFromProfile" class="btn-ghost-md" data-i18n="fp_edit_prs_btn">PR &amp; Skill</button>
         </div>
+        <button type="button" id="btnShareProfileCard" class="btn-ghost-md full-w" data-i18n="fp_share_btn">Condividi Profilo</button>
       </div>
 
       <div id="fpStatsRow" class="profile-stats-3"></div>
@@ -1469,6 +1473,23 @@
       <div id="fpFreestyleWrap" class="hidden" style="margin-top:10px;">
         <div class="section-label" data-i18n="fp_freestyle">SKILL FREESTYLE SBLOCCATE</div>
         <div id="fpFreestyleList" class="repeat-chips" style="margin-top:6px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: SHARE PROFILE PNG + INVITE LINK (v26) ==================== -->
+  <div id="shareProfileModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h3 data-i18n="sp_title">Condividi Scheda Atleta</h3>
+        <button type="button" class="icon-btn" data-close-modal="shareProfileModal">✕</button>
+      </div>
+      <div class="story-preview-wrap">
+        <canvas id="shareProfileCanvas" width="1080" height="1920"></canvas>
+      </div>
+      <div class="form-row-2">
+        <button type="button" id="btnShareProfileExport" class="btn-primary btn-lg" data-i18n="sp_share_btn">Condividi PNG + Link</button>
+        <button type="button" id="btnCopyFriendLink" class="btn-ghost-lg" data-i18n="sp_copy_link">Copia Link Amico</button>
       </div>
     </div>
   </div>
@@ -1662,6 +1683,6 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status"></div>
 
-  <script type="module" src="./app.js?v=25"></script>
+  <script type="module" src="./app.js?v=26"></script>
 </body>
 </html>

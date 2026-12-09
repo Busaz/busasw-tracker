@@ -5,6 +5,7 @@ const SUPABASE_URL = 'https://pzzbljlrqkfgnldgqraz.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_LMAD5b8R48r8s6dTW-E4YA_OUyjwC07';
 
 const PREFS_KEY = 'busasw_prefs_v7';
+const PENDING_ADD_FRIEND_KEY = 'busasw_pending_add_friend_v26';
 let sb = null;
 
 // ==================== STATE ====================
@@ -17,6 +18,7 @@ const state = {
   googleSheetUrl: '',
   peopleMap: new Map(),
   pendingCopyWorkout: null,
+  viewingProfileData: null,
   swReg: null,
 
   workouts: [],
@@ -483,6 +485,7 @@ async function loadUserData(silent = false) {
     }
     state.unreadBySender = unreadMap;
     subscribeChatRealtime();
+    await processPendingFriendInvite();
 
     // 4. Workouts, Plans & Coach Feedback for currently viewed user
     await loadViewedUserRecords();
@@ -2906,6 +2909,7 @@ async function openFriendPublicProfile(targetId) {
   const prs = data.prs || {};
   const isSelf = state.user && targetId === state.user.id;
   const name = data.display_name || 'Athlete';
+  state.viewingProfileData = data;
 
   document.getElementById('fpRankBadge').textContent = `${L('pr_level_prefix')} ${computeAthleteRank(prs)}`;
   document.getElementById('fpName').textContent = name;
@@ -2964,6 +2968,266 @@ function openEditProfileModal() {
   document.getElementById('epTrainingStart').value = p.training_start || '';
   document.getElementById('epHideWeight').checked = Boolean(p.hide_weight);
   openModal('editProfileModal');
+}
+
+// ==================== SHARE ATHLETE PROFILE PNG + FRIEND INVITE LINK (v26) ====================
+function getFriendInviteUrl(uid) {
+  const base = `${window.location.origin}${window.location.pathname}`;
+  return `${base}?add_friend=${encodeURIComponent(uid)}`;
+}
+
+async function processPendingFriendInvite() {
+  const targetId = localStorage.getItem(PENDING_ADD_FRIEND_KEY);
+  if (!targetId || !state.user || targetId === state.user.id) {
+    if (targetId === state.user?.id) localStorage.removeItem(PENDING_ADD_FRIEND_KEY);
+    return;
+  }
+  localStorage.removeItem(PENDING_ADD_FRIEND_KEY);
+  const exists = state.friendships.find(
+    (f) =>
+      (f.requester_id === state.user.id && f.addressee_id === targetId) ||
+      (f.addressee_id === state.user.id && f.requester_id === targetId)
+  );
+  if (exists) {
+    switchTab('friends');
+    return;
+  }
+  const { error } = await sb
+    .from('friendships')
+    .insert({ requester_id: state.user.id, addressee_id: targetId, status: 'pending' });
+  if (!error) {
+    const { data } = await sb.from('friendships').select('*');
+    state.friendships = data || [];
+    applyRoleAndProfileUI();
+    switchTab('friends');
+    showToast(L('sp_friend_auto_sent'));
+  }
+}
+
+function loadCorsImage(url) {
+  return new Promise((resolve) => {
+    if (!url) { resolve(null); return; }
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = url;
+  });
+}
+
+async function openShareProfileModal() {
+  const data = state.viewingProfileData;
+  if (!data) return;
+  openModal('shareProfileModal');
+  await renderShareProfileCanvas(data);
+}
+
+async function renderShareProfileCanvas(data) {
+  const canvas = document.getElementById('shareProfileCanvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const W = 1080, H = 1920;
+  ctx.clearRect(0, 0, W, H);
+
+  // 1. Background (OLED + Crimson Top Glow)
+  ctx.fillStyle = '#060606';
+  ctx.fillRect(0, 0, W, H);
+  const rg = ctx.createRadialGradient(W * 0.5, 280, 40, W * 0.5, 280, 820);
+  rg.addColorStop(0, 'rgba(220, 38, 38, 0.24)');
+  rg.addColorStop(1, 'rgba(6, 6, 6, 0)');
+  ctx.fillStyle = rg;
+  ctx.fillRect(0, 0, W, H);
+
+  // 2. Brand Top
+  ctx.fillStyle = '#DC2626';
+  ctx.fillRect(80, 110, 86, 8);
+  ctx.font = '700 40px "Space Grotesk", sans-serif';
+  ctx.fillStyle = '#F4F4F5';
+  ctx.fillText('SW', 80, 174);
+  ctx.fillStyle = '#DC2626';
+  ctx.fillText('TRACKER', 156, 174);
+
+  const prs = data.prs || {};
+  const rank = computeAthleteRank(prs);
+  ctx.font = '700 28px "JetBrains Mono", monospace';
+  ctx.fillStyle = '#FCA5A5';
+  ctx.textAlign = 'right';
+  ctx.fillText(rank, W - 80, 172);
+  ctx.textAlign = 'left';
+
+  // 3. Avatar Circle (Center)
+  const cx = W / 2, cy = 410, r = 145;
+  const avatarImg = await loadCorsImage(data.avatar_url);
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.closePath();
+  ctx.clip();
+  if (avatarImg) {
+    const scale = Math.max((r * 2) / avatarImg.width, (r * 2) / avatarImg.height);
+    const dw = avatarImg.width * scale;
+    const dh = avatarImg.height * scale;
+    ctx.drawImage(avatarImg, cx - dw / 2, cy - dh / 2, dw, dh);
+  } else {
+    ctx.fillStyle = '#18181B';
+    ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+    ctx.font = '700 104px "Space Grotesk", sans-serif';
+    ctx.fillStyle = '#F4F4F5';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(getInitials(data.display_name), cx, cy + 4);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+  }
+  ctx.restore();
+
+  // Crimson Ring around Avatar
+  ctx.beginPath();
+  ctx.arc(cx, cy, r + 4, 0, Math.PI * 2);
+  ctx.lineWidth = 7;
+  ctx.strokeStyle = '#DC2626';
+  ctx.stroke();
+
+  // 4. Athlete Name & Body/Experience Line
+  ctx.textAlign = 'center';
+  ctx.font = '700 66px "Space Grotesk", sans-serif';
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillText(String(data.display_name || 'Athlete').slice(0, 20), cx, 645);
+
+  const metaParts = [];
+  if (data.height_cm) metaParts.push(`${data.height_cm} cm`);
+  if (data.weight_kg !== null && data.weight_kg !== undefined) metaParts.push(`${data.weight_kg} kg`);
+  const dur = formatTrainingDuration(data.training_start);
+  if (dur) metaParts.push(dur);
+  if (metaParts.length > 0) {
+    ctx.font = '600 32px "JetBrains Mono", monospace';
+    ctx.fillStyle = '#A1A1AA';
+    ctx.fillText(metaParts.join('  ·  '), cx, 706);
+  }
+  ctx.textAlign = 'left';
+
+  // 5. KPI Strip (Streak · Workouts · Weighted Pull)
+  const streak = computeStreakFromDates(data.workout_dates || [], data.rest_dates || []);
+  const unit = currentLang() === 'en' ? 'D' : 'G';
+  const kpis = [
+    { lbl: L('fp_streak'), val: `${streak}${unit}`, accent: true },
+    { lbl: L('fp_days'), val: String(data.workout_days || 0), accent: false },
+    { lbl: 'W. PULL-UP', val: prs.w_pull ? `+${prs.w_pull}kg` : '—', accent: false },
+  ];
+  const cardW = 290, gap = 25, startX = (W - (cardW * 3 + gap * 2)) / 2;
+  kpis.forEach((k, idx) => {
+    const x = startX + idx * (cardW + gap);
+    ctx.fillStyle = '#111114';
+    ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(x, 775, cardW, 175, 22);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.font = '700 22px "Plus Jakarta Sans", sans-serif';
+    ctx.fillStyle = '#71717A';
+    ctx.fillText(k.lbl, x + 26, 825);
+    ctx.font = '700 58px "JetBrains Mono", monospace';
+    ctx.fillStyle = k.accent ? '#DC2626' : '#F4F4F5';
+    ctx.fillText(k.val, x + 26, 912);
+  });
+
+  // 6. Unlocked Skills Section
+  const skills = prs.skills || {};
+  const unlockedStatic = FULL_SKILL_PRS.filter((s) => skills[s.key] && skills[s.key].unlocked);
+  const fsCount = countUnlockedFreestyle(prs);
+
+  let y = 1040;
+  ctx.font = '700 26px "Plus Jakarta Sans", sans-serif';
+  ctx.fillStyle = '#DC2626';
+  ctx.fillText(L('sp_canvas_skills'), 80, y);
+  y += 26;
+  ctx.fillStyle = 'rgba(255,255,255,0.12)';
+  ctx.fillRect(80, y, W - 160, 2);
+  y += 66;
+
+  const listToDraw = unlockedStatic.slice(0, 6);
+  if (listToDraw.length === 0 && fsCount === 0) {
+    ctx.font = '500 34px "Plus Jakarta Sans", sans-serif';
+    ctx.fillStyle = '#71717A';
+    ctx.fillText(L('fp_no_static'), 80, y);
+  } else {
+    for (const s of listToDraw) {
+      ctx.font = '700 38px "Space Grotesk", sans-serif';
+      ctx.fillStyle = '#F4F4F5';
+      ctx.fillText(s.label, 80, y);
+      ctx.font = '700 36px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#DC2626';
+      ctx.textAlign = 'right';
+      ctx.fillText(`${skills[s.key].value || '✓'}${s.unit}`, W - 80, y);
+      ctx.textAlign = 'left';
+      y += 74;
+    }
+    if (fsCount > 0) {
+      y += 10;
+      ctx.font = '700 32px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#D8B4FE';
+      ctx.fillText(`FREESTYLE: ${fsCount}/${FREESTYLE_SKILL_PRS.length} ${L('lb_unlocked').toUpperCase()}`, 80, y);
+    }
+  }
+
+  // 7. Invite Footer
+  ctx.fillStyle = 'rgba(220, 38, 38, 0.16)';
+  ctx.strokeStyle = 'rgba(220, 38, 38, 0.45)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(80, H - 200, W - 160, 108, 22);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.font = '700 30px "Space Grotesk", sans-serif';
+  ctx.fillStyle = '#F4F4F5';
+  ctx.fillText(L('sp_canvas_footer'), W / 2, H - 134);
+  ctx.textAlign = 'left';
+}
+
+async function copyFriendInviteLink() {
+  const uid = (state.viewingProfileData && state.viewingProfileData.id) || (state.user && state.user.id);
+  if (!uid) return;
+  const url = getFriendInviteUrl(uid);
+  try {
+    await navigator.clipboard.writeText(url);
+    showToast(L('sp_link_copied'));
+  } catch {
+    showToast(url);
+  }
+}
+
+async function exportShareProfilePng() {
+  const data = state.viewingProfileData;
+  const canvas = document.getElementById('shareProfileCanvas');
+  if (!data || !canvas) return;
+  const uid = data.id || (state.user && state.user.id);
+  const inviteUrl = getFriendInviteUrl(uid);
+
+  canvas.toBlob(async (blob) => {
+    if (!blob) return;
+    const file = new File([blob], `sw-profile-${(data.display_name || 'athlete').replace(/\s+/g, '-').toLowerCase()}.png`, { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({
+          files: [file],
+          title: `${data.display_name} · SW Tracker`,
+          text: `${L('sp_share_text')} ${inviteUrl}`,
+        });
+        return;
+      } catch {}
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = file.name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    await copyFriendInviteLink();
+  }, 'image/png');
 }
 
 // ==================== 1-TO-1 FRIENDS CHAT & REALTIME NOTIFICATIONS (v17/v24) ====================
@@ -3806,6 +4070,9 @@ function initEvents() {
     closeModal('friendProfileModal');
     openPRModal();
   });
+  document.getElementById('btnShareProfileCard').addEventListener('click', openShareProfileModal);
+  document.getElementById('btnShareProfileExport').addEventListener('click', exportShareProfilePng);
+  document.getElementById('btnCopyFriendLink').addEventListener('click', copyFriendInviteLink);
   document.getElementById('epAvatarInput').addEventListener('change', async (e) => {
     const file = e.target.files && e.target.files[0];
     if (!file || !state.user) return;
@@ -4847,6 +5114,19 @@ function initEvents() {
 
 // ==================== BOOTSTRAP ====================
 async function init() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const addFriendId = params.get('add_friend');
+    if (addFriendId && /^[0-9a-f-]{36}$/i.test(addFriendId)) {
+      localStorage.setItem(PENDING_ADD_FRIEND_KEY, addFriendId);
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+    if (localStorage.getItem(PENDING_ADD_FRIEND_KEY)) {
+      const n = document.getElementById('authFriendInviteNotice');
+      if (n) n.classList.remove('hidden');
+    }
+  } catch {}
+
   applyI18nDOM(currentLang());
   state.sleep = Number(state.prefs.sleep) || 4;
   document.getElementById('sleepSlider').value = String(state.sleep);
