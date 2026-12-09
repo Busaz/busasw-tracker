@@ -3249,29 +3249,15 @@ async function renderShareProfileCanvas(data) {
       ctx.fillText(`FREESTYLE: ${fsCount}/${FREESTYLE_SKILL_PRS.length} ${L('lb_unlocked').toUpperCase()}`, 80, y);
     }
   }
-
-  // 8. Invite Footer
-  ctx.fillStyle = 'rgba(220, 38, 38, 0.16)';
-  ctx.strokeStyle = 'rgba(220, 38, 38, 0.45)';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.roundRect(80, H - 190, W - 160, 102, 22);
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.textAlign = 'center';
-  ctx.font = '700 29px "Space Grotesk", sans-serif';
-  ctx.fillStyle = '#F4F4F5';
-  ctx.fillText(L('sp_canvas_footer'), W / 2, H - 128);
-  ctx.textAlign = 'left';
 }
 
 async function copyFriendInviteLink() {
   const uid = (state.viewingProfileData && state.viewingProfileData.id) || (state.user && state.user.id);
   if (!uid) return;
   const url = getFriendInviteUrl(uid);
+  const fullMessage = `${L('sp_share_text')}\n\n${url}`;
   try {
-    await navigator.clipboard.writeText(url);
+    await navigator.clipboard.writeText(fullMessage);
     showToast(L('sp_link_copied'));
   } catch {
     showToast(url);
@@ -3293,7 +3279,7 @@ async function exportShareProfilePng() {
         await navigator.share({
           files: [file],
           title: `${data.display_name} · SW Tracker`,
-          text: `${L('sp_share_text')} ${inviteUrl}`,
+          text: `${L('sp_share_text')}\n\n${inviteUrl}`,
         });
         return;
       } catch {}

@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="./styles.css?v=28" />
+  <link rel="stylesheet" href="./styles.css?v=29" />
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 </head>
@@ -58,7 +58,7 @@
 
         <div id="authInviteWrap" class="hidden">
           <label class="field-label" data-i18n="auth_invite">CODICE INVITO</label>
-          <input type="text" id="authInvite" class="text-input mono" placeholder="es. BUSASW2026" autocomplete="off" />
+          <input type="text" id="authInvite" class="text-input mono" placeholder="Inserisci il codice invito" data-i18n-ph="auth_invite_ph" autocomplete="off" />
           <p class="muted-text" style="margin-top:6px;" data-i18n="auth_invite_note">
             I tuoi allenamenti sono privati; solo il Coach @busa.sw potrà visualizzarli per darti feedback e programmare le tue schede.
           </p>
@@ -1703,6 +1703,6 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status"></div>
 
-  <script type="module" src="./app.js?v=28"></script>
+  <script type="module" src="./app.js?v=29"></script>
 </body>
 </html>
