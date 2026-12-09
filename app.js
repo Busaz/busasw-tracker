@@ -894,6 +894,8 @@ function selectExercise(name, overrides = null) {
   renderPresetStrip();
   renderActiveExerciseHeader();
   renderTodayPlanRunner();
+  const cfBtn = document.getElementById('btnOpenComboFlow');
+  if (cfBtn) cfBtn.classList.toggle('hidden', !findActiveComboForFlow());
 }
 
 function getNextSetNumber(exercise, date) {
@@ -983,6 +985,294 @@ function syncPrepConfigUI() {
   document.querySelectorAll('#fsPrepPills [data-fs-prep]').forEach((p) => {
     p.classList.toggle('active', Number(p.dataset.fsPrep) === sec);
   });
+}
+
+// ==================== COMBO FLOW RUNNER (v37) ====================
+const cf = {
+  active: false,
+  running: false,
+  prepping: false,
+  finished: false,
+  item: null,
+  mode: 'tap', // 'tap' | 'auto'
+  secPerRep: 2,
+  rounds: 1,
+  roundIdx: 0,
+  stepIdx: 0,
+  voice: true,
+  stepEndTs: 0,
+  stepDurationMs: 0,
+  rafId: null,
+  prepTimer: null,
+  bgTimer: null,
+};
+
+function findActiveComboForFlow() {
+  const name = String(state.activeExercise || '').trim();
+  if (!/^\[(COMBO|CIRCUITO)\]\s+/i.test(name)) return null;
+  const clean = name.replace(/^\[(COMBO|CIRCUITO)\]\s+/i, '').trim().toLowerCase();
+  const found = (state.combos || []).find((c) => String(c.name || '').trim().toLowerCase() === clean);
+  if (found && Array.isArray(found.steps) && found.steps.length > 0) return found;
+  const ph = String(document.getElementById('setNotesInput')?.placeholder || '').replace(/^Focus:\s*/i, '');
+  const parts = ph.split(/→|·/).map((s) => s.trim()).filter(Boolean);
+  if (parts.length > 0) {
+    const steps = parts.map((p) => {
+      const mSec = p.match(/^(\d+(?:\.\d+)?)s\s+(.+)$/i);
+      if (mSec) return { value: Number(mSec[1]), metric: 'sec', exercise: mSec[2].trim() };
+      const mMax = p.match(/^MAX\s+(.+)$/i);
+      if (mMax) return { value: 'MAX', metric: 'max', exercise: mMax[1].trim() };
+      const mRep = p.match(/^(\d+(?:\.\d+)?)\s+(.+)$/i);
+      if (mRep) return { value: Number(mRep[1]), metric: 'reps', exercise: mRep[2].trim() };
+      return { value: 1, metric: 'reps', exercise: p };
+    });
+    return { name: name.replace(/^\[(COMBO|CIRCUITO)\]\s+/i, ''), kind: 'combo', steps };
+  }
+  return null;
+}
+
+function speakComboCue(text) {
+  if (!cf.voice || !('speechSynthesis' in window)) return;
+  try {
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = currentLang() === 'en' ? 'en-US' : 'it-IT';
+    u.rate = 1.08;
+    window.speechSynthesis.speak(u);
+  } catch {}
+}
+
+function openComboFlow() {
+  const item = findActiveComboForFlow();
+  if (!item) return;
+  cf.item = item;
+  cf.active = true;
+  cf.rounds = Math.max(1, Number(document.getElementById('repsInput').value) || 1);
+  resetComboFlow();
+  document.body.style.overflow = 'hidden';
+  document.getElementById('comboFlowOverlay').classList.remove('hidden');
+}
+
+function closeComboFlow() {
+  stopComboFlow(false);
+  cf.active = false;
+  document.getElementById('comboFlowOverlay').classList.add('hidden');
+  document.body.style.overflow = '';
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+}
+
+function renderComboFlowUI() {
+  if (!cf.item) return;
+  const ov = document.getElementById('comboFlowOverlay');
+  ov.classList.toggle('running', cf.running);
+  ov.classList.toggle('prepping', cf.prepping);
+
+  document.getElementById('cfTitle').textContent = cf.item.name;
+  document.getElementById('cfRoundBadge').textContent = `ROUND ${Math.min(cf.roundIdx + 1, cf.rounds)} / ${cf.rounds}`;
+
+  const steps = cf.item.steps || [];
+  document.getElementById('cfStepStrip').innerHTML = steps
+    .map((s, idx) => {
+      const cls = cf.finished || idx < cf.stepIdx ? 'done' : idx === cf.stepIdx ? 'active' : '';
+      return `<span class="cf-step-pill ${cls}">${idx + 1}. ${escapeHtml(formatComboStep(s))}</span>`;
+    })
+    .join('');
+
+  document.getElementById('cfPrepStage').classList.toggle('hidden', !cf.prepping);
+  document.getElementById('cfMainStage').classList.toggle('hidden', cf.prepping);
+
+  document.querySelectorAll('#cfModeGroup [data-cf-mode]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.cfMode === cf.mode);
+  });
+  document.getElementById('cfAutoSecWrap').classList.toggle('hidden', cf.mode !== 'auto');
+  document.getElementById('cfSecPerRepVal').textContent = `${cf.secPerRep}s`;
+  document.getElementById('cfRoundsVal').textContent = String(cf.rounds);
+  document.getElementById('chkCfVoice').checked = cf.voice;
+
+  const btnStart = document.getElementById('btnCfStartStop');
+  if (cf.finished) {
+    btnStart.textContent = currentLang() === 'en' ? '↻ RUN AGAIN' : '↻ RIPETI COMBO';
+    document.getElementById('cfStepBadge').textContent = currentLang() === 'en' ? 'COMPLETED ✓' : 'COMPLETATA ✓';
+    document.getElementById('cfExName').textContent = cf.item.name;
+    document.getElementById('cfBigMetric').textContent = `${cf.rounds} ${cf.rounds === 1 ? 'ROUND' : 'ROUNDS'}`;
+    document.getElementById('cfProgressWrap').classList.add('hidden');
+    document.getElementById('cfTapHint').classList.add('hidden');
+    document.getElementById('cfNextPreview').textContent = currentLang() === 'en' ? 'Tap ✓ Save Set below!' : 'Premi ✓ Salva Serie qui sotto!';
+    return;
+  }
+
+  btnStart.textContent = cf.running || cf.prepping ? '■ STOP' : (currentLang() === 'en' ? '▶ START COMBO' : '▶ AVVIA COMBO');
+
+  const cur = steps[cf.stepIdx];
+  if (!cur) return;
+  const kindLbl = cur.metric === 'sec' ? 'HOLD' : cur.metric === 'max' ? 'MAX' : 'REPS';
+  document.getElementById('cfStepBadge').textContent = `STEP ${cf.stepIdx + 1} / ${steps.length} · ${kindLbl}`;
+  document.getElementById('cfExName').textContent = cur.exercise;
+
+  const isTimed = cur.metric === 'sec' || (cf.mode === 'auto' && cur.metric !== 'max');
+  const progWrap = document.getElementById('cfProgressWrap');
+  const tapHint = document.getElementById('cfTapHint');
+
+  if (!cf.running) {
+    document.getElementById('cfBigMetric').textContent = cur.metric === 'sec' ? `${Number(cur.value).toFixed(1)}s` : cur.metric === 'max' ? 'MAX' : `${cur.value} REP`;
+    progWrap.classList.add('hidden');
+    tapHint.classList.add('hidden');
+  } else if (isTimed) {
+    const remMs = Math.max(0, cf.stepEndTs - Date.now());
+    document.getElementById('cfBigMetric').textContent = `${(remMs / 1000).toFixed(1)}s`;
+    progWrap.classList.remove('hidden');
+    const pct = cf.stepDurationMs > 0 ? Math.max(0, Math.min(100, (remMs / cf.stepDurationMs) * 100)) : 0;
+    document.getElementById('cfProgressFill').style.width = `${pct}%`;
+    tapHint.classList.add('hidden');
+  } else {
+    document.getElementById('cfBigMetric').textContent = cur.metric === 'max' ? 'MAX' : `${cur.value} REP`;
+    progWrap.classList.add('hidden');
+    tapHint.classList.remove('hidden');
+  }
+
+  let nextText = '';
+  if (cf.stepIdx + 1 < steps.length) {
+    nextText = `NEXT → ${formatComboStep(steps[cf.stepIdx + 1])}`;
+  } else if (cf.roundIdx + 1 < cf.rounds) {
+    nextText = `NEXT → Round ${cf.roundIdx + 2}/${cf.rounds} (${formatComboStep(steps[0])})`;
+  } else {
+    nextText = currentLang() === 'en' ? 'LAST STEP ✓' : 'ULTIMO STEP ✓';
+  }
+  document.getElementById('cfNextPreview').textContent = nextText;
+}
+
+function tickComboFlow() {
+  if (!cf.running || !cf.stepEndTs) return;
+  const rem = cf.stepEndTs - Date.now();
+  if (rem <= 0) {
+    const cur = cf.item.steps[cf.stepIdx];
+    playBeep(cur && cur.metric === 'sec' ? 1046 : 880, 0.14, cur && cur.metric === 'sec' ? 2 : 1);
+    advanceComboFlowStep();
+    return;
+  }
+  renderComboFlowUI();
+  cf.rafId = requestAnimationFrame(tickComboFlow);
+}
+
+function runComboFlowStep() {
+  if (!cf.item || !cf.running) return;
+  cancelAnimationFrame(cf.rafId);
+  clearInterval(cf.bgTimer);
+  const step = cf.item.steps[cf.stepIdx];
+  if (!step) { finishComboFlow(); return; }
+
+  const secWord = currentLang() === 'en' ? 'seconds' : 'secondi';
+  if (step.metric === 'sec') speakComboCue(`${step.exercise}, ${step.value} ${secWord}`);
+  else if (step.metric === 'max') speakComboCue(`${step.exercise}, max`);
+  else speakComboCue(`${step.exercise}, ${step.value} rep`);
+
+  playBeep(1120, 0.12, 1);
+
+  const isTimed = step.metric === 'sec' || (cf.mode === 'auto' && step.metric !== 'max');
+  if (isTimed) {
+    const durMs = step.metric === 'sec' ? Math.max(500, Number(step.value) * 1000) : Math.max(1000, (Number(step.value) || 1) * cf.secPerRep * 1000);
+    cf.stepDurationMs = durMs;
+    cf.stepEndTs = Date.now() + durMs;
+    renderComboFlowUI();
+    cf.rafId = requestAnimationFrame(tickComboFlow);
+    cf.bgTimer = setInterval(() => {
+      if (cf.running && cf.stepEndTs && Date.now() >= cf.stepEndTs) tickComboFlow();
+    }, 150);
+  } else {
+    cf.stepEndTs = 0;
+    cf.stepDurationMs = 0;
+    renderComboFlowUI();
+  }
+}
+
+function advanceComboFlowStep() {
+  cancelAnimationFrame(cf.rafId);
+  clearInterval(cf.bgTimer);
+  cf.stepIdx++;
+  if (cf.stepIdx >= (cf.item.steps || []).length) {
+    cf.stepIdx = 0;
+    cf.roundIdx++;
+    if (cf.roundIdx >= cf.rounds) {
+      finishComboFlow();
+      return;
+    }
+  }
+  runComboFlowStep();
+}
+
+function finishComboFlow() {
+  stopComboFlow(false);
+  cf.finished = true;
+  playBeep(1180, 0.14, 3);
+  speakComboCue(currentLang() === 'en' ? 'Combo complete!' : 'Combo completata!');
+  renderComboFlowUI();
+}
+
+function stopComboFlow(resetPos = false) {
+  clearInterval(cf.prepTimer);
+  clearInterval(cf.bgTimer);
+  cancelAnimationFrame(cf.rafId);
+  cf.prepping = false;
+  cf.running = false;
+  cf.stepEndTs = 0;
+  stopBgAudioKeepAlive();
+  releaseIsoWakeLock();
+  if (resetPos) {
+    cf.finished = false;
+    cf.roundIdx = 0;
+    cf.stepIdx = 0;
+  }
+  renderComboFlowUI();
+}
+
+function resetComboFlow() {
+  stopComboFlow(true);
+}
+
+function toggleComboFlow() {
+  if (cf.running || cf.prepping) {
+    stopComboFlow(false);
+    return;
+  }
+  if (cf.finished) resetComboFlow();
+  unlockAudio();
+  if (cf.voice && 'speechSynthesis' in window) {
+    try { window.speechSynthesis.speak(new SpeechSynthesisUtterance('')); } catch {}
+  }
+  requestIsoWakeLock();
+  startBgAudioKeepAlive();
+
+  const prepSec = getPrepSeconds();
+  if (prepSec > 0 && cf.roundIdx === 0 && cf.stepIdx === 0) {
+    cf.prepping = true;
+    let count = prepSec;
+    const numEl = document.getElementById('cfPrepBigNum');
+    const first = cf.item.steps[0];
+    document.getElementById('cfPrepFirstHint').textContent = first ? `1. ${formatComboStep(first)}` : '';
+    if (numEl) numEl.textContent = String(count);
+    renderComboFlowUI();
+    playBeep(660, 0.08, 1);
+    cf.prepTimer = setInterval(() => {
+      count--;
+      if (count > 0) {
+        if (numEl) numEl.textContent = String(count);
+        playBeep(660, 0.08, 1);
+      } else {
+        clearInterval(cf.prepTimer);
+        cf.prepping = false;
+        cf.running = true;
+        runComboFlowStep();
+      }
+    }, 1000);
+  } else {
+    cf.running = true;
+    runComboFlowStep();
+  }
+}
+
+async function saveFromComboFlow() {
+  document.getElementById('repsInput').value = String(cf.rounds);
+  closeComboFlow();
+  await saveCurrentSet();
 }
 
 function openFullscreenTimer(mode) {
@@ -5041,6 +5331,36 @@ function initEvents() {
     state.restRemainingSec += 30;
     state.restEndTs += 30000;
     updateRestUI();
+  });
+
+  // Combo Flow Runner (v37)
+  document.getElementById('btnOpenComboFlow').addEventListener('click', openComboFlow);
+  document.getElementById('btnCloseComboFlow').addEventListener('click', closeComboFlow);
+  document.getElementById('btnCfStartStop').addEventListener('click', toggleComboFlow);
+  document.getElementById('btnCfReset').addEventListener('click', resetComboFlow);
+  document.getElementById('btnCfSaveSet').addEventListener('click', saveFromComboFlow);
+  document.getElementById('cfTapStage').addEventListener('click', () => {
+    if (!cf.running || cf.prepping) return;
+    const step = cf.item && cf.item.steps[cf.stepIdx];
+    if (!step) return;
+    if (cf.mode === 'tap' || step.metric === 'max' || step.metric !== 'sec') {
+      playBeep(880, 0.09, 1);
+      advanceComboFlowStep();
+    }
+  });
+  document.getElementById('cfModeGroup').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-cf-mode]');
+    if (!b) return;
+    cf.mode = b.dataset.cfMode === 'auto' ? 'auto' : 'tap';
+    renderComboFlowUI();
+  });
+  document.getElementById('btnCfSecMinus').addEventListener('click', () => { cf.secPerRep = Math.max(1, cf.secPerRep - 1); renderComboFlowUI(); });
+  document.getElementById('btnCfSecPlus').addEventListener('click', () => { cf.secPerRep = Math.min(10, cf.secPerRep + 1); renderComboFlowUI(); });
+  document.getElementById('btnCfRoundMinus').addEventListener('click', () => { cf.rounds = Math.max(1, cf.rounds - 1); renderComboFlowUI(); });
+  document.getElementById('btnCfRoundPlus').addEventListener('click', () => { cf.rounds = Math.min(20, cf.rounds + 1); renderComboFlowUI(); });
+  document.getElementById('chkCfVoice').addEventListener('change', (e) => {
+    cf.voice = e.target.checked;
+    if (!cf.voice && 'speechSynthesis' in window) window.speechSynthesis.cancel();
   });
 
   document.getElementById('btnIsoFullscreen').addEventListener('click', () => openFullscreenTimer('iso'));

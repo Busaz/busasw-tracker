@@ -1615,6 +1615,72 @@ select.text-input {
 .fs-controls { display: flex; flex-direction: column; gap: 12px; max-width: 480px; width: 100%; margin: 0 auto; }
 .fs-btn-big { height: 66px; font-size: 18px; border-radius: 16px; letter-spacing: 0.04em; }
 
+/* Combo Flow Runner (v37) */
+.cf-step-strip {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin: 6px auto 0;
+  max-width: 520px;
+}
+.cf-step-pill {
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  border: 1px solid var(--hairline);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-2);
+  transition: all 0.2s ease;
+}
+.cf-step-pill.done {
+  border-color: rgba(34, 197, 94, 0.4);
+  background: rgba(34, 197, 94, 0.14);
+  color: #86EFAC;
+}
+.cf-step-pill.active {
+  border-color: rgba(220, 38, 38, 0.7);
+  background: rgba(220, 38, 38, 0.22);
+  color: #FFFFFF;
+  transform: scale(1.05);
+}
+.cf-stage { cursor: pointer; user-select: none; }
+.cf-ex-name {
+  font-family: var(--font-display);
+  font-size: clamp(24px, 6.5vw, 38px);
+  font-weight: 700;
+  color: var(--text);
+  text-align: center;
+  line-height: 1.15;
+}
+.cf-tap-hint {
+  font-size: 12px;
+  font-weight: 700;
+  color: #FCA5A5;
+  text-align: center;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(220, 38, 38, 0.14);
+  border: 1px solid rgba(220, 38, 38, 0.35);
+  animation: fsPop 0.25s ease-out;
+}
+.cf-next-preview {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-2);
+  text-align: center;
+}
+.cf-config-box { max-height: 200px; }
+.cf-config-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cf-mini-ctl { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; }
+
 .auth-screen {
   min-height: 100dvh;
   display: flex;

@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="./styles.css?v=36" />
+  <link rel="stylesheet" href="./styles.css?v=37" />
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 </head>
@@ -307,6 +307,9 @@
                 <button type="button" class="pill" data-rep="8">8</button>
                 <button type="button" class="pill" data-rep="10">10</button>
               </div>
+              <button type="button" id="btnOpenComboFlow" class="btn-ghost-md full-w hidden" style="border-color:rgba(220,38,38,0.45);color:#FCA5A5;" data-i18n="cf_open_btn">
+                ⚡ AVVIA COMBO FLOW (GUIDATO)
+              </button>
               <button type="button" id="btnRepsSave" class="btn-primary btn-lg full-w" data-i18n="reps_save_btn">
                 +1 SERIE (SALVA &amp; RECUPERO)
               </button>
@@ -1277,6 +1280,74 @@
     </div>
   </div>
 
+  <!-- ==================== FULLSCREEN COMBO FLOW RUNNER (v37) ==================== -->
+  <div id="comboFlowOverlay" class="fs-timer hidden" role="dialog" aria-modal="true">
+    <div class="fs-top">
+      <div>
+        <span id="cfRoundBadge" class="badge-sa mono">ROUND 1 / 1</span>
+        <div id="cfTitle" class="fs-title">Combo Flow</div>
+      </div>
+      <button type="button" id="btnCloseComboFlow" class="icon-btn fs-close">✕</button>
+    </div>
+
+    <div id="cfStepStrip" class="cf-step-strip"></div>
+
+    <div id="cfTapStage" class="fs-center cf-stage">
+      <div id="cfPrepStage" class="fs-prep-stage hidden">
+        <span class="fs-prep-kicker" data-i18n="fs_get_ready">PREPARA</span>
+        <div id="cfPrepBigNum" class="fs-prep-big mono">3</div>
+        <div id="cfPrepFirstHint" class="cf-next-preview"></div>
+      </div>
+
+      <div id="cfMainStage" class="fs-main-stage">
+        <span id="cfStepBadge" class="fs-live-pill">STEP 1 / 2 · REPS</span>
+        <div id="cfExName" class="cf-ex-name">Planche Press</div>
+        <div id="cfBigMetric" class="fs-time mono">1 REP</div>
+        <div id="cfProgressWrap" class="fs-progress-wrap hidden">
+          <div id="cfProgressFill" class="fs-progress-fill"></div>
+        </div>
+        <div id="cfTapHint" class="cf-tap-hint hidden" data-i18n="cf_tap_hint">👆 TOCCA OVUNQUE A FINE REP PER PASSARE ALLO STEP SUCCESSIVO</div>
+        <div id="cfNextPreview" class="cf-next-preview"></div>
+      </div>
+    </div>
+
+    <div class="fs-controls">
+      <div id="cfConfigBox" class="fs-prep-config cf-config-box">
+        <div class="fs-prep-config-top">
+          <span class="field-label" data-i18n="cf_mode_lbl">AVANZAMENTO REPS</span>
+          <div class="iso-cue-modes" id="cfModeGroup">
+            <button type="button" class="pill active" data-cf-mode="tap" data-i18n="cf_mode_tap">Tap Ovunque</button>
+            <button type="button" class="pill" data-cf-mode="auto" data-i18n="cf_mode_auto">Auto</button>
+          </div>
+        </div>
+        <div class="cf-config-row">
+          <div id="cfAutoSecWrap" class="cf-mini-ctl hidden">
+            <span class="muted-text" data-i18n="cf_sec_per_rep">Sec/rep:</span>
+            <button type="button" class="chip-sm" id="btnCfSecMinus">−1</button>
+            <span id="cfSecPerRepVal" class="mono" style="font-weight:700;">2s</span>
+            <button type="button" class="chip-sm" id="btnCfSecPlus">+1</button>
+          </div>
+          <div class="cf-mini-ctl">
+            <span class="muted-text" data-i18n="cf_rounds_lbl">Ripetizioni:</span>
+            <button type="button" class="chip-sm" id="btnCfRoundMinus">−</button>
+            <span id="cfRoundsVal" class="mono" style="font-weight:700;">1</span>
+            <button type="button" class="chip-sm" id="btnCfRoundPlus">+</button>
+          </div>
+          <label class="toggle-inline">
+            <input type="checkbox" id="chkCfVoice" checked />
+            <span data-i18n="cf_voice_lbl">🔊 Voce</span>
+          </label>
+        </div>
+      </div>
+
+      <button type="button" id="btnCfStartStop" class="btn-primary fs-btn-big">▶ AVVIA COMBO</button>
+      <div class="form-row-2">
+        <button type="button" id="btnCfReset" class="btn-ghost-lg">Reset</button>
+        <button type="button" id="btnCfSaveSet" class="btn-save btn-lg" data-i18n="fs_save_set">✓ SALVA SERIE</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== MODAL: PERSONAL PRs PROFILE (3 CATEGORIES + FREESTYLE) ==================== -->
   <div id="prModal" class="modal hidden" role="dialog" aria-modal="true">
     <div class="modal-sheet">
@@ -1732,6 +1803,6 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status"></div>
 
-  <script type="module" src="./app.js?v=36"></script>
+  <script type="module" src="./app.js?v=37"></script>
 </body>
 </html>
