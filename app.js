@@ -227,21 +227,60 @@ function isStrictFullFrontLever(w) {
 }
 
 let audioCtx = null;
-function playBeep(freq = 880, duration = 0.12, count = 1) {
+let audioUnlocked = false;
+
+function ensureAudioSession() {
   try {
+    if (navigator.audioSession && navigator.audioSession.type !== 'playback') {
+      navigator.audioSession.type = 'playback';
+    }
+  } catch {}
+}
+
+function unlockAudio() {
+  try {
+    ensureAudioSession();
     const AudioCtor = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtor) return;
+    if (!AudioCtor) return null;
     if (!audioCtx) audioCtx = new AudioCtor();
-    if (audioCtx.state === 'suspended') audioCtx.resume();
+    if (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted') {
+      audioCtx.resume().catch(() => {});
+    }
+    if (!audioUnlocked) {
+      const buf = audioCtx.createBuffer(1, 1, 22050);
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      src.connect(audioCtx.destination);
+      src.start(0);
+      audioUnlocked = true;
+    }
+    return audioCtx;
+  } catch {
+    return null;
+  }
+}
+
+['pointerdown', 'touchstart', 'click'].forEach((evt) => {
+  window.addEventListener(evt, unlockAudio, { passive: true, once: true });
+});
+
+async function playBeep(freq = 880, duration = 0.12, count = 1) {
+  try {
+    const ctx = unlockAudio();
+    if (!ctx) return;
+    if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
+      await ctx.resume();
+    }
     for (let i = 0; i < count; i++) {
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = 'sine';
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
       osc.frequency.value = freq;
-      gain.gain.value = 0.14;
+      const t = ctx.currentTime + i * (duration + 0.08);
+      gain.gain.setValueAtTime(0.28, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + duration);
       osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      const t = audioCtx.currentTime + i * (duration + 0.08);
+      gain.connect(ctx.destination);
       osc.start(t);
       osc.stop(t + duration);
     }
