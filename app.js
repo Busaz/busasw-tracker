@@ -1032,13 +1032,46 @@ function findActiveComboForFlow() {
   return null;
 }
 
+let cachedVoices = [];
+function refreshTtsVoices() {
+  try {
+    if ('speechSynthesis' in window) cachedVoices = window.speechSynthesis.getVoices() || [];
+  } catch {}
+}
+if ('speechSynthesis' in window) {
+  refreshTtsVoices();
+  window.speechSynthesis.addEventListener?.('voiceschanged', refreshTtsVoices);
+}
+
+function pickBestVoice(langCode) {
+  if (!cachedVoices.length) refreshTtsVoices();
+  const short = langCode.slice(0, 2).toLowerCase();
+  const pool = cachedVoices.filter((v) => (v.lang || '').toLowerCase().startsWith(short));
+  if (!pool.length) return null;
+  const score = (v) => {
+    const n = `${v.name || ''} ${v.voiceURI || ''}`.toLowerCase();
+    let s = 0;
+    if (/premium|enhanced|natural|neural|online/.test(n)) s += 50;
+    if (/siri|federica|luca|paola|google|microsoft|ava|samantha/.test(n)) s += 25;
+    if (/compact|eloquence|espeak|fred|albert|bad|bells|boing|bubbles|cellos|deranged|good|hysterical|junior|kathy|organ|princess|ralph|trinoids|whisper|zarvox/.test(n)) s -= 60;
+    if (!v.localService) s += 15;
+    if ((v.lang || '').toLowerCase() === langCode.toLowerCase()) s += 10;
+    return s;
+  };
+  return [...pool].sort((a, b) => score(b) - score(a))[0];
+}
+
 function speakComboCue(text) {
   if (!cf.voice || !('speechSynthesis' in window)) return;
   try {
     window.speechSynthesis.cancel();
+    const langCode = currentLang() === 'en' ? 'en-US' : 'it-IT';
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = currentLang() === 'en' ? 'en-US' : 'it-IT';
-    u.rate = 1.08;
+    u.lang = langCode;
+    const best = pickBestVoice(langCode);
+    if (best) u.voice = best;
+    u.rate = 1.0;
+    u.pitch = 1.0;
     window.speechSynthesis.speak(u);
   } catch {}
 }
