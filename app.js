@@ -823,7 +823,8 @@ function selectExercise(name, overrides = null) {
   state.activeExercise = name;
   const meta = inferExerciseMeta(name);
   state.activeExerciseType = meta.type;
-  setMetricType((overrides && overrides.metricType) || meta.metric);
+  const reqMetric = overrides && overrides.metricType;
+  setMetricType(reqMetric === 'sec' || reqMetric === 'reps' ? reqMetric : meta.metric);
 
   const restVal = (overrides && overrides.restSec) || meta.rest;
   const restSel = document.getElementById('restPresetSelect');
@@ -837,7 +838,9 @@ function selectExercise(name, overrides = null) {
   }
 
   document.getElementById('setNotesInput').placeholder =
-    overrides && overrides.notes ? `Focus: ${overrides.notes}` : 'Note rapide / sensazioni / clip ok...';
+    reqMetric === 'max'
+      ? (overrides && overrides.notes ? `MAX · ${overrides.notes}` : 'MAX — segna sec o reps effettive a fine serie')
+      : (overrides && overrides.notes ? `Focus: ${overrides.notes}` : 'Note rapide / sensazioni / clip ok...');
 
   renderPresetStrip();
   renderActiveExerciseHeader();
@@ -1575,6 +1578,18 @@ function computeStreakStats(workoutsArr = state.workouts, plansArr = state.plans
   return { current, best, monthWorkouts, monthRest };
 }
 
+function formatPlanTargetVal(metricType, targetValue, short = false) {
+  if (metricType === 'max') return 'MAX';
+  if (metricType === 'sec') return `${targetValue || '—'}s`;
+  return `${targetValue || '—'}${short ? 'r' : ' reps'}`;
+}
+
+function formatComboStep(s) {
+  if (!s) return '';
+  if (s.metric === 'max') return `MAX ${s.exercise}`;
+  return `${s.value}${s.metric === 'sec' ? 's' : ''} ${s.exercise}`;
+}
+
 function renderTodayPlanRunner() {
   const card = document.getElementById('todayPlanCard');
   const listEl = document.getElementById('todayPlanList');
@@ -1615,7 +1630,7 @@ function renderTodayPlanRunner() {
       totalDoneSets += Math.min(doneCount, target);
       const isDone = doneCount >= target;
       const isActive = it.exercise.toLowerCase() === state.activeExercise.toLowerCase();
-      const targetStr = [it.targetValue ? `${it.targetValue}${it.metricType === 'sec' ? 's' : ' reps'}` : '', it.load, it.restSec ? `Rec ${formatSecClock(it.restSec)}` : ''].filter(Boolean).join(' · ');
+      const targetStr = [it.metricType === 'max' || it.targetValue ? formatPlanTargetVal(it.metricType, it.targetValue, false) : '', it.load, it.restSec ? `Rec ${formatSecClock(it.restSec)}` : ''].filter(Boolean).join(' · ');
       return `<button type="button" class="plan-runner-item ${isActive ? 'active' : ''} ${isDone ? 'done' : ''}" data-run-plan-id="${escapeHtml(it.id)}">
         <div class="plan-item-main">
           <span class="plan-item-title">${escapeHtml(it.exercise)}</span>
@@ -1715,7 +1730,7 @@ function renderDayDetailModal() {
     } else {
       listEl.innerHTML = items
         .map((it, idx) => {
-          const meta = [`${it.targetSets} × ${it.targetValue || '—'}${it.metricType === 'sec' ? 's' : ' reps'}`, it.load, `Rec ${formatSecClock(it.restSec || 180)}`].filter(Boolean).join(' · ');
+          const meta = [`${it.targetSets} × ${formatPlanTargetVal(it.metricType, it.targetValue, false)}`, it.load, `Rec ${formatSecClock(it.restSec || 180)}`].filter(Boolean).join(' · ');
           return `<div class="plan-item-card">
             <div class="plan-item-main">
               <span class="plan-item-title"><span class="accent mono">${idx + 1}.</span> ${escapeHtml(it.exercise)} ${it.assignedByCoach ? '<span class="badge-sa">COACH</span>' : ''}</span>
@@ -1894,7 +1909,7 @@ function renderPlannerTab() {
       const title = rows[0].sessionName || `Sessione ${rows[0].sessionType || 'SA'}`;
       const rowsHtml = rows
         .map((r, i) => {
-          const val = `${r.targetSets}×${r.targetValue || '—'}${r.metricType === 'sec' ? 's' : 'r'}`;
+          const val = `${r.targetSets}×${formatPlanTargetVal(r.metricType, r.targetValue, true)}`;
           const extra = r.load ? ` · ${r.load}` : '';
           return `<div class="up-plan-row">
             <span class="up-plan-ex"><span class="accent mono">${i + 1}.</span> ${escapeHtml(r.exercise)}</span>
@@ -1999,7 +2014,19 @@ function openPlanItemEditor(itemId = null) {
     document.getElementById('planMetricType').value = 'sec';
     document.getElementById('planRest').value = '180';
   }
+  syncPlanTargetField();
   openModal('planItemModal');
+}
+
+function syncPlanTargetField() {
+  const m = document.getElementById('planMetricType');
+  const v = document.getElementById('planTargetVal');
+  if (!m || !v) return;
+  const isMax = m.value === 'max';
+  v.readOnly = isMax;
+  v.style.opacity = isMax ? '0.65' : '';
+  if (isMax) v.value = 'MAX';
+  else if (v.value.trim().toUpperCase() === 'MAX') v.value = '';
 }
 
 async function movePlanItem(id, delta) {
@@ -2078,7 +2105,7 @@ async function openCoachPanel() {
       .map((cb) => {
         const author = state.allProfiles.find((p) => p.id === cb.created_by)?.display_name || 'Atleta';
         const isCirc = cb.kind === 'circuit';
-        const stepsTxt = (cb.steps || []).map((s) => `${s.value}${s.metric === 'sec' ? 's' : ''} ${s.exercise}`).join(isCirc ? ' · ' : ' → ');
+        const stepsTxt = (cb.steps || []).map(formatComboStep).join(isCirc ? ' · ' : ' → ');
         return `<div class="pending-ex-card">
           <div>
             <span class="badge-sa">${isCirc ? 'CIRCUITO' : 'COMBO'}</span> <strong>${escapeHtml(cb.name)}</strong>
@@ -2249,12 +2276,14 @@ function addComboStepRow(exName = '', val = 2, metric = 'reps') {
   const row = document.createElement('div');
   row.className = 'combo-step-row';
   const ph = currentLang() === 'en' ? 'Skill (e.g. 360, Full Planche...)' : 'Esercizio (es. 360, Full Planche...)';
+  const isMax = metric === 'max';
   row.innerHTML = `
     <input type="text" list="allExercisesDatalist" class="text-input cs-ex" placeholder="${ph}" value="${escapeHtml(exName)}" required />
-    <input type="number" step="0.5" min="1" class="text-input mono cs-val" value="${escapeHtml(val)}" required />
+    <input type="number" step="0.5" min="1" class="text-input mono cs-val" value="${isMax ? '' : escapeHtml(val)}" placeholder="${isMax ? 'MAX' : ''}" ${isMax ? 'disabled' : 'required'} />
     <select class="text-input cs-metric">
       <option value="reps" ${metric === 'reps' ? 'selected' : ''}>reps</option>
       <option value="sec" ${metric === 'sec' ? 'selected' : ''}>sec</option>
+      <option value="max" ${isMax ? 'selected' : ''}>MAX</option>
     </select>
     <button type="button" class="plan-act-btn cs-del" title="Remove">✕</button>
   `;
@@ -2264,7 +2293,7 @@ function addComboStepRow(exName = '', val = 2, metric = 'reps') {
 async function addComboToCurrentPlan(item, reps = 1) {
   const prefix = item.kind === 'combo' ? '[COMBO]' : '[CIRCUITO]';
   const stepsTxt = (item.steps || [])
-    .map((s) => `${s.value}${s.metric === 'sec' ? 's' : ''} ${s.exercise}`)
+    .map(formatComboStep)
     .join(item.kind === 'combo' ? ' → ' : ' · ');
   const count = Math.max(1, Number(reps) || 1);
   const targetUserId = state.viewingUserId || state.user.id;
@@ -2326,7 +2355,7 @@ function renderComboModal() {
   const btnLabel = isPlanTarget ? L('combo_use_plan') : L('combo_use_workout');
   listEl.innerHTML = items
     .map((c) => {
-      const stepsStr = (c.steps || []).map((s) => `${s.value}${s.metric === 'sec' ? 's' : ''} ${s.exercise}`).join(tab === 'combo' ? ' → ' : ' · ');
+      const stepsStr = (c.steps || []).map(formatComboStep).join(tab === 'combo' ? ' → ' : ' · ');
       const extra = tab === 'circuit' ? ` · ${c.rounds || 1} rounds · Rec ${c.rest_between_sec || 0}s` : '';
       const badge = c.is_global ? '<span class="badge-sa">GLOBAL</span>' : c.status === 'pending' ? '<span class="status-badge status-wip">PENDING</span>' : '<span class="badge-set">PRIVATE</span>';
       const canDelete = Boolean(state.user && (c.created_by === state.user.id || isCoach()));
@@ -2947,9 +2976,9 @@ async function openFriendPublicProfile(targetId) {
     <div class="card kpi-card"><span class="kpi-label">${escapeHtml(L('fp_last'))}</span><span class="kpi-val mono" style="font-size:16px;">${escapeHtml(lastShort)}</span></div>
   `;
   document.getElementById('fpWeightedGrid').innerHTML = `
-    <div class="f-stat"><span class="f-platform">Muscle-Up</span><span class="f-num mono">${prs.bw_mu || '—'}r</span><span class="f-delta">${prs.w_mu ? '+' + prs.w_mu + 'kg' : '—'}</span></div>
-    <div class="f-stat"><span class="f-platform">Pull-Up</span><span class="f-num mono">${prs.bw_pull || '—'}r</span><span class="f-delta">${prs.w_pull ? '+' + prs.w_pull + 'kg' : '—'}</span></div>
-    <div class="f-stat"><span class="f-platform">Dip</span><span class="f-num mono">${prs.bw_dip || '—'}r</span><span class="f-delta">${prs.w_dip ? '+' + prs.w_dip + 'kg' : '—'}</span></div>
+    <div class="f-stat"><span class="f-platform">Muscle-Up</span><span class="f-bw mono">BW: ${prs.bw_mu ? prs.bw_mu + ' rep' : '—'}</span><span class="f-delta mono">1RM: ${prs.w_mu ? '+' + prs.w_mu + ' kg' : '—'}</span></div>
+    <div class="f-stat"><span class="f-platform">Pull-Up</span><span class="f-bw mono">BW: ${prs.bw_pull ? prs.bw_pull + ' rep' : '—'}</span><span class="f-delta mono">1RM: ${prs.w_pull ? '+' + prs.w_pull + ' kg' : '—'}</span></div>
+    <div class="f-stat"><span class="f-platform">Dip</span><span class="f-bw mono">BW: ${prs.bw_dip ? prs.bw_dip + ' rep' : '—'}</span><span class="f-delta mono">1RM: ${prs.w_dip ? '+' + prs.w_dip + ' kg' : '—'}</span></div>
   `;
   const skills = prs.skills || {};
   const unlocked = FULL_SKILL_PRS.filter((s) => skills[s.key] && skills[s.key].unlocked);
@@ -3044,7 +3073,10 @@ async function openShareProfileModal() {
     streetChips.innerHTML = availStreet
       .map((s) => {
         const active = state.spSelectedStreet.has(s.key) ? 'active' : '';
-        return `<button type="button" class="pill ${active}" data-sp-street="${s.key}">${escapeHtml(s.label.replace(' (1RM)', '').replace(' (Max Reps)', ''))}: ${s.prefix}${prs[s.key]}${s.unit}</button>`;
+        const baseName = s.label.replace('Weighted ', '').replace('Bodyweight ', '').replace(' (1RM)', '').replace(' (Max Reps)', '');
+        const tag = s.key.startsWith('w_') ? '1RM' : 'BW';
+        const valStr = s.key.startsWith('w_') ? `+${prs[s.key]} kg` : `${prs[s.key]} rep`;
+        return `<button type="button" class="pill ${active}" data-sp-street="${s.key}">${escapeHtml(baseName)} (${tag}): ${valStr}</button>`;
       })
       .join('');
   } else {
@@ -3213,14 +3245,15 @@ async function renderShareProfileCanvas(data) {
     y += 52;
 
     for (const s of chosenStreet.slice(0, 4)) {
-      const cleanLabel = s.label.replace(' (1RM)', '').replace(' (Max Reps)', '');
+      const baseName = s.label.replace('Weighted ', '').replace('Bodyweight ', '').replace(' (1RM)', '').replace(' (Max Reps)', '');
+      const valStr = s.key.startsWith('w_') ? `1RM: +${prs[s.key]} kg` : `BW: ${prs[s.key]} rep`;
       ctx.font = '700 34px "Space Grotesk", sans-serif';
       ctx.fillStyle = '#F4F4F5';
-      ctx.fillText(cleanLabel, 80, y);
+      ctx.fillText(baseName, 80, y);
       ctx.font = '700 34px "JetBrains Mono", monospace';
-      ctx.fillStyle = '#FFFFFF';
+      ctx.fillStyle = s.key.startsWith('w_') ? '#22C55E' : '#FFFFFF';
       ctx.textAlign = 'right';
-      ctx.fillText(`${s.prefix}${prs[s.key]}${s.unit}`, W - 80, y);
+      ctx.fillText(valStr, W - 80, y);
       ctx.textAlign = 'left';
       y += 62;
     }
@@ -3431,7 +3464,7 @@ function renderChatMessages(scrollBottom = false) {
       } else if (m.msg_type === 'workout' && m.payload) {
         const p = m.payload;
         const itemsStr = (p.items || [])
-          .map((it) => `${it.sets}×${it.value || '—'}${it.metricType === 'sec' ? 's' : 'r'} ${it.exercise}${it.load ? ' (' + it.load + ')' : ''}`)
+          .map((it) => `${it.sets}×${formatPlanTargetVal(it.metricType, it.value, true)} ${it.exercise}${it.load ? ' (' + it.load + ')' : ''}`)
           .join('\n');
         inner = `<div class="chat-shared-card">
           <span class="badge-sa">${escapeHtml(L('chat_shared_workout_tag'))} · ${escapeHtml(p.sessionType || 'SA')}</span>
@@ -4345,6 +4378,19 @@ function initEvents() {
     const del = e.target.closest('.cs-del');
     if (del) del.closest('.combo-step-row').remove();
   });
+  document.getElementById('comboStepsContainer').addEventListener('change', (e) => {
+    const sel = e.target.closest('.cs-metric');
+    if (!sel) return;
+    const row = sel.closest('.combo-step-row');
+    const valInp = row && row.querySelector('.cs-val');
+    if (!valInp) return;
+    const isMax = sel.value === 'max';
+    valInp.disabled = isMax;
+    valInp.required = !isMax;
+    valInp.placeholder = isMax ? 'MAX' : '';
+    if (isMax) valInp.value = '';
+    else if (!valInp.value) valInp.value = '2';
+  });
   document.getElementById('comboListPanel').addEventListener('click', async (e) => {
     const delBtn = e.target.closest('[data-del-combo]');
     if (delBtn) {
@@ -4386,7 +4432,7 @@ function initEvents() {
       return;
     }
     const prefix = item.kind === 'combo' ? '[COMBO]' : '[CIRCUITO]';
-    const stepsTxt = (item.steps || []).map((s) => `${s.value}${s.metric === 'sec' ? 's' : ''} ${s.exercise}`).join(item.kind === 'combo' ? ' → ' : ' · ');
+    const stepsTxt = (item.steps || []).map(formatComboStep).join(item.kind === 'combo' ? ' → ' : ' · ');
     selectExercise(`${prefix} ${item.name}`, {
       metricType: 'reps',
       load: item.kind === 'circuit' ? `${repsVal} giri · Rec ${item.rest_between_sec || 0}s` : 'Combo',
@@ -4402,11 +4448,14 @@ function initEvents() {
     const kind = document.getElementById('comboKind').value;
     const name = document.getElementById('comboName').value.trim();
     const steps = [...document.querySelectorAll('#comboStepsContainer .combo-step-row')]
-      .map((r) => ({
-        exercise: r.querySelector('.cs-ex').value.trim(),
-        value: Number(r.querySelector('.cs-val').value) || 1,
-        metric: r.querySelector('.cs-metric').value,
-      }))
+      .map((r) => {
+        const metric = r.querySelector('.cs-metric').value;
+        return {
+          exercise: r.querySelector('.cs-ex').value.trim(),
+          value: metric === 'max' ? 'MAX' : Number(r.querySelector('.cs-val').value) || 1,
+          metric,
+        };
+      })
       .filter((s) => s.exercise);
     if (!name || steps.length === 0) return;
 
@@ -4432,7 +4481,7 @@ function initEvents() {
         await addComboToCurrentPlan(data);
       } else {
         const prefix = kind === 'combo' ? '[COMBO]' : '[CIRCUITO]';
-        selectExercise(`${prefix} ${name}`, { metricType: 'reps', notes: steps.map((s) => `${s.value} ${s.exercise}`).join(' → ') });
+        selectExercise(`${prefix} ${name}`, { metricType: 'reps', notes: steps.map(formatComboStep).join(' → ') });
         showToast(!coach ? 'Salvato (in attesa approvazione Coach) ✓' : 'Salvato e caricato in Allena ✓');
       }
     } else {
@@ -4678,6 +4727,9 @@ function initEvents() {
     if (it) {
       state.todayPlanOpen = false;
       selectExercise(it.exercise, { metricType: it.metricType, load: it.load, restSec: it.restSec, notes: it.notes });
+      if (it.metricType === 'max') {
+        showToast(currentLang() === 'en' ? 'MAX loaded — perform set & log actual sec or reps!' : 'MAX caricato — svolgi la serie e segna sec o reps effettive!');
+      }
     }
   });
 
@@ -4922,11 +4974,13 @@ function initEvents() {
     if (cr) openNewExerciseModal(cr.dataset.acCreate, 'plan');
   });
 
+  document.getElementById('planMetricType').addEventListener('change', syncPlanTargetField);
   document.getElementById('planItemForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const existingId = document.getElementById('planItemId').value;
     const existing = existingId ? state.plans.find((p) => p.id === existingId) : null;
     const targetUserId = state.viewingUserId || state.user.id;
+    const metricType = document.getElementById('planMetricType').value || 'sec';
     const entry = {
       id: existing ? existing.id : `plan_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       userId: targetUserId,
@@ -4936,8 +4990,8 @@ function initEvents() {
       order: existing ? existing.order : getPlanForDate(state.planDate).length + 1,
       exercise: document.getElementById('planExName').value.trim(),
       targetSets: Number(document.getElementById('planTargetSets').value) || 4,
-      metricType: document.getElementById('planMetricType').value || 'sec',
-      targetValue: document.getElementById('planTargetVal').value.trim(),
+      metricType,
+      targetValue: metricType === 'max' ? 'MAX' : document.getElementById('planTargetVal').value.trim(),
       load: document.getElementById('planLoad').value.trim(),
       restSec: Number(document.getElementById('planRest').value) || 180,
       notes: document.getElementById('planNotes').value.trim(),

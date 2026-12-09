@@ -1164,7 +1164,8 @@ select.text-input {
 
 .f-platform { font-size: 11px; color: var(--text-2); font-weight: 600; }
 .f-num { font-size: 20px; font-weight: 700; }
-.f-delta { font-size: 11px; color: var(--green); font-weight: 600; }
+.f-bw { font-size: 13px; font-weight: 700; color: var(--text); white-space: nowrap; }
+.f-delta { font-size: 12px; color: var(--green); font-weight: 700; white-space: nowrap; }
 
 .goal-bar-wrap { display: flex; flex-direction: column; gap: 6px; }
 .goal-bar-labels { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-2); font-weight: 600; }
