@@ -2228,3 +2228,102 @@ input[type="range"].range-input::-moz-range-thumb {
 .chat-del-btn:active { color: #FCA5A5; }
 .log-row.editable .log-main { cursor: pointer; }
 .log-row.editable .log-main:active { opacity: 0.7; }
+
+/* ==================== v25 PRO ATHLETE PROFILE & AVATARS ==================== */
+.avatar-ring {
+  border-radius: 50%;
+  background: var(--surface-2);
+  border: 2px solid rgba(220, 38, 38, 0.55);
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  position: relative;
+}
+.avatar-lg { width: 88px; height: 88px; }
+.avatar-md { width: 64px; height: 64px; }
+.avatar-sm { width: 42px; height: 42px; border-width: 1.5px; }
+.avatar-xs { width: 32px; height: 32px; border-width: 1.5px; border-color: var(--hairline-strong); }
+
+.avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.avatar-initials {
+  font-family: var(--font-display);
+  font-weight: 700;
+  color: var(--text);
+  text-transform: uppercase;
+}
+.avatar-lg .avatar-initials { font-size: 32px; }
+.avatar-md .avatar-initials { font-size: 22px; }
+.avatar-sm .avatar-initials { font-size: 16px; }
+.avatar-xs .avatar-initials { font-size: 12px; }
+
+.profile-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  padding: 6px 0 10px;
+}
+.profile-hero-name {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 23px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.profile-body-pills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+.profile-body-pill {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #08080A;
+  border: 1px solid var(--hairline-strong);
+  color: var(--text-2);
+}
+.profile-body-pill strong { color: var(--text); }
+
+.profile-stats-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.profile-stats-3 .kpi-card { padding: 11px 10px; }
+.profile-stats-3 .kpi-val { font-size: 20px; }
+
+.ep-avatar-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: #08080A;
+  border: 1px solid var(--hairline);
+}
+
+.drawer-profile-btn {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+  flex: 1;
+}
+.drawer-profile-btn:active { opacity: 0.75; }

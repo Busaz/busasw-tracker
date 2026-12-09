@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="./styles.css?v=24" />
+  <link rel="stylesheet" href="./styles.css?v=25" />
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 </head>
@@ -1438,17 +1438,29 @@
     </div>
   </div>
 
-  <!-- ==================== MODAL: FRIEND PUBLIC PROFILE VIEWER ==================== -->
+  <!-- ==================== MODAL: PRO ATHLETE PROFILE VIEWER (SELF & FRIENDS v25) ==================== -->
   <div id="friendProfileModal" class="modal hidden" role="dialog" aria-modal="true">
     <div class="modal-sheet">
       <div class="modal-head">
-        <div>
-          <span id="fpRankBadge" class="badge-sa">LIVELLO</span>
-          <h3 id="fpName" style="margin-top:4px;">Atleta</h3>
-        </div>
+        <span id="fpRankBadge" class="badge-sa">LIVELLO</span>
         <button type="button" class="icon-btn" data-close-modal="friendProfileModal">✕</button>
       </div>
-      <div id="fpStatsRow" class="kpi-grid"></div>
+
+      <div class="profile-hero">
+        <div id="fpAvatarWrap" class="avatar-ring avatar-lg">
+          <img id="fpAvatarImg" class="avatar-img hidden" alt="Avatar" />
+          <span id="fpAvatarInitials" class="avatar-initials">A</span>
+        </div>
+        <h2 id="fpName" class="profile-hero-name">Atleta</h2>
+        <div id="fpBodyPills" class="profile-body-pills"></div>
+
+        <div id="fpSelfActions" class="form-row-2 full-w hidden" style="margin-top:4px;">
+          <button type="button" id="btnOpenEditProfile" class="btn-primary btn-md" data-i18n="fp_edit_btn">Modifica Profilo</button>
+          <button type="button" id="btnOpenPrsFromProfile" class="btn-ghost-md" data-i18n="fp_edit_prs_btn">PR &amp; Skill</button>
+        </div>
+      </div>
+
+      <div id="fpStatsRow" class="profile-stats-3"></div>
       <hr class="divider" />
       <div class="section-label" data-i18n="fp_weighted">STREETLIFTING &amp; CORPO LIBERO</div>
       <div id="fpWeightedGrid" class="follower-grid"></div>
@@ -1458,6 +1470,53 @@
         <div class="section-label" data-i18n="fp_freestyle">SKILL FREESTYLE SBLOCCATE</div>
         <div id="fpFreestyleList" class="repeat-chips" style="margin-top:6px;"></div>
       </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: EDIT ATHLETE PROFILE (v25) ==================== -->
+  <div id="editProfileModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h3 data-i18n="edit_profile_title">Modifica Profilo Atleta</h3>
+        <button type="button" class="icon-btn" data-close-modal="editProfileModal">✕</button>
+      </div>
+      <form id="editProfileForm" class="modal-form">
+        <div class="ep-avatar-row">
+          <div class="avatar-ring avatar-md">
+            <img id="epAvatarImg" class="avatar-img hidden" alt="Avatar" />
+            <span id="epAvatarInitials" class="avatar-initials">A</span>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:6px;flex:1;">
+            <label class="btn-ghost-sm full-w" for="epAvatarInput" style="cursor:pointer;justify-content:center;" data-i18n="ep_photo_change">Cambia Foto</label>
+            <input type="file" id="epAvatarInput" accept="image/*" class="hidden" />
+            <button type="button" id="btnRemoveAvatar" class="chip-sm danger hidden" data-i18n="ep_photo_remove">Rimuovi Foto</button>
+          </div>
+        </div>
+
+        <label class="field-label" data-i18n="settings_name">NOME VISUALIZZATO</label>
+        <input type="text" id="epDisplayName" class="text-input" required />
+
+        <div class="form-row-2">
+          <div>
+            <label class="field-label" data-i18n="ep_height_label">ALTEZZA (CM)</label>
+            <input type="number" id="epHeightCm" class="text-input mono" min="100" max="240" step="1" placeholder="180" />
+          </div>
+          <div>
+            <label class="field-label" data-i18n="ep_weight_label">PESO (KG)</label>
+            <input type="number" id="epWeightKg" class="text-input mono" min="30" max="200" step="0.1" placeholder="75.0" />
+          </div>
+        </div>
+
+        <label class="field-label" data-i18n="ep_start_date_label">DATA INIZIO ALLENAMENTO</label>
+        <input type="date" id="epTrainingStart" class="text-input mono" />
+
+        <label class="toggle-inline">
+          <input type="checkbox" id="epHideWeight" />
+          <span data-i18n="ep_hide_weight">Nascondi il peso agli amici</span>
+        </label>
+
+        <button type="submit" class="btn-primary btn-lg full-w" data-i18n="ep_save">Salva Profilo ✓</button>
+      </form>
     </div>
   </div>
 
@@ -1544,10 +1603,16 @@
   <div id="sideDrawerBackdrop" class="drawer-backdrop hidden" role="dialog" aria-modal="true">
     <aside class="side-drawer">
       <div class="drawer-head">
-        <div>
-          <div id="drawerUserName" class="drawer-name">Atleta</div>
-          <span id="drawerRankBadge" class="badge-sa" style="margin-top:4px;display:inline-block;">LIVELLO: BASE</span>
-        </div>
+        <button type="button" id="btnDrawerProfileHeader" class="drawer-profile-btn">
+          <div class="avatar-ring avatar-sm">
+            <img id="drawerAvatarImg" class="avatar-img hidden" alt="Avatar" />
+            <span id="drawerAvatarInitials" class="avatar-initials">A</span>
+          </div>
+          <div>
+            <div id="drawerUserName" class="drawer-name">Atleta</div>
+            <span id="drawerRankBadge" class="badge-sa" style="margin-top:4px;display:inline-block;">LIVELLO: BASE</span>
+          </div>
+        </button>
         <button type="button" id="btnCloseDrawer" class="icon-btn" aria-label="Close menu">✕</button>
       </div>
 
@@ -1557,13 +1622,18 @@
       </button>
 
       <div class="drawer-nav">
+        <button type="button" id="btnOpenMyProfile" class="drawer-item">
+          <svg class="ico" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+          <span data-i18n="drawer_my_profile">Il mio Profilo</span>
+        </button>
+
         <button type="button" id="btnOpenComboTop" class="drawer-item">
           <svg class="ico" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
           <span data-i18n="drawer_combos">Combo &amp; Circuiti</span>
         </button>
 
         <button type="button" id="btnOpenPRs" class="drawer-item">
-          <svg class="ico" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>
+          <svg class="ico" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55-.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>
           <span data-i18n="drawer_prs">Record &amp; PR Personali</span>
         </button>
 
@@ -1592,6 +1662,6 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status"></div>
 
-  <script type="module" src="./app.js?v=24"></script>
+  <script type="module" src="./app.js?v=25"></script>
 </body>
 </html>

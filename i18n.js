@@ -33,6 +33,7 @@ export const I18N = {
     nav_dashboard: 'Grafici',
 
     // Drawer
+    drawer_my_profile: 'Il mio Profilo',
     drawer_combos: 'Combo & Circuiti',
     drawer_prs: 'Record & PR Personali',
     drawer_friends: 'Amici & Community',
@@ -230,9 +231,26 @@ export const I18N = {
     story_canvas_best: 'Best',
     story_canvas_pr: 'NUOVO PR SBLOCCATO',
 
-    // Friend Profile Modal
+    // Friend / Athlete Profile Modal (v25)
+    fp_streak: 'STREAK ATTIVA',
     fp_days: 'GIORNI ALLENATI',
     fp_last: 'ULTIMO LOG',
+    fp_height: 'Altezza',
+    fp_weight: 'Peso',
+    fp_exp: 'Esperienza',
+    fp_edit_btn: 'Modifica Profilo',
+    fp_edit_prs_btn: 'PR & Skill',
+    edit_profile_title: 'Modifica Profilo Atleta',
+    ep_photo_change: 'Cambia Foto',
+    ep_photo_remove: 'Rimuovi Foto',
+    ep_height_label: 'ALTEZZA (CM)',
+    ep_weight_label: 'PESO (KG)',
+    ep_start_date_label: 'DATA INIZIO ALLENAMENTO',
+    ep_hide_weight: 'Nascondi il peso agli amici',
+    ep_save: 'Salva Profilo ✓',
+    ep_saved_toast: 'Profilo aggiornato ✓',
+    ep_photo_uploaded: 'Foto profilo aggiornata ✓',
+    ep_photo_err: 'Errore caricamento foto',
     fp_weighted: 'STREETLIFTING & CORPO LIBERO',
     fp_static: 'SKILL STATICHE SBLOCCATE',
     fp_freestyle: 'SKILL FREESTYLE SBLOCCATE',
@@ -336,6 +354,7 @@ export const I18N = {
     nav_dashboard: 'Stats',
 
     // Drawer
+    drawer_my_profile: 'My Profile',
     drawer_combos: 'Combos & Circuits',
     drawer_prs: 'Personal PRs & Skills',
     drawer_friends: 'Friends & Community',
@@ -533,9 +552,26 @@ export const I18N = {
     story_canvas_best: 'Best',
     story_canvas_pr: 'NEW PR UNLOCKED',
 
-    // Friend Profile Modal
+    // Friend / Athlete Profile Modal (v25)
+    fp_streak: 'ACTIVE STREAK',
     fp_days: 'WORKOUT DAYS',
     fp_last: 'LAST LOG',
+    fp_height: 'Height',
+    fp_weight: 'Weight',
+    fp_exp: 'Experience',
+    fp_edit_btn: 'Edit Profile',
+    fp_edit_prs_btn: 'PRs & Skills',
+    edit_profile_title: 'Edit Athlete Profile',
+    ep_photo_change: 'Change Photo',
+    ep_photo_remove: 'Remove Photo',
+    ep_height_label: 'HEIGHT (CM)',
+    ep_weight_label: 'WEIGHT (KG)',
+    ep_start_date_label: 'TRAINING START DATE',
+    ep_hide_weight: 'Hide weight from friends',
+    ep_save: 'Save Profile ✓',
+    ep_saved_toast: 'Profile updated ✓',
+    ep_photo_uploaded: 'Profile photo updated ✓',
+    ep_photo_err: 'Error uploading photo',
     fp_weighted: 'STREETLIFTING & BODYWEIGHT',
     fp_static: 'UNLOCKED STATIC SKILLS',
     fp_freestyle: 'UNLOCKED FREESTYLE SKILLS',

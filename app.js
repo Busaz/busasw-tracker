@@ -588,6 +588,14 @@ function applyRoleAndProfileUI() {
   if (dName && state.profile) dName.textContent = state.profile.display_name || 'Atleta';
   const dRank = document.getElementById('drawerRankBadge');
   if (dRank && state.profile) dRank.textContent = `${L('pr_level_prefix')} ${computeAthleteRank(state.profile.prs || {})}`;
+  if (state.profile) {
+    renderAvatarSlot(
+      document.getElementById('drawerAvatarImg'),
+      document.getElementById('drawerAvatarInitials'),
+      state.profile.avatar_url,
+      state.profile.display_name
+    );
+  }
 
   // Coach viewing another athlete notice
   const viewingOther = isViewingOther();
@@ -2676,7 +2684,10 @@ async function renderFriendsTab() {
         const rank = computeAthleteRank(u.prs || {});
         const unread = Number((state.unreadBySender || {})[otherId]) || 0;
         return `<div class="athlete-row">
-          <div><strong>${escapeHtml(u.display_name)}</strong> <span class="badge-sa">${rank}</span></div>
+          <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+            ${avatarHtml(u.avatar_url, u.display_name, 'avatar-xs')}
+            <div style="min-width:0;"><strong>${escapeHtml(u.display_name)}</strong> <span class="badge-sa">${rank}</span></div>
+          </div>
           <div class="friend-row-actions">
             <button type="button" class="btn-primary-sm" data-chat-friend="${otherId}" data-chat-name="${escapeHtml(u.display_name)}" data-chat-rank="${escapeHtml(rank)}">
               ${escapeHtml(L('chat_btn'))}${unread > 0 ? ` (${unread})` : ''}
@@ -2774,7 +2785,8 @@ async function renderLeaderboard() {
       return `<div class="lb-row ${isMe ? 'me' : ''}" data-view-friend="${r.id}">
         <div class="lb-left">
           <span class="lb-rank mono ${rankCls}">#${pos}</span>
-          <div>
+          ${avatarHtml(r.avatar_url, r.display_name, 'avatar-xs')}
+          <div style="min-width:0;">
             <div class="plan-item-title">${escapeHtml(r.display_name)} ${isMe ? `<span class="badge-set">${escapeHtml(L('lb_you'))}</span>` : ''}</div>
             <div class="plan-item-sub">${escapeHtml(sub)}</div>
           </div>
@@ -2805,11 +2817,84 @@ function renderFriendSearchResults(people) {
       else if (rel && rel.status === 'pending' && rel.addressee_id === myId) actionHtml = `<button type="button" class="btn-primary-sm" data-fr-accept="${rel.id}">${escapeHtml(L('accept_btn'))}</button>`;
       else if (rel && rel.status === 'pending') actionHtml = `<span class="status-badge status-wip">${escapeHtml(L('pending_badge'))}</span>`;
       return `<div class="athlete-row">
-        <div><strong>${escapeHtml(p.display_name)}</strong> <span class="badge-set">${rank}</span></div>
+        <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+          ${avatarHtml(p.avatar_url, p.display_name, 'avatar-xs')}
+          <div><strong>${escapeHtml(p.display_name)}</strong> <span class="badge-set">${rank}</span></div>
+        </div>
         ${actionHtml}
       </div>`;
     })
     .join('');
+}
+
+function getInitials(name) {
+  const parts = String(name || 'A').trim().split(/\s+/);
+  return parts.length >= 2 ? (parts[0][0] + parts[1][0]).toUpperCase() : String(name || 'A').slice(0, 2).toUpperCase();
+}
+
+function renderAvatarSlot(imgEl, initEl, url, name) {
+  if (!imgEl || !initEl) return;
+  if (url) {
+    imgEl.src = url;
+    imgEl.classList.remove('hidden');
+    initEl.classList.add('hidden');
+  } else {
+    imgEl.src = '';
+    imgEl.classList.add('hidden');
+    initEl.textContent = getInitials(name);
+    initEl.classList.remove('hidden');
+  }
+}
+
+function avatarHtml(url, name, sizeCls = 'avatar-xs') {
+  if (url) {
+    return `<span class="avatar-ring ${sizeCls}"><img class="avatar-img" src="${escapeHtml(url)}" alt="" loading="lazy" /></span>`;
+  }
+  return `<span class="avatar-ring ${sizeCls}"><span class="avatar-initials">${escapeHtml(getInitials(name))}</span></span>`;
+}
+
+function formatTrainingDuration(startIso) {
+  if (!startIso || !/^\d{4}-\d{2}-\d{2}$/.test(startIso)) return '';
+  const [sy, sm, sd] = startIso.split('-').map(Number);
+  const start = new Date(sy, sm - 1, sd);
+  const now = new Date();
+  if (start > now) return '';
+  let totalMonths = (now.getFullYear() - start.getFullYear()) * 12 + (now.getMonth() - start.getMonth());
+  if (now.getDate() < start.getDate()) totalMonths--;
+  if (totalMonths < 0) totalMonths = 0;
+  const yrs = Math.floor(totalMonths / 12);
+  const mos = totalMonths % 12;
+  const en = currentLang() === 'en';
+  if (yrs === 0 && mos === 0) return en ? '< 1 month' : '< 1 mese';
+  const yLbl = yrs === 1 ? (en ? '1 yr' : '1 anno') : `${yrs} ${en ? 'yrs' : 'anni'}`;
+  const mLbl = mos === 1 ? (en ? '1 mo' : '1 mese') : `${mos} ${en ? 'mos' : 'mesi'}`;
+  if (yrs > 0 && mos > 0) return en ? `${yLbl} ${mLbl}` : `${yLbl} e ${mLbl}`;
+  return yrs > 0 ? yLbl : mLbl;
+}
+
+function compressAvatarBlob(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('read'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('img'));
+      img.onload = () => {
+        const size = 256;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        const scale = Math.max(size / img.width, size / img.height);
+        const dw = img.width * scale;
+        const dh = img.height * scale;
+        ctx.drawImage(img, (size - dw) / 2, (size - dh) / 2, dw, dh);
+        canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('blob'))), 'image/jpeg', 0.82);
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
 }
 
 async function openFriendPublicProfile(targetId) {
@@ -2819,11 +2904,30 @@ async function openFriendPublicProfile(targetId) {
     return;
   }
   const prs = data.prs || {};
+  const isSelf = state.user && targetId === state.user.id;
+  const name = data.display_name || 'Athlete';
+
   document.getElementById('fpRankBadge').textContent = `${L('pr_level_prefix')} ${computeAthleteRank(prs)}`;
-  document.getElementById('fpName').textContent = data.display_name || 'Athlete';
+  document.getElementById('fpName').textContent = name;
+  renderAvatarSlot(document.getElementById('fpAvatarImg'), document.getElementById('fpAvatarInitials'), data.avatar_url, name);
+  document.getElementById('fpSelfActions').classList.toggle('hidden', !isSelf);
+
+  const pills = [];
+  if (data.height_cm) pills.push(`<span class="profile-body-pill">${escapeHtml(L('fp_height'))}: <strong class="mono">${data.height_cm} cm</strong></span>`);
+  if (data.weight_kg !== null && data.weight_kg !== undefined) {
+    pills.push(`<span class="profile-body-pill">${escapeHtml(L('fp_weight'))}: <strong class="mono">${data.weight_kg} kg</strong></span>`);
+  }
+  const dur = formatTrainingDuration(data.training_start);
+  if (dur) pills.push(`<span class="profile-body-pill">${escapeHtml(L('fp_exp'))}: <strong>${escapeHtml(dur)}</strong></span>`);
+  document.getElementById('fpBodyPills').innerHTML = pills.join('');
+
+  const streak = computeStreakFromDates(data.workout_dates || [], data.rest_dates || []);
+  const unit = currentLang() === 'en' ? 'd' : 'g';
+  const lastShort = data.last_workout_date ? data.last_workout_date.slice(5) : '—';
   document.getElementById('fpStatsRow').innerHTML = `
+    <div class="card kpi-card"><span class="kpi-label">${escapeHtml(L('fp_streak'))}</span><span class="kpi-val mono">${streak}${unit}</span></div>
     <div class="card kpi-card"><span class="kpi-label">${escapeHtml(L('fp_days'))}</span><span class="kpi-val mono">${data.workout_days || 0}</span></div>
-    <div class="card kpi-card"><span class="kpi-label">${escapeHtml(L('fp_last'))}</span><span class="kpi-val mono" style="font-size:17px;">${escapeHtml(data.last_workout_date || '—')}</span></div>
+    <div class="card kpi-card"><span class="kpi-label">${escapeHtml(L('fp_last'))}</span><span class="kpi-val mono" style="font-size:16px;">${escapeHtml(lastShort)}</span></div>
   `;
   document.getElementById('fpWeightedGrid').innerHTML = `
     <div class="f-stat"><span class="f-platform">Muscle-Up</span><span class="f-num mono">${prs.bw_mu || '—'}r</span><span class="f-delta">${prs.w_mu ? '+' + prs.w_mu + 'kg' : '—'}</span></div>
@@ -2848,6 +2952,18 @@ async function openFriendPublicProfile(targetId) {
     fsWrap.classList.add('hidden');
   }
   openModal('friendProfileModal');
+}
+
+function openEditProfileModal() {
+  const p = state.profile || {};
+  renderAvatarSlot(document.getElementById('epAvatarImg'), document.getElementById('epAvatarInitials'), p.avatar_url, p.display_name);
+  document.getElementById('btnRemoveAvatar').classList.toggle('hidden', !p.avatar_url);
+  document.getElementById('epDisplayName').value = p.display_name || '';
+  document.getElementById('epHeightCm').value = p.height_cm ?? '';
+  document.getElementById('epWeightKg').value = p.weight_kg ?? '';
+  document.getElementById('epTrainingStart').value = p.training_start || '';
+  document.getElementById('epHideWeight').checked = Boolean(p.hide_weight);
+  openModal('editProfileModal');
 }
 
 // ==================== 1-TO-1 FRIENDS CHAT & REALTIME NOTIFICATIONS (v17/v24) ====================
@@ -3675,6 +3791,84 @@ function initEvents() {
   document.getElementById('btnDrawerCoach').addEventListener('click', () => {
     closeDrawer();
     openCoachPanel();
+  });
+  const openOwnProfile = () => {
+    closeDrawer();
+    if (state.user) openFriendPublicProfile(state.user.id);
+  };
+  document.getElementById('btnOpenMyProfile').addEventListener('click', openOwnProfile);
+  document.getElementById('btnDrawerProfileHeader').addEventListener('click', openOwnProfile);
+  document.getElementById('btnOpenEditProfile').addEventListener('click', () => {
+    closeModal('friendProfileModal');
+    openEditProfileModal();
+  });
+  document.getElementById('btnOpenPrsFromProfile').addEventListener('click', () => {
+    closeModal('friendProfileModal');
+    openPRModal();
+  });
+  document.getElementById('epAvatarInput').addEventListener('change', async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file || !state.user) return;
+    try {
+      const blob = await compressAvatarBlob(file);
+      const path = `${state.user.id}/avatar.jpg`;
+      const { error: upErr } = await sb.storage.from('avatars').upload(path, blob, { upsert: true, contentType: 'image/jpeg' });
+      if (upErr) throw upErr;
+      const { data: urlData } = sb.storage.from('avatars').getPublicUrl(path);
+      const avatarUrl = `${urlData.publicUrl}?t=${Date.now()}`;
+      const { error: dbErr } = await sb.from('profiles').update({ avatar_url: avatarUrl }).eq('id', state.user.id);
+      if (dbErr) throw dbErr;
+      state.profile.avatar_url = avatarUrl;
+      renderAvatarSlot(document.getElementById('epAvatarImg'), document.getElementById('epAvatarInitials'), avatarUrl, state.profile.display_name);
+      document.getElementById('btnRemoveAvatar').classList.remove('hidden');
+      applyRoleAndProfileUI();
+      showToast(L('ep_photo_uploaded'));
+    } catch (err) {
+      console.error('Avatar upload error:', err);
+      showToast(L('ep_photo_err'));
+    } finally {
+      e.target.value = '';
+    }
+  });
+  document.getElementById('btnRemoveAvatar').addEventListener('click', async () => {
+    if (!state.user) return;
+    await sb.storage.from('avatars').remove([`${state.user.id}/avatar.jpg`]);
+    const { error } = await sb.from('profiles').update({ avatar_url: null }).eq('id', state.user.id);
+    if (checkSbError(error)) return;
+    state.profile.avatar_url = null;
+    renderAvatarSlot(document.getElementById('epAvatarImg'), document.getElementById('epAvatarInitials'), null, state.profile.display_name);
+    document.getElementById('btnRemoveAvatar').classList.add('hidden');
+    applyRoleAndProfileUI();
+  });
+  document.getElementById('editProfileForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const displayName = document.getElementById('epDisplayName').value.trim();
+    const hRaw = document.getElementById('epHeightCm').value;
+    const wRaw = document.getElementById('epWeightKg').value;
+    const heightCm = hRaw === '' ? null : Number(hRaw);
+    const weightKg = wRaw === '' ? null : Number(wRaw);
+    const trainingStart = document.getElementById('epTrainingStart').value || null;
+    const hideWeight = document.getElementById('epHideWeight').checked;
+    const { error } = await sb
+      .from('profiles')
+      .update({
+        display_name: displayName,
+        height_cm: heightCm,
+        weight_kg: weightKg,
+        training_start: trainingStart,
+        hide_weight: hideWeight,
+      })
+      .eq('id', state.user.id);
+    if (checkSbError(error)) return;
+    state.profile.display_name = displayName;
+    state.profile.height_cm = heightCm;
+    state.profile.weight_kg = weightKg;
+    state.profile.training_start = trainingStart;
+    state.profile.hide_weight = hideWeight;
+    closeModal('editProfileModal');
+    applyRoleAndProfileUI();
+    showToast(L('ep_saved_toast'));
+    openFriendPublicProfile(state.user.id);
   });
 
   // PR Profile Modal Events (v16 — 3 Categories + Freestyle Opt-in)
