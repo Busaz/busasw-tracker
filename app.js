@@ -3,8 +3,6 @@ import { getLang, t as tr, applyI18nDOM } from './i18n.js';
 
 const SUPABASE_URL = 'https://pzzbljlrqkfgnldgqraz.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_LMAD5b8R48r8s6dTW-E4YA_OUyjwC07';
-const GOOGLE_SHEET_SCRIPT_URL =
-  'https://script.google.com/macros/s/AKfycbz2QbkafmPBbWkNccVam9zi5PbilV9o2U7uQdM-AUmFkhv9lNAydzxZFsElFnl5-_qQ/exec';
 
 const PREFS_KEY = 'busasw_prefs_v7';
 let sb = null;
@@ -16,6 +14,10 @@ const state = {
   allProfiles: [],
   viewingUserId: null,
   inviteCode: 'BUSASW2026',
+  googleSheetUrl: '',
+  peopleMap: new Map(),
+  pendingCopyWorkout: null,
+  swReg: null,
 
   workouts: [],
   plans: [],
@@ -46,7 +48,7 @@ const state = {
   social: [],
   checkins: [],
 
-  prefs: loadJSON(PREFS_KEY, { sleep: 4, prep3s: false, restSec: 180, lang: 'it' }),
+  prefs: loadJSON(PREFS_KEY, { sleep: 4, prep3s: false, restSec: 180, lang: 'it', reminderTime: '17:00', lastReminderDate: '' }),
   authMode: 'login',
 
   // UI state
@@ -259,6 +261,70 @@ function setSyncState(text, mode = 'synced') {
   document.getElementById('syncLabel').textContent = text;
 }
 
+function checkSbError(error) {
+  if (error) {
+    console.error('Supabase write error:', error);
+    showToast(L('offline_err'));
+    return true;
+  }
+  return false;
+}
+
+// ==================== NOTIFICATIONS ENGINE (v24) ====================
+async function sendAppNotification(title, body) {
+  if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+  const opts = {
+    body: body || '',
+    icon: './icons/icon-192.png',
+    badge: './icons/icon-192.png',
+    tag: 'sw-tracker-notif',
+  };
+  try {
+    if (state.swReg && state.swReg.showNotification) {
+      await state.swReg.showNotification(title, opts);
+      return;
+    }
+    new Notification(title, opts);
+  } catch {}
+}
+
+function updateNotifButtonUI() {
+  const btn = document.getElementById('btnEnableNotifs');
+  if (!btn) return;
+  if (typeof Notification === 'undefined') {
+    btn.textContent = 'N/A';
+    btn.disabled = true;
+    return;
+  }
+  if (Notification.permission === 'granted') {
+    btn.textContent = L('notif_enabled');
+  } else if (Notification.permission === 'denied') {
+    btn.textContent = L('notif_denied');
+  } else {
+    btn.textContent = L('notif_enable');
+  }
+}
+
+function checkDailyWorkoutReminder() {
+  if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+  const today = todayISO();
+  if (state.prefs.lastReminderDate === today) return;
+  if (isRestDay(today) || getRealWorkouts().some((w) => w.date === today)) return;
+
+  const remTime = state.prefs.reminderTime || '17:00';
+  const [hh, mm] = remTime.split(':').map(Number);
+  const now = new Date();
+  if (now.getHours() > hh || (now.getHours() === hh && now.getMinutes() >= mm)) {
+    state.prefs.lastReminderDate = today;
+    saveJSON(PREFS_KEY, state.prefs);
+    const planToday = getPlanForDate(today);
+    const body = planToday.length > 0
+      ? `${planToday[0].sessionName || planToday[0].sessionType}: ${planToday.map((p) => p.exercise).slice(0, 3).join(', ')}`
+      : L('notif_workout_rem_body');
+    sendAppNotification(L('notif_workout_rem_title'), body);
+  }
+}
+
 function switchTab(target) {
   if (target === 'social' && !isCoach()) target = 'workouts';
   document.querySelectorAll('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === target));
@@ -372,6 +438,8 @@ async function loadUserData(silent = false) {
       state.allProfiles = profsRes.data || [prof];
       const inv = (cfgRes.data || []).find((c) => c.key === 'invite_code');
       if (inv) state.inviteCode = inv.value;
+      const gsUrl = (cfgRes.data || []).find((c) => c.key === 'google_sheet_url');
+      if (gsUrl) state.googleSheetUrl = gsUrl.value;
       state.social = (socRes.data || []).map(mapSocialFromDB);
       state.checkins = (chkRes.data || []).map(mapCheckInFromDB);
     } else {
@@ -397,16 +465,18 @@ async function loadUserData(silent = false) {
       }));
     }
 
-    // 3b. Combos & Endurance Circuits + Friendships + Unread Chat Counts
-    const [ccRes, frRes, unreadRes] = await Promise.all([
+    // 3b. Combos & Endurance Circuits + Friendships + Unread Chat Counts + People Cache
+    const [ccRes, frRes, unreadRes, pplRes] = await Promise.all([
       sb.from('combos_circuits').select('*').order('created_at', { ascending: false }),
       sb.from('friendships').select('*'),
       sb.from('friend_messages').select('sender_id').eq('receiver_id', state.user.id).is('read_at', null),
+      sb.rpc('search_athletes', { p_query: '' }),
     ]);
     const allCC = ccRes.data || [];
     state.pendingCombos = isCoach() ? allCC.filter((c) => c.kind === 'combo' && c.status === 'pending') : [];
     state.combos = allCC.filter((c) => c.is_global || c.created_by === state.user.id);
     state.friendships = frRes.data || [];
+    state.peopleMap = new Map((pplRes.data || []).map((p) => [p.id, p]));
     const unreadMap = {};
     for (const row of unreadRes.data || []) {
       unreadMap[row.sender_id] = (unreadMap[row.sender_id] || 0) + 1;
@@ -424,8 +494,9 @@ async function loadUserData(silent = false) {
 
     applyRoleAndProfileUI();
     renderAll();
+    checkDailyWorkoutReminder();
     setSyncState('Cloud ✓', 'synced');
-    if (!silent) showToast('Sincronizzato con Supabase ✓');
+    if (!silent) showToast(L('synced_toast'));
   } catch (err) {
     console.error('loadUserData error:', err);
     setSyncState('Errore', 'pending');
@@ -528,10 +599,10 @@ function applyRoleAndProfileUI() {
 
 // ==================== GOOGLE SHEET IMPORT & BACKUP (COACH ONLY) ====================
 async function importFromGoogleSheet(silent = false) {
-  if (!isCoach()) return;
+  if (!isCoach() || !state.googleSheetUrl) return;
   setSyncState('Import...', 'syncing');
   try {
-    const res = await fetch(`${GOOGLE_SHEET_SCRIPT_URL}?action=syncAll`);
+    const res = await fetch(`${state.googleSheetUrl}?action=syncAll`);
     const data = await res.json();
     if (!data.ok) throw new Error(data.error || 'Errore Apps Script');
 
@@ -638,13 +709,13 @@ async function importFromGoogleSheet(silent = false) {
 }
 
 async function backupToGoogleSheet() {
-  if (!isCoach()) return;
+  if (!isCoach() || !state.googleSheetUrl) return;
   setSyncState('Backup...', 'syncing');
   try {
     const { data: myWorkouts } = await sb.from('workouts').select('*').eq('user_id', state.user.id);
     for (const r of myWorkouts || []) {
       const w = mapWorkoutFromDB(r);
-      await fetch(GOOGLE_SHEET_SCRIPT_URL, {
+      await fetch(state.googleSheetUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({ action: 'addSet', payload: w }),
@@ -1014,7 +1085,8 @@ function startRestTimer(seconds) {
     if (rem <= 0) {
       stopRestTimer(true);
       playBeep(980, 0.14, 3);
-      showToast('Recupero terminato — pronto per la prossima serie!');
+      showToast(L('notif_rest_done'));
+      sendAppNotification('SW Tracker', L('notif_rest_done'));
     }
   }, 200);
 }
@@ -1282,7 +1354,7 @@ async function confirmAndLockWorkout() {
   renderCalendar();
   showToast(`Allenamento del ${state.activeDate} confermato e bloccato ✓`);
 
-  await sb.from('workouts').upsert(
+  const { error } = await sb.from('workouts').upsert(
     {
       id: entry.id,
       user_id: state.user.id,
@@ -1300,6 +1372,34 @@ async function confirmAndLockWorkout() {
     },
     { onConflict: 'id' }
   );
+  checkSbError(error);
+}
+
+async function unlockSession() {
+  if (isViewingOther()) return;
+  const summary = getSessionSummary(state.activeDate);
+  if (!summary) return;
+  if (!window.confirm(L('unlock_confirm'))) return;
+  const { error } = await sb.from('workouts').delete().eq('id', summary.id);
+  if (checkSbError(error)) return;
+  state.workouts = state.workouts.filter((w) => w.id !== summary.id);
+  renderTodayLog();
+  renderTodayPlanRunner();
+  renderRecentHistory();
+  renderCalendar();
+  showToast(L('session_unlocked'));
+}
+
+function openEditSetModal(setId) {
+  if (isViewingOther() || isWorkoutLocked(state.activeDate)) return;
+  const s = state.workouts.find((w) => w.id === setId && !isSummaryRow(w));
+  if (!s) return;
+  document.getElementById('editSetId').value = s.id;
+  document.getElementById('editSetExLabel').textContent = `${s.exercise} · #${s.setNumber}`;
+  document.getElementById('editSetValue').value = String(s.value);
+  document.getElementById('editSetLoad').value = s.load || '';
+  document.getElementById('editSetNotes').value = s.notes || '';
+  openModal('editSetModal');
 }
 
 function renderTodayLog() {
@@ -1312,7 +1412,7 @@ function renderTodayLog() {
   renderLockState();
 
   if (todaySets.length === 0) {
-    listEl.innerHTML = `<div class="empty-state">Nessuna serie registrata per il ${state.activeDate}.</div>`;
+    listEl.innerHTML = `<div class="empty-state">${escapeHtml(L('no_sets_today'))} ${escapeHtml(state.activeDate)}.</div>`;
     return;
   }
 
@@ -1329,7 +1429,7 @@ function renderTodayLog() {
     html += `<div class="log-group">
       <div class="log-group-head">
         <span class="log-group-title">${escapeHtml(exName)}</span>
-        <span class="badge-set mono">${sets.length} serie</span>
+        <span class="badge-set mono">${sets.length} ${escapeHtml(L('sets_unit').toLowerCase())}</span>
       </div>`;
     for (const s of sets) {
       const valStr = s.metricType === 'sec' ? `${s.value}s` : `${s.value} reps`;
@@ -1339,12 +1439,12 @@ function renderTodayLog() {
       if (s.latPain > 0) parts.push(`${pLabels[0]} ${s.latPain}/10`);
       if (s.bicepPain > 0) parts.push(`${pLabels[1]} ${s.bicepPain}/10`);
       if (s.notes) parts.push(`"${s.notes}"`);
-      html += `<div class="log-row">
-        <div class="log-main">
+      html += `<div class="log-row ${readOnly ? '' : 'editable'}">
+        <div class="log-main" ${readOnly ? '' : `data-edit-set="${escapeHtml(s.id)}"`}>
           <span class="log-primary mono">Set ${s.setNumber}: ${escapeHtml(valStr)}</span>
-          <span class="log-sub">${escapeHtml(parts.join(' · ') || 'Pulita')}</span>
+          <span class="log-sub">${escapeHtml(parts.join(' · ') || '—')}</span>
         </div>
-        ${readOnly ? '' : `<button type="button" class="log-del" data-del-set="${escapeHtml(s.id)}" title="Elimina">✕</button>`}
+        ${readOnly ? '' : `<button type="button" class="log-del" data-del-set="${escapeHtml(s.id)}" title="Delete">✕</button>`}
       </div>`;
     }
     html += `</div>`;
@@ -2284,16 +2384,27 @@ function checkAndPromptNewPR(entry) {
       hit = { type: 'field', key: 'bw_mu', label: 'Muscle-Up Max Reps', newVal: Number(entry.value), prevVal: Number(prs.bw_mu) || 0, unit: ' reps' };
     } else if (/^pull-ups/i.test(exLower) && Number(entry.value) > (Number(prs.bw_pull) || 0)) {
       hit = { type: 'field', key: 'bw_pull', label: 'Pull-Up Max Reps', newVal: Number(entry.value), prevVal: Number(prs.bw_pull) || 0, unit: ' reps' };
-    } else if (/^dips$/i.test(exLower) && Number(entry.value) > (Number(prs.bw_dip) || 0)) {
+    } else if (/^(straight bar |ring )?dips$/i.test(exLower) && Number(entry.value) > (Number(prs.bw_dip) || 0)) {
       hit = { type: 'field', key: 'bw_dip', label: 'Dip Max Reps', newVal: Number(entry.value), prevVal: Number(prs.bw_dip) || 0, unit: ' reps' };
+    }
+  }
+
+  // 4. Check Freestyle Skill First Unlock (v24)
+  if (!hit) {
+    const fsMatch = FREESTYLE_SKILL_PRS.find((f) => f.label.toLowerCase() === exLower);
+    const fsMap = prs.freestyle || {};
+    if (fsMatch && !fsMap[fsMatch.key]) {
+      hit = { type: 'freestyle', key: fsMatch.key, label: fsMatch.label, newVal: 1, prevVal: 0, unit: '' };
     }
   }
 
   if (!hit) return;
   state.pendingPR = hit;
   const pref = hit.prefix || '';
-  const prevStr = hit.prevVal > 0 ? ` (prec. ${pref}${hit.prevVal}${hit.unit})` : ' (prima volta sbloccata!)';
-  document.getElementById('newPrText').textContent = `${hit.label}: ${pref}${hit.newVal}${hit.unit}${prevStr}`;
+  const txt = hit.type === 'freestyle'
+    ? `${hit.label} — Freestyle ${L('unlocked')}!`
+    : `${hit.label}: ${pref}${hit.newVal}${hit.unit}${hit.prevVal > 0 ? ` (prev. ${pref}${hit.prevVal}${hit.unit})` : ''}`;
+  document.getElementById('newPrText').textContent = txt;
   document.getElementById('newPrBanner').classList.remove('hidden');
   playBeep(1180, 0.1, 2);
 }
@@ -2305,16 +2416,21 @@ async function applyPendingPR() {
   if (!prs.skills) prs.skills = {};
   if (hit.type === 'skill') {
     prs.skills[hit.key] = { unlocked: true, value: String(hit.newVal) };
+  } else if (hit.type === 'freestyle') {
+    if (!prs.freestyle) prs.freestyle = {};
+    prs.freestyle[hit.key] = true;
+    prs.does_freestyle = true;
   } else {
     prs[hit.key] = hit.newVal;
   }
-  await sb.from('profiles').update({ prs, prs_completed: true }).eq('id', state.user.id);
+  const { error } = await sb.from('profiles').update({ prs, prs_completed: true }).eq('id', state.user.id);
+  if (checkSbError(error)) return;
   state.profile.prs = prs;
   state.profile.prs_completed = true;
   state.pendingPR = null;
   document.getElementById('newPrBanner').classList.add('hidden');
   applyRoleAndProfileUI();
-  showToast(`Scheda PR aggiornata · Livello ${computeAthleteRank(prs)} ✓`);
+  showToast(`${L('pr_level_prefix')} ${computeAthleteRank(prs)} ✓`);
 }
 
 // ==================== STORY 9:16 STUDIO (FOTO + OVERLAY PNG) ====================
@@ -2686,6 +2802,7 @@ function renderFriendSearchResults(people) {
       const rank = computeAthleteRank(p.prs || {});
       let actionHtml = `<button type="button" class="btn-primary-sm" data-fr-add="${p.id}">${escapeHtml(L('add_friend_btn'))}</button>`;
       if (rel && rel.status === 'accepted') actionHtml = `<span class="status-badge status-pub">${escapeHtml(L('friends_badge'))}</span>`;
+      else if (rel && rel.status === 'pending' && rel.addressee_id === myId) actionHtml = `<button type="button" class="btn-primary-sm" data-fr-accept="${rel.id}">${escapeHtml(L('accept_btn'))}</button>`;
       else if (rel && rel.status === 'pending') actionHtml = `<span class="status-badge status-wip">${escapeHtml(L('pending_badge'))}</span>`;
       return `<div class="athlete-row">
         <div><strong>${escapeHtml(p.display_name)}</strong> <span class="badge-set">${rank}</span></div>
@@ -2733,18 +2850,20 @@ async function openFriendPublicProfile(targetId) {
   openModal('friendProfileModal');
 }
 
-// ==================== 1-TO-1 FRIENDS CHAT & SHARING (v17) ====================
+// ==================== 1-TO-1 FRIENDS CHAT & REALTIME NOTIFICATIONS (v17/v24) ====================
 function subscribeChatRealtime() {
   if (!sb || !state.user || state.chatChannel) return;
   try {
     state.chatChannel = sb
-      .channel(`fm_${state.user.id}`)
+      .channel(`user_rt_${state.user.id}`)
       .on(
         'postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'friend_messages', filter: `receiver_id=eq.${state.user.id}` },
         async (payload) => {
           const msg = payload.new;
           if (!msg) return;
+          const senderObj = state.peopleMap.get(msg.sender_id);
+          const senderName = (senderObj && senderObj.display_name) || 'Friend';
           const chatOpen =
             !document.getElementById('chatModal').classList.contains('hidden') &&
             state.chatFriend &&
@@ -2755,14 +2874,32 @@ function subscribeChatRealtime() {
               state.chatMessages.push(msg);
               renderChatMessages(true);
             }
-            await sb.from('friend_messages').update({ read_at: new Date().toISOString() }).eq('id', msg.id);
+            await sb.rpc('mark_chat_read', { p_sender_id: msg.sender_id });
           } else {
             state.unreadBySender[msg.sender_id] = (state.unreadBySender[msg.sender_id] || 0) + 1;
             applyRoleAndProfileUI();
             if (document.getElementById('tab-friends').classList.contains('active')) renderFriendsTab();
             playBeep(940, 0.08, 1);
-            showToast(`${L('chat_new_msg_from')}...`);
+            showToast(`${L('chat_new_msg_from')} ${senderName}`);
+            sendAppNotification(`${L('chat_new_msg_from')} ${senderName}`, msg.body || 'Shared item');
           }
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'friendships', filter: `addressee_id=eq.${state.user.id}` },
+        async (payload) => {
+          const fr = payload.new;
+          if (!fr) return;
+          const { data } = await sb.from('friendships').select('*');
+          state.friendships = data || [];
+          applyRoleAndProfileUI();
+          if (document.getElementById('tab-friends').classList.contains('active')) renderFriendsTab();
+          const senderObj = state.peopleMap.get(fr.requester_id);
+          const senderName = (senderObj && senderObj.display_name) || '';
+          playBeep(880, 0.09, 2);
+          showToast(senderName ? `${L('notif_friend_req')} (${senderName})` : L('notif_friend_req'));
+          sendAppNotification('SW Tracker', senderName ? `${L('notif_friend_req')} — ${senderName}` : L('notif_friend_req'));
         }
       )
       .subscribe();
@@ -2798,14 +2935,9 @@ async function openFriendChat(friendId, friendName, friendRank = 'BASE') {
   state.chatMessages = (data || []).reverse();
   renderChatMessages(true);
 
-  // Mark incoming messages as read
+  // Mark incoming messages as read via safe RPC (v24)
   if ((state.unreadBySender || {})[friendId] || state.chatMessages.some((m) => m.sender_id === friendId && !m.read_at)) {
-    await sb
-      .from('friend_messages')
-      .update({ read_at: new Date().toISOString() })
-      .eq('sender_id', friendId)
-      .eq('receiver_id', myId)
-      .is('read_at', null);
+    await sb.rpc('mark_chat_read', { p_sender_id: friendId });
     delete state.unreadBySender[friendId];
     applyRoleAndProfileUI();
     if (document.getElementById('tab-friends').classList.contains('active')) renderFriendsTab();
@@ -2859,7 +2991,10 @@ function renderChatMessages(scrollBottom = false) {
       }
       return `<div class="chat-bubble ${isMe ? 'me' : 'them'}">
         ${inner}
-        <span class="chat-time mono">${formatChatTime(m.created_at)}</span>
+        <div class="chat-bubble-foot">
+          ${isMe ? `<button type="button" class="chat-del-btn" data-chat-del-id="${m.id}" title="Delete">✕</button>` : ''}
+          <span class="chat-time mono">${formatChatTime(m.created_at)}</span>
+        </div>
       </div>`;
     })
     .join('');
@@ -3043,39 +3178,45 @@ async function handleChatSharedAction(act, msgIdx) {
   }
 
   if (act === 'copy-workout') {
-    const defaultDate = offsetDateISO(1);
-    const promptTxt = currentLang() === 'en' ? 'Copy workout to date (YYYY-MM-DD):' : 'Copia allenamento nella data (YYYY-MM-DD):';
-    const targetDate = window.prompt(promptTxt, defaultDate);
-    if (!targetDate || !/^\d{4}-\d{2}-\d{2}$/.test(targetDate.trim())) return;
-    const cleanDate = targetDate.trim();
-    const existingCount = getPlanForDate(cleanDate).length;
-    const items = p.items || [];
-    for (let i = 0; i < items.length; i++) {
-      const it = items[i];
-      const entry = {
-        id: `plan_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 5)}`,
-        userId: state.user.id,
-        date: cleanDate,
-        sessionName: p.title || `Shared ${p.sessionType || 'SA'}`,
-        sessionType: p.sessionType || 'SA',
-        order: existingCount + i + 1,
-        exercise: it.exercise,
-        targetSets: Number(it.sets) || 4,
-        metricType: it.metricType || 'sec',
-        targetValue: String(it.value || ''),
-        load: it.load || '',
-        restSec: Number(it.restSec) || 180,
-        notes: it.notes || '',
-        completed: false,
-        assignedByCoach: false,
-      };
-      state.plans.push(entry);
-      await upsertPlanDB(entry);
-    }
-    renderPlannerTab();
-    renderTodayPlanRunner();
-    showToast(`${L('chat_workout_copied')} (${cleanDate})`);
+    state.pendingCopyWorkout = p;
+    document.getElementById('copyWorkoutPreviewName').textContent = `${p.title || 'Workout'} (${(p.items || []).length} ex)`;
+    document.getElementById('copyWorkoutDateInput').value = offsetDateISO(1);
+    openModal('copyWorkoutDateModal');
   }
+}
+
+async function executeCopySharedWorkout(cleanDate) {
+  const p = state.pendingCopyWorkout;
+  if (!p || !cleanDate) return;
+  const existingCount = getPlanForDate(cleanDate).length;
+  const items = p.items || [];
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i];
+    const entry = {
+      id: `plan_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 5)}`,
+      userId: state.user.id,
+      date: cleanDate,
+      sessionName: p.title || `Shared ${p.sessionType || 'SA'}`,
+      sessionType: p.sessionType || 'SA',
+      order: existingCount + i + 1,
+      exercise: it.exercise,
+      targetSets: Number(it.sets) || 4,
+      metricType: it.metricType || 'sec',
+      targetValue: String(it.value || ''),
+      load: it.load || '',
+      restSec: Number(it.restSec) || 180,
+      notes: it.notes || '',
+      completed: false,
+      assignedByCoach: false,
+    };
+    state.plans.push(entry);
+    await upsertPlanDB(entry);
+  }
+  state.pendingCopyWorkout = null;
+  closeModal('copyWorkoutDateModal');
+  renderPlannerTab();
+  renderTodayPlanRunner();
+  showToast(`${L('chat_workout_copied')} (${cleanDate})`);
 }
 
 // ==================== SOCIAL TAB (COACH ONLY) ====================
@@ -3892,9 +4033,23 @@ function initEvents() {
     }
   });
   document.getElementById('chatMessagesList').addEventListener('click', async (e) => {
+    const delBtn = e.target.closest('[data-chat-del-id]');
+    if (delBtn) {
+      const msgId = Number(delBtn.dataset.chatDelId);
+      const { error } = await sb.from('friend_messages').delete().eq('id', msgId);
+      if (checkSbError(error)) return;
+      state.chatMessages = state.chatMessages.filter((m) => Number(m.id) !== msgId);
+      renderChatMessages(false);
+      return;
+    }
     const actBtn = e.target.closest('[data-chat-act]');
     if (!actBtn) return;
     await handleChatSharedAction(actBtn.dataset.chatAct, Number(actBtn.dataset.msgIdx));
+  });
+  document.getElementById('copyWorkoutDateForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const dt = document.getElementById('copyWorkoutDateInput').value;
+    if (dt) await executeCopySharedWorkout(dt);
   });
 
   document.getElementById('btnSaveInviteCode').addEventListener('click', async () => {
@@ -4071,13 +4226,35 @@ function initEvents() {
     updateRestUI();
   });
 
-  // Delete & Finish Workout
+  // Edit, Delete, Finish & Unlock Workout (v24)
   document.getElementById('todayLogList').addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-del-set]');
-    if (btn) deleteSet(btn.dataset.delSet);
+    const delBtn = e.target.closest('[data-del-set]');
+    if (delBtn) { deleteSet(delBtn.dataset.delSet); return; }
+    const editRow = e.target.closest('[data-edit-set]');
+    if (editRow) openEditSetModal(editRow.dataset.editSet);
+  });
+  document.getElementById('editSetForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = document.getElementById('editSetId').value;
+    const val = parseFloat(String(document.getElementById('editSetValue').value || '').replace(',', '.'));
+    const load = document.getElementById('editSetLoad').value.trim();
+    const notes = document.getElementById('editSetNotes').value.trim();
+    if (Number.isNaN(val) || val <= 0) return;
+    const s = state.workouts.find((w) => w.id === id);
+    if (!s) return;
+    const { error } = await sb.from('workouts').update({ value: val, load, notes }).eq('id', id);
+    if (checkSbError(error)) return;
+    s.value = val;
+    s.load = load;
+    s.notes = notes;
+    closeModal('editSetModal');
+    renderTodayLog();
+    renderRecentHistory();
+    showToast(L('set_updated'));
   });
   document.getElementById('btnFinishWorkout').addEventListener('click', openConfirmFinishModal);
   document.getElementById('btnConfirmFinishFinal').addEventListener('click', confirmAndLockWorkout);
+  document.getElementById('btnUnlockSession').addEventListener('click', unlockSession);
 
   // Calendar & Planner
   document.getElementById('btnCalPrev').addEventListener('click', () => {
@@ -4361,7 +4538,55 @@ function initEvents() {
     document.getElementById('setPain1').value = labels[0];
     document.getElementById('setPain2').value = labels[1];
     document.querySelectorAll('#langToggleGroup .seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.lang === currentLang()));
+    document.getElementById('setReminderTime').value = state.prefs.reminderTime || '17:00';
+    updateNotifButtonUI();
     openModal('settingsModal');
+  });
+
+  // Notifications & Reminder Controls (v24)
+  document.getElementById('btnEnableNotifs').addEventListener('click', async () => {
+    if (typeof Notification === 'undefined') return;
+    const res = await Notification.requestPermission();
+    updateNotifButtonUI();
+    if (res === 'granted') {
+      showToast(L('notif_enabled'));
+      sendAppNotification('SW Tracker', L('notif_enabled'));
+    } else if (res === 'denied') {
+      showToast(L('notif_denied'));
+    }
+  });
+  document.getElementById('btnTestNotif').addEventListener('click', async () => {
+    if (typeof Notification === 'undefined') return;
+    if (Notification.permission !== 'granted') {
+      const res = await Notification.requestPermission();
+      updateNotifButtonUI();
+      if (res !== 'granted') { showToast(L('notif_denied')); return; }
+    }
+    sendAppNotification('SW Tracker', L('notif_workout_rem_body'));
+    showToast('✓');
+  });
+  document.getElementById('setReminderTime').addEventListener('change', (e) => {
+    state.prefs.reminderTime = e.target.value || '17:00';
+    state.prefs.lastReminderDate = '';
+    saveJSON(PREFS_KEY, state.prefs);
+    checkDailyWorkoutReminder();
+  });
+
+  // Background Resume Resync (Rest Timer + Workout Reminder)
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    if (state.restRunning && state.restEndTs) {
+      const rem = Math.max(0, (state.restEndTs - Date.now()) / 1000);
+      state.restRemainingSec = rem;
+      updateRestUI();
+      if (rem <= 0) {
+        stopRestTimer(true);
+        playBeep(980, 0.14, 3);
+        showToast(L('notif_rest_done'));
+        sendAppNotification('SW Tracker', L('notif_rest_done'));
+      }
+    }
+    if (state.user) checkDailyWorkoutReminder();
   });
 
   document.getElementById('settingsForm').addEventListener('submit', async (e) => {
@@ -4451,7 +4676,7 @@ async function init() {
   }
 
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    navigator.serviceWorker.register('./sw.js').then((reg) => { state.swReg = reg; }).catch(() => {});
   }
 }
 

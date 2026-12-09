@@ -2209,3 +2209,22 @@ input[type="range"].range-input::-moz-range-thumb {
   font-family: var(--font-mono);
   font-weight: 700;
 }
+
+/* ==================== v24 CHAT DELETE & EDITABLE LOG ROW ==================== */
+.chat-bubble-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.chat-del-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-3);
+  font-size: 11px;
+  cursor: pointer;
+  padding: 0 2px;
+}
+.chat-del-btn:active { color: #FCA5A5; }
+.log-row.editable .log-main { cursor: pointer; }
+.log-row.editable .log-main:active { opacity: 0.7; }

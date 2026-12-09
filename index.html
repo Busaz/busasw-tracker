@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="./styles.css?v=23" />
+  <link rel="stylesheet" href="./styles.css?v=24" />
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 </head>
@@ -198,7 +198,10 @@
           </div>
           <div class="locked-text" data-i18n="locked_desc">Questa giornata è stata salvata e bloccata (sola lettura).</div>
           <div id="lockedNotesBox" class="locked-notes hidden"></div>
-          <button type="button" id="btnStoryFromLocked" class="btn-primary btn-md full-w" data-i18n="create_story_btn">Crea Story 9:16</button>
+          <div class="form-row-2">
+            <button type="button" id="btnStoryFromLocked" class="btn-primary btn-md" data-i18n="create_story_btn">Crea Story 9:16</button>
+            <button type="button" id="btnUnlockSession" class="btn-ghost-md" data-i18n="unlock_session_btn">Riapri sessione</button>
+          </div>
         </div>
 
         <!-- Workout Input Area (hidden when locked or when Coach views another athlete) -->
@@ -939,6 +942,18 @@
 
         <button type="submit" class="btn-primary btn-lg full-w" data-i18n="settings_save">Salva Preferenze</button>
 
+        <!-- Notifications & Daily Workout Reminder (v24) -->
+        <hr class="divider" />
+        <span class="section-label" data-i18n="notif_section">NOTIFICHE &amp; PROMEMORIA</span>
+        <div class="form-row-2">
+          <button type="button" id="btnEnableNotifs" class="btn-ghost-md" data-i18n="notif_enable">Attiva Notifiche</button>
+          <button type="button" id="btnTestNotif" class="btn-ghost-md" data-i18n="notif_test">Testa notifica</button>
+        </div>
+        <div class="form-row-2" style="align-items:center;">
+          <label class="field-label" for="setReminderTime" data-i18n="notif_reminder_time">PROMEMORIA ALLENAMENTO</label>
+          <input type="time" id="setReminderTime" class="text-input mono" value="17:00" />
+        </div>
+
         <!-- Coach-Only Google Sheet Import & Backup -->
         <div id="coachSheetTools" class="modal-form hidden">
           <hr class="divider" />
@@ -1480,6 +1495,51 @@
     </div>
   </div>
 
+  <!-- ==================== MODAL: QUICK EDIT LOGGED SET (v24) ==================== -->
+  <div id="editSetModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h3 data-i18n="edit_set_title">Modifica Serie</h3>
+        <button type="button" class="icon-btn" data-close-modal="editSetModal">✕</button>
+      </div>
+      <form id="editSetForm" class="modal-form">
+        <input type="hidden" id="editSetId" />
+        <div id="editSetExLabel" class="plan-item-title">Straddle Planche</div>
+        <div class="form-row-2">
+          <div>
+            <label class="field-label" data-i18n="edit_set_val">VALORE (SEC / REPS)</label>
+            <input type="number" step="0.1" min="0.1" id="editSetValue" class="text-input mono" required />
+          </div>
+          <div>
+            <label class="field-label" data-i18n="load_label">CARICO / SETUP</label>
+            <input type="text" id="editSetLoad" class="text-input" />
+          </div>
+        </div>
+        <label class="field-label" data-i18n="combo_notes">NOTE</label>
+        <input type="text" id="editSetNotes" class="text-input" />
+        <button type="submit" class="btn-primary btn-lg full-w" data-i18n="edit_set_save">Salva Modifiche ✓</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: COPY SHARED WORKOUT DATE PICKER (v24) ==================== -->
+  <div id="copyWorkoutDateModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h3 data-i18n="copy_date_title">Scegli data del Piano</h3>
+        <button type="button" class="icon-btn" data-close-modal="copyWorkoutDateModal">✕</button>
+      </div>
+      <form id="copyWorkoutDateForm" class="modal-form">
+        <div id="copyWorkoutPreviewName" class="muted-text"></div>
+        <input type="date" id="copyWorkoutDateInput" class="text-input mono" required />
+        <div class="form-row-2">
+          <button type="button" class="btn-ghost-lg" data-close-modal="copyWorkoutDateModal" data-i18n="cancel_btn">Annulla</button>
+          <button type="submit" class="btn-primary btn-lg" data-i18n="copy_date_confirm">Copia nel Piano ✓</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- ==================== SIDE MENU DRAWER ==================== -->
   <div id="sideDrawerBackdrop" class="drawer-backdrop hidden" role="dialog" aria-modal="true">
     <aside class="side-drawer">
@@ -1532,6 +1592,6 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status"></div>
 
-  <script type="module" src="./app.js?v=22"></script>
+  <script type="module" src="./app.js?v=24"></script>
 </body>
 </html>
