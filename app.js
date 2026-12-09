@@ -975,13 +975,13 @@ function setPrepSeconds(sec) {
 function syncPrepConfigUI() {
   const sec = getPrepSeconds();
   const chk = document.getElementById('chkPrep3s');
-  if (chk) {
-    chk.checked = sec > 0;
-    const lbl = chk.parentElement && chk.parentElement.querySelector('span');
-    if (lbl) lbl.textContent = sec > 0 ? `${sec}s prep` : '3s prep';
-  }
+  if (chk) chk.checked = sec > 0;
+  const isoPrep = document.getElementById('isoPrepInput');
+  if (isoPrep && document.activeElement !== isoPrep) isoPrep.value = String(sec);
   const valLbl = document.getElementById('fsPrepValLabel');
   if (valLbl) valLbl.textContent = `${sec}s`;
+  const cfVal = document.getElementById('cfPrepVal');
+  if (cfVal) cfVal.textContent = `${sec}s`;
   document.querySelectorAll('#fsPrepPills [data-fs-prep]').forEach((p) => {
     p.classList.toggle('active', Number(p.dataset.fsPrep) === sec);
   });
@@ -992,13 +992,11 @@ const cf = {
   active: false,
   running: false,
   prepping: false,
-  resting: false,
   finished: false,
   item: null,
   mode: 'tap', // 'tap' | 'auto'
   secPerRep: 2,
   rounds: 1,
-  restBetweenRounds: 0,
   roundIdx: 0,
   stepIdx: 0,
   voice: true,
@@ -1082,8 +1080,8 @@ function openComboFlow() {
   cf.item = item;
   cf.active = true;
   cf.rounds = Math.max(1, Number(document.getElementById('repsInput').value) || 1);
-  cf.restBetweenRounds = item.kind === 'circuit' ? Math.max(0, Number(item.rest_between_sec) || 0) : 0;
   resetComboFlow();
+  syncPrepConfigUI();
   document.body.style.overflow = 'hidden';
   document.getElementById('comboFlowOverlay').classList.remove('hidden');
 }
@@ -1122,7 +1120,8 @@ function renderComboFlowUI() {
   document.getElementById('cfAutoSecWrap').classList.toggle('hidden', cf.mode !== 'auto');
   document.getElementById('cfSecPerRepVal').textContent = `${cf.secPerRep}s`;
   document.getElementById('cfRoundsVal').textContent = String(cf.rounds);
-  document.getElementById('cfRestVal').textContent = cf.restBetweenRounds === 0 ? (currentLang() === 'en' ? '0s (Auto)' : '0s (Subito)') : `${cf.restBetweenRounds}s`;
+  const cfPrepEl = document.getElementById('cfPrepVal');
+  if (cfPrepEl) cfPrepEl.textContent = `${getPrepSeconds()}s`;
   document.getElementById('chkCfVoice').checked = cf.voice;
 
   const btnStart = document.getElementById('btnCfStartStop');
@@ -1138,24 +1137,6 @@ function renderComboFlowUI() {
   }
 
   btnStart.textContent = cf.running || cf.prepping ? '■ STOP' : (currentLang() === 'en' ? '▶ START COMBO' : '▶ AVVIA COMBO');
-
-  if (cf.resting) {
-    const remMs = Math.max(0, cf.stepEndTs - Date.now());
-    document.getElementById('cfStepBadge').textContent = currentLang() === 'en' ? `REST · ROUND ${cf.roundIdx + 1} / ${cf.rounds}` : `RECUPERO · SERIE ${cf.roundIdx + 1} / ${cf.rounds}`;
-    document.getElementById('cfExName').textContent = currentLang() === 'en' ? 'Rest Between Rounds' : 'Recupero tra serie';
-    document.getElementById('cfBigMetric').textContent = `${(remMs / 1000).toFixed(1)}s`;
-    const progWrap = document.getElementById('cfProgressWrap');
-    progWrap.classList.remove('hidden');
-    const pct = cf.stepDurationMs > 0 ? Math.max(0, Math.min(100, (remMs / cf.stepDurationMs) * 100)) : 0;
-    document.getElementById('cfProgressFill').style.width = `${pct}%`;
-    const tapHint = document.getElementById('cfTapHint');
-    tapHint.textContent = currentLang() === 'en' ? '👆 TAP TO SKIP REST' : '👆 TOCCA PER SALTARE IL RECUPERO';
-    tapHint.classList.remove('hidden');
-    document.getElementById('cfNextPreview').textContent = `NEXT → Round ${cf.roundIdx + 1}/${cf.rounds} (${formatComboStep(steps[0])})`;
-    return;
-  }
-  const tapHintEl = document.getElementById('cfTapHint');
-  if (tapHintEl) tapHintEl.textContent = L('cf_tap_hint');
 
   const cur = steps[cf.stepIdx];
   if (!cur) return;
@@ -1199,14 +1180,6 @@ function tickComboFlow() {
   if (!cf.running || !cf.stepEndTs) return;
   const rem = cf.stepEndTs - Date.now();
   if (rem <= 0) {
-    if (cf.resting) {
-      cf.resting = false;
-      cancelAnimationFrame(cf.rafId);
-      clearInterval(cf.bgTimer);
-      playBeep(1120, 0.14, 1);
-      runComboFlowStep();
-      return;
-    }
     const cur = cf.item.steps[cf.stepIdx];
     playBeep(cur && cur.metric === 'sec' ? 1046 : 880, 0.14, cur && cur.metric === 'sec' ? 2 : 1);
     advanceComboFlowStep();
@@ -1258,21 +1231,6 @@ function advanceComboFlowStep() {
       finishComboFlow();
       return;
     }
-    if (cf.restBetweenRounds > 0) {
-      cf.resting = true;
-      const durMs = cf.restBetweenRounds * 1000;
-      cf.stepDurationMs = durMs;
-      cf.stepEndTs = Date.now() + durMs;
-      playBeep(880, 0.14, 2);
-      const secWord = currentLang() === 'en' ? 'seconds rest' : 'secondi di recupero';
-      speakComboCue(`${cf.restBetweenRounds} ${secWord}`);
-      renderComboFlowUI();
-      cf.rafId = requestAnimationFrame(tickComboFlow);
-      cf.bgTimer = setInterval(() => {
-        if (cf.running && cf.stepEndTs && Date.now() >= cf.stepEndTs) tickComboFlow();
-      }, 150);
-      return;
-    }
   }
   runComboFlowStep();
 }
@@ -1291,7 +1249,6 @@ function stopComboFlow(resetPos = false) {
   cancelAnimationFrame(cf.rafId);
   cf.prepping = false;
   cf.running = false;
-  cf.resting = false;
   cf.stepEndTs = 0;
   stopBgAudioKeepAlive();
   releaseIsoWakeLock();
@@ -5316,10 +5273,18 @@ function initEvents() {
   });
 
   const chkPrep = document.getElementById('chkPrep3s');
+  const isoPrepInp = document.getElementById('isoPrepInput');
   syncPrepConfigUI();
   chkPrep.addEventListener('change', () => {
     setPrepSeconds(chkPrep.checked ? (getPrepSeconds() || 3) : 0);
   });
+  document.getElementById('btnIsoPrepMinus')?.addEventListener('click', () => setPrepSeconds(getPrepSeconds() - 1));
+  document.getElementById('btnIsoPrepPlus')?.addEventListener('click', () => setPrepSeconds(getPrepSeconds() + 1));
+  isoPrepInp?.addEventListener('input', () => {
+    const n = Number(isoPrepInp.value);
+    if (!Number.isNaN(n) && n >= 0) setPrepSeconds(n);
+  });
+  isoPrepInp?.addEventListener('blur', syncPrepConfigUI);
 
   // Fullscreen Custom Prep Time Controls (v18)
   document.getElementById('fsPrepPills').addEventListener('click', (e) => {
@@ -5420,14 +5385,6 @@ function initEvents() {
   document.getElementById('btnCfSaveSet').addEventListener('click', saveFromComboFlow);
   document.getElementById('cfTapStage').addEventListener('click', () => {
     if (!cf.running || cf.prepping) return;
-    if (cf.resting) {
-      cf.resting = false;
-      cancelAnimationFrame(cf.rafId);
-      clearInterval(cf.bgTimer);
-      playBeep(1120, 0.12, 1);
-      runComboFlowStep();
-      return;
-    }
     const step = cf.item && cf.item.steps[cf.stepIdx];
     if (!step) return;
     if (cf.mode === 'tap' || step.metric === 'max' || step.metric !== 'sec') {
@@ -5445,8 +5402,8 @@ function initEvents() {
   document.getElementById('btnCfSecPlus').addEventListener('click', () => { cf.secPerRep = Math.min(10, cf.secPerRep + 1); renderComboFlowUI(); });
   document.getElementById('btnCfRoundMinus').addEventListener('click', () => { cf.rounds = Math.max(1, cf.rounds - 1); renderComboFlowUI(); });
   document.getElementById('btnCfRoundPlus').addEventListener('click', () => { cf.rounds = Math.min(20, cf.rounds + 1); renderComboFlowUI(); });
-  document.getElementById('btnCfRestMinus').addEventListener('click', () => { cf.restBetweenRounds = Math.max(0, cf.restBetweenRounds - 5); renderComboFlowUI(); });
-  document.getElementById('btnCfRestPlus').addEventListener('click', () => { cf.restBetweenRounds = Math.min(300, cf.restBetweenRounds + 5); renderComboFlowUI(); });
+  document.getElementById('btnCfPrepMinus').addEventListener('click', () => { setPrepSeconds(getPrepSeconds() - 1); });
+  document.getElementById('btnCfPrepPlus').addEventListener('click', () => { setPrepSeconds(getPrepSeconds() + 1); });
   document.getElementById('chkCfVoice').addEventListener('change', (e) => {
     cf.voice = e.target.checked;
     if (!cf.voice && 'speechSynthesis' in window) window.speechSynthesis.cancel();

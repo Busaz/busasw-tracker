@@ -261,10 +261,16 @@
                 <button type="button" id="btnIsoSave" class="btn-save btn-lg" data-i18n="iso_save">✓ SALVA</button>
               </div>
               <div class="stopwatch-sub">
-                <label class="toggle-inline">
-                  <input type="checkbox" id="chkPrep3s" />
-                  <span data-i18n="prep_label">3s prep</span>
-                </label>
+                <div class="cf-mini-ctl">
+                  <label class="toggle-inline">
+                    <input type="checkbox" id="chkPrep3s" />
+                    <span data-i18n="prep_short">Prep</span>
+                  </label>
+                  <button type="button" class="chip-sm" id="btnIsoPrepMinus">−1</button>
+                  <input type="number" id="isoPrepInput" class="iso-cue-input mono" value="0" min="0" max="30" step="1" inputmode="numeric" />
+                  <span class="muted-text mono">s</span>
+                  <button type="button" class="chip-sm" id="btnIsoPrepPlus">+1</button>
+                </div>
                 <div class="nudge-group">
                   <button type="button" class="chip-sm" data-iso-nudge="-1">-1s</button>
                   <button type="button" class="chip-sm" data-iso-nudge="-0.5">-0.5</button>
@@ -1334,10 +1340,10 @@
             <button type="button" class="chip-sm" id="btnCfRoundPlus">+</button>
           </div>
           <div class="cf-mini-ctl">
-            <span class="muted-text" data-i18n="cf_rest_lbl">Rec serie:</span>
-            <button type="button" class="chip-sm" id="btnCfRestMinus">−5</button>
-            <span id="cfRestVal" class="mono" style="font-weight:700;">0s</span>
-            <button type="button" class="chip-sm" id="btnCfRestPlus">+5</button>
+            <span class="muted-text" data-i18n="prep_short">Prep:</span>
+            <button type="button" class="chip-sm" id="btnCfPrepMinus">−1</button>
+            <span id="cfPrepVal" class="mono" style="font-weight:700;">0s</span>
+            <button type="button" class="chip-sm" id="btnCfPrepPlus">+1</button>
           </div>
           <label class="toggle-inline">
             <input type="checkbox" id="chkCfVoice" checked />
@@ -1809,6 +1815,6 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status"></div>
 
-  <script type="module" src="./app.js?v=39"></script>
+  <script type="module" src="./app.js?v=40"></script>
 </body>
 </html>
