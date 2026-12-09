@@ -14,7 +14,7 @@ const state = {
   profile: null,
   allProfiles: [],
   viewingUserId: null,
-  inviteCode: 'BUSASW2026',
+  inviteCode: '',
   googleSheetUrl: '',
   peopleMap: new Map(),
   pendingCopyWorkout: null,
