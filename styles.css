@@ -2331,15 +2331,15 @@ input[type="range"].range-input::-moz-range-thumb {
 /* ==================== v27 SHARE PROFILE PREVIEW FIX & CUSTOM CHIPS ==================== */
 .story-preview-wrap {
   flex-shrink: 0;
-  max-height: 44dvh;
   overflow: hidden;
+  display: flex;
+  justify-content: center;
   align-items: center;
 }
 .story-preview-wrap canvas {
-  width: auto !important;
-  height: min(38dvh, 330px) !important;
+  width: 185px !important;
+  height: 329px !important;
   max-width: 100%;
-  aspect-ratio: 9 / 16;
   display: block;
 }
 .sp-sheet {
@@ -2352,7 +2352,8 @@ input[type="range"].range-input::-moz-range-thumb {
   padding: 8px;
 }
 .sp-preview-wrap canvas {
-  height: min(34dvh, 280px) !important;
+  width: 158px !important;
+  height: 280px !important;
 }
 .sp-controls-scroll {
   flex: 1;
