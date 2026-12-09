@@ -82,6 +82,9 @@ const state = {
   isoStartTs: 0,
   isoRafId: null,
   isoPrepTimer: null,
+  isoCueMode: 'off', // 'off' | 'once' | 'repeat'
+  isoCueSec: 5,
+  isoCueLastMark: 0,
 
   // Rest Timer
   restTotalSec: 180,
@@ -881,6 +884,13 @@ function selectExercise(name, overrides = null) {
       ? (overrides && overrides.notes ? `MAX · ${overrides.notes}` : 'MAX — segna sec o reps effettive a fine serie')
       : (overrides && overrides.notes ? `Focus: ${overrides.notes}` : 'Note rapide / sensazioni / clip ok...');
 
+  if (overrides && overrides.targetValue && (reqMetric === 'sec' || (reqMetric !== 'reps' && meta.metric === 'sec'))) {
+    const parsedTarget = parseFloat(String(overrides.targetValue).replace(',', '.'));
+    if (!Number.isNaN(parsedTarget) && parsedTarget > 0) {
+      setIsoCueSec(Math.round(parsedTarget));
+    }
+  }
+
   renderPresetStrip();
   renderActiveExerciseHeader();
   renderTodayPlanRunner();
@@ -1033,14 +1043,60 @@ function renderStopwatch() {
   syncFullscreenIsoUI();
 }
 
+function syncIsoCueUI() {
+  const mode = state.isoCueMode || 'off';
+  const sec = Math.max(1, Math.min(300, Number(state.isoCueSec) || 5));
+  state.isoCueSec = sec;
+  document.querySelectorAll('[data-cue-modes] [data-cue-mode]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.cueMode === mode);
+  });
+  const inp1 = document.getElementById('isoCueSecInput');
+  const inp2 = document.getElementById('fsCueSecInput');
+  if (inp1 && document.activeElement !== inp1) inp1.value = String(sec);
+  if (inp2 && document.activeElement !== inp2) inp2.value = String(sec);
+}
+
+function setIsoCueMode(mode) {
+  state.isoCueMode = mode === 'once' || mode === 'repeat' ? mode : 'off';
+  state.isoCueLastMark = 0;
+  syncIsoCueUI();
+}
+
+function setIsoCueSec(sec) {
+  const n = Math.max(1, Math.min(300, Math.round(Number(sec) || 5)));
+  state.isoCueSec = n;
+  state.isoCueLastMark = 0;
+  syncIsoCueUI();
+}
+
 function tickStopwatch() {
   if (!state.isoRunning) return;
   state.isoElapsedMs = performance.now() - state.isoStartTs;
+  if (state.isoCueMode !== 'off' && state.isoCueSec > 0) {
+    const cueMs = state.isoCueSec * 1000;
+    if (state.isoCueMode === 'once') {
+      if (state.isoElapsedMs >= cueMs) {
+        state.isoElapsedMs = cueMs;
+        renderStopwatch();
+        stopStopwatch();
+        playBeep(1046, 0.16, 2);
+        showToast(currentLang() === 'en' ? `Target ${state.isoCueSec}s reached ✓` : `Target ${state.isoCueSec}s raggiunto ✓`);
+        return;
+      }
+    } else if (state.isoCueMode === 'repeat') {
+      const step = Math.floor(state.isoElapsedMs / cueMs);
+      if (step > state.isoCueLastMark && step >= 1) {
+        state.isoCueLastMark = step;
+        playBeep(880, 0.12, 1);
+      }
+    }
+  }
   renderStopwatch();
   state.isoRafId = requestAnimationFrame(tickStopwatch);
 }
 
 function startStopwatchNow() {
+  if (state.isoElapsedMs === 0) state.isoCueLastMark = 0;
   state.isoRunning = true;
   state.isoStartTs = performance.now() - state.isoElapsedMs;
   document.getElementById('stopwatchBox').classList.add('running');
@@ -1068,6 +1124,7 @@ function stopStopwatch() {
 function resetStopwatch() {
   stopStopwatch();
   state.isoElapsedMs = 0;
+  state.isoCueLastMark = 0;
   document.getElementById('btnIsoStartStop').textContent = L('iso_start');
   document.getElementById('isoManualInput').value = '0.0';
   syncFullscreenIsoUI();
@@ -4765,7 +4822,7 @@ function initEvents() {
     const it = state.plans.find((p) => p.id === btn.dataset.runPlanId);
     if (it) {
       state.todayPlanOpen = false;
-      selectExercise(it.exercise, { metricType: it.metricType, load: it.load, restSec: it.restSec, notes: it.notes });
+      selectExercise(it.exercise, { metricType: it.metricType, targetValue: it.targetValue, load: it.load, restSec: it.restSec, notes: it.notes });
       if (it.metricType === 'max') {
         showToast(currentLang() === 'en' ? 'MAX loaded — perform set & log actual sec or reps!' : 'MAX caricato — svolgi la serie e segna sec o reps effettive!');
       }
@@ -4820,6 +4877,34 @@ function initEvents() {
   });
   document.getElementById('btnFsPrepPlus').addEventListener('click', () => {
     setPrepSeconds(getPrepSeconds() + 1);
+  });
+
+  // Target Cue / Auto-Stop Controls (v34)
+  syncIsoCueUI();
+  ['isoCueBar', 'fsCueConfig'].forEach((cid) => {
+    const el = document.getElementById(cid);
+    if (!el) return;
+    el.addEventListener('click', (e) => {
+      const mBtn = e.target.closest('[data-cue-mode]');
+      if (mBtn) { setIsoCueMode(mBtn.dataset.cueMode); return; }
+      const dBtn = e.target.closest('[data-cue-delta]');
+      if (dBtn) { setIsoCueSec(state.isoCueSec + Number(dBtn.dataset.cueDelta)); }
+    });
+  });
+  ['isoCueSecInput', 'fsCueSecInput'].forEach((id) => {
+    const inp = document.getElementById(id);
+    if (!inp) return;
+    inp.addEventListener('input', () => {
+      const n = Number(inp.value);
+      if (n >= 1) {
+        state.isoCueSec = Math.min(300, Math.round(n));
+        state.isoCueLastMark = 0;
+        const otherId = id === 'isoCueSecInput' ? 'fsCueSecInput' : 'isoCueSecInput';
+        const other = document.getElementById(otherId);
+        if (other) other.value = String(state.isoCueSec);
+      }
+    });
+    inp.addEventListener('blur', syncIsoCueUI);
   });
 
   // Reps
@@ -4957,7 +5042,7 @@ function initEvents() {
     const items = getPlanForDate(state.activeDate);
     if (items.length > 0) {
       state.sessionType = items[0].sessionType || 'SA';
-      selectExercise(items[0].exercise, { metricType: items[0].metricType, load: items[0].load, restSec: items[0].restSec, notes: items[0].notes });
+      selectExercise(items[0].exercise, { metricType: items[0].metricType, targetValue: items[0].targetValue, load: items[0].load, restSec: items[0].restSec, notes: items[0].notes });
     }
     closeModal('dayDetailModal');
     switchTab('workouts');
