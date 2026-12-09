@@ -1538,6 +1538,11 @@ select.text-input {
   color: #FFFFFF;
   text-align: center;
   font-variant-numeric: tabular-nums;
+  transition: font-size 0.32s cubic-bezier(0.22, 1, 0.36, 1), transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.fs-timer.running .fs-time {
+  font-size: clamp(100px, 27.5vw, 216px);
+  transform: scale(1.04);
 }
 
 .fs-prep-kicker {
@@ -1583,9 +1588,24 @@ select.text-input {
   display: flex;
   flex-direction: column;
   gap: 9px;
-  transition: opacity 0.2s ease;
+  max-height: 160px;
+  overflow: hidden;
+  transform-origin: bottom center;
+  transition: max-height 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease, padding 0.28s ease, border-width 0.28s ease, transform 0.28s ease, margin 0.28s ease;
 }
 .fs-prep-config.dimmed { opacity: 0.32; pointer-events: none; }
+.fs-timer.running .fs-prep-config,
+.fs-timer.prepping .fs-prep-config {
+  max-height: 0;
+  opacity: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  border-width: 0;
+  margin-top: -6px;
+  margin-bottom: -6px;
+  transform: scaleY(0.88);
+  pointer-events: none;
+}
 .fs-prep-config-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .fs-prep-stepper { display: flex; align-items: center; gap: 8px; }
 .fs-prep-val { font-size: 14px; font-weight: 700; color: var(--amber); min-width: 30px; text-align: center; }
