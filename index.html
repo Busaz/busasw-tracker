@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="./styles.css?v=37" />
+  <link rel="stylesheet" href="./styles.css?v=43" />
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 </head>
@@ -31,6 +31,10 @@
         <span class="brand-title">CALISTHENICS <span class="accent">TRACKER</span></span>
       </div>
       <p class="muted-text" style="text-align:center;" data-i18n="auth_sub">Calisthenics Performance &amp; Coaching App</p>
+      <div class="seg-control full-w" id="authLangGroup" style="display:grid;grid-template-columns:1fr 1fr;">
+        <button type="button" class="seg-btn active" data-lang="it">🇮🇹 ITA</button>
+        <button type="button" class="seg-btn" data-lang="en">🇬🇧 ENG</button>
+      </div>
       <div id="authFriendInviteNotice" class="alert-warn hidden" style="border-color:rgba(34,197,94,0.4);background:rgba(34,197,94,0.1);color:#86EFAC;" data-i18n="sp_invite_banner">
         Sei stato invitato su SW Tracker! Accedi o registrati per aggiungere subito il tuo amico.
       </div>
@@ -954,8 +958,8 @@
 
         <label class="field-label" data-i18n="settings_lang_label">LINGUA / LANGUAGE</label>
         <div class="seg-control full-w" id="langToggleGroup" style="display:grid;grid-template-columns:1fr 1fr;">
-          <button type="button" class="seg-btn active" data-lang="it">Italiano</button>
-          <button type="button" class="seg-btn" data-lang="en">English</button>
+          <button type="button" class="seg-btn active" data-lang="it">🇮🇹 ITA</button>
+          <button type="button" class="seg-btn" data-lang="en">🇬🇧 ENG</button>
         </div>
 
         <label class="field-label" data-i18n="settings_name">NOME VISUALIZZATO</label>
@@ -1844,6 +1848,6 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status"></div>
 
-  <script type="module" src="./app.js?v=42"></script>
+  <script type="module" src="./app.js?v=43"></script>
 </body>
 </html>

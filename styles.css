@@ -587,9 +587,13 @@ h1, h2, h3, .brand-title, .exercise-title, .cal-month-title, .fs-title {
 
 .stopwatch-sub {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
   margin-top: 12px;
+}
+.stopwatch-sub > .cf-mini-ctl {
+  justify-content: center;
 }
 
 .toggle-inline {
@@ -603,7 +607,7 @@ h1, h2, h3, .brand-title, .exercise-title, .cal-month-title, .fs-title {
 }
 
 .toggle-inline input { accent-color: var(--accent); width: 16px; height: 16px; }
-.nudge-group { display: flex; gap: 6px; }
+.nudge-group { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 
 /* Reps Stepper */
 .reps-stepper {

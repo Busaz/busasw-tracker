@@ -171,7 +171,7 @@ function setLanguage(lang, notify = false) {
   state.prefs.lang = clean;
   saveJSON(PREFS_KEY, state.prefs);
   applyI18nDOM(clean);
-  document.querySelectorAll('#langToggleGroup .seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.lang === clean));
+  document.querySelectorAll('[data-lang]').forEach((b) => b.classList.toggle('active', b.dataset.lang === clean));
   if (state.user) {
     applyRoleAndProfileUI();
     renderAll();
@@ -5770,7 +5770,7 @@ function initEvents() {
 
   // Settings & Sync
   document.getElementById('btnSync').addEventListener('click', () => loadUserData(false));
-  document.querySelectorAll('#langToggleGroup .seg-btn').forEach((btn) => {
+  document.querySelectorAll('[data-lang]').forEach((btn) => {
     btn.addEventListener('click', () => setLanguage(btn.dataset.lang, true));
   });
   document.getElementById('btnSettings').addEventListener('click', () => {
