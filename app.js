@@ -869,6 +869,14 @@ async function togglePinExercise(name) {
     showToast(`★ "${name}" aggiunto ai 1-Tap!`);
   }
   state.profile.pinned_exercises = pins;
+  const viewedProf = getViewedProfile();
+  if (viewedProf && viewedProf !== state.profile) {
+    viewedProf.pinned_exercises = pins;
+  }
+  const apSelf = state.allProfiles.find((p) => state.user && p.id === state.user.id);
+  if (apSelf && apSelf !== state.profile) {
+    apSelf.pinned_exercises = pins;
+  }
   renderPresetStrip();
   if (added) {
     const strip = document.getElementById('presetStrip');
