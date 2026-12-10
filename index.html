@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="./styles.css?v=49" />
+  <link rel="stylesheet" href="./styles.css?v=50" />
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 </head>
@@ -80,10 +80,7 @@
     <!-- Top Header (Thumb-First Stylish: SW circle + Streak | Date/Role | Menu) -->
     <header class="top-bar">
       <div class="top-left">
-        <div class="brand">
-          <span class="brand-circle">SW</span>
-          <span class="brand-title sr-only">SW <span class="accent">TRACKER</span></span>
-        </div>
+        <span class="brand-title sr-only">SW <span class="accent">TRACKER</span></span>
         <button type="button" id="headerStreakPill" class="streak-header-pill" title="Streak">
           <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"></path></svg>
           <span id="headerStreakVal" class="mono">0g</span>
@@ -413,29 +410,29 @@
       <!-- ==================== TAB 2: PIANIFICA ALLENAMENTI ==================== -->
       <section id="tab-plan" class="tab-panel">
         <div class="card streak-card">
-          <div class="streak-main">
-            <div class="streak-icon-box" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"></path></svg>
-            </div>
-            <div>
+          <div class="streak-top-row">
+            <div class="streak-main">
+              <div class="streak-icon-box" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"></path></svg>
+              </div>
               <div class="streak-num mono"><span id="streakCount">0</span> <span class="streak-unit" data-i18n="streak_days">giorni</span></div>
-              <div class="streak-sub" data-i18n="streak_sub">Streak intelligente (Allenamenti + Rest Day)</div>
+            </div>
+            <div class="streak-stats">
+              <div class="streak-mini">
+                <span class="kpi-label" data-i18n="kpi_month">MESE</span>
+                <span id="monthWorkoutsCount" class="mono">0</span>
+              </div>
+              <div class="streak-mini">
+                <span class="kpi-label" data-i18n="kpi_rest">REST</span>
+                <span id="monthRestCount" class="mono">0</span>
+              </div>
+              <div class="streak-mini">
+                <span class="kpi-label" data-i18n="kpi_record">RECORD</span>
+                <span id="bestStreakCount" class="mono">0g</span>
+              </div>
             </div>
           </div>
-          <div class="streak-stats">
-            <div class="streak-mini">
-              <span class="kpi-label" data-i18n="kpi_month">MESE</span>
-              <span id="monthWorkoutsCount" class="mono">0</span>
-            </div>
-            <div class="streak-mini">
-              <span class="kpi-label" data-i18n="kpi_rest">REST</span>
-              <span id="monthRestCount" class="mono">0</span>
-            </div>
-            <div class="streak-mini">
-              <span class="kpi-label" data-i18n="kpi_record">RECORD</span>
-              <span id="bestStreakCount" class="mono">0g</span>
-            </div>
-          </div>
+          <div class="streak-sub" data-i18n="streak_sub">Streak intelligente (Allenamenti + Rest Day)</div>
         </div>
 
         <div id="copyModeBanner" class="copy-banner hidden">
@@ -1415,7 +1412,7 @@
       <div class="modal-head">
         <div>
           <h3 data-i18n="pr_title">I tuoi PR &amp; Livello</h3>
-          <span id="prRankBadge" class="badge-sa" style="margin-top:4px;display:inline-block;">LIVELLO: BASE</span>
+          <span id="prRankBadge" class="badge-sa" style="margin-top:4px;">LIVELLO: BASE</span>
         </div>
         <button type="button" class="icon-btn" data-close-modal="prModal">✕</button>
       </div>
@@ -1812,7 +1809,7 @@
           </div>
           <div>
             <div id="drawerUserName" class="drawer-name">Atleta</div>
-            <span id="drawerRankBadge" class="badge-sa" style="margin-top:4px;display:inline-block;">LIVELLO: BASE</span>
+            <span id="drawerRankBadge" class="badge-sa" style="margin-top:4px;">LIVELLO: BASE</span>
           </div>
         </button>
         <button type="button" id="btnCloseDrawer" class="icon-btn" aria-label="Close menu">✕</button>
