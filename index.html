@@ -16,9 +16,9 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="./styles.css?v=43" />
+  <link rel="stylesheet" href="./styles.css?v=49" />
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 </head>
@@ -77,20 +77,28 @@
 
   <!-- ==================== MAIN APP SHELL ==================== -->
   <div id="appShell" class="app-shell hidden">
-    <!-- Top Header (Clean single-line SW TRACKER + Streak + Menu) -->
+    <!-- Top Header (Thumb-First Stylish: SW circle + Streak | Date/Role | Menu) -->
     <header class="top-bar">
-      <div class="brand">
-        <span class="brand-dot"></span>
-        <span class="brand-title">SW <span class="accent">TRACKER</span></span>
-        <span id="userRoleTag" class="brand-tag hidden">COACH</span>
-      </div>
-      <div class="top-actions">
+      <div class="top-left">
+        <div class="brand">
+          <span class="brand-circle">SW</span>
+          <span class="brand-title sr-only">SW <span class="accent">TRACKER</span></span>
+        </div>
         <button type="button" id="headerStreakPill" class="streak-header-pill" title="Streak">
           <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"></path></svg>
           <span id="headerStreakVal" class="mono">0g</span>
         </button>
+      </div>
+      <div class="top-center">
+        <div class="top-center-row">
+          <span id="topUserName" class="top-user-name">SW Tracker</span>
+          <span id="userRoleTag" class="brand-tag hidden">COACH</span>
+        </div>
+        <input type="date" id="workoutDate" class="header-date-input mono" aria-label="Data allenamento" />
+      </div>
+      <div class="top-actions">
         <button id="btnOpenDrawer" class="icon-btn rel-btn" type="button" aria-label="Menu">
-          <svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <line x1="3" y1="7" x2="21" y2="7"></line>
             <line x1="3" y1="12" x2="21" y2="12"></line>
             <line x1="3" y1="17" x2="21" y2="17"></line>
@@ -137,23 +145,6 @@
         <div id="coachViewingNotice" class="coach-viewing-banner hidden">
           <span>Stai vedendo i log di <strong id="coachViewingName"></strong> (sola lettura su Allena; modifica le sue schede in Pianifica).</span>
           <button type="button" id="btnBackToSelf" class="chip-sm" data-i18n="back_to_me">Torna a me</button>
-        </div>
-
-        <!-- Session Strip -->
-        <div class="session-bar card">
-          <div class="session-row">
-            <input type="date" id="workoutDate" class="date-input mono" />
-            <div class="seg-control" id="sessionTypeGroup">
-              <button type="button" class="seg-btn active" data-session="SA">SA</button>
-              <button type="button" class="seg-btn" data-session="BA">BA</button>
-              <button type="button" class="seg-btn" data-session="FR">FR</button>
-              <button type="button" class="seg-btn" data-session="Mix">Mix</button>
-            </div>
-            <button type="button" id="btnRepeatLast" class="btn-ghost-sm" data-i18n="repeat_btn">
-              ↻ Ripeti
-            </button>
-          </div>
-          <div id="repeatBanner" class="repeat-chips hidden"></div>
         </div>
 
         <!-- Coach Feedback Banner (shown if Coach left feedback for this date) -->
@@ -216,29 +207,22 @@
           </div>
         </div>
 
-        <!-- Workout Input Area (hidden when locked or when Coach views another athlete) -->
-        <div id="workoutInputArea">
-          <div class="presets-wrap">
-            <div class="section-head">
-              <span class="section-label" data-i18n="favorites_label">1-TAP PREFERITI</span>
-              <div class="head-links">
-                <button type="button" id="btnOpenComboModal" class="link-btn" data-i18n="combos_link">Combo / Circuiti</button>
-                <button type="button" id="btnOpenExerciseModal" class="link-btn">DB (<span id="dbCount">213</span>) →</button>
-              </div>
-            </div>
-            <div id="presetStrip" class="preset-strip"></div>
-          </div>
+        <!-- Workout Input Area (Thumb-First Stylish Layout) -->
+        <div id="workoutInputArea" class="workout-input-stack">
+          <!-- FRAMELESS HERO LOGGER -->
+          <div class="logger-card hero-stage">
+            <button type="button" id="btnIsoFullscreen" class="fs-corner-btn" title="Timer a schermo intero" aria-label="Timer a schermo intero">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
+            </button>
 
-          <div class="card logger-card">
             <div class="logger-head">
-              <div>
-                <div class="exercise-meta">
-                  <span id="activeExerciseType" class="badge-sa">SA</span>
-                  <span id="activeSetBadge" class="badge-set mono">SERIE #1</span>
-                </div>
-                <h2 id="activeExerciseName" class="exercise-title">Straddle Planche</h2>
+              <div class="exercise-meta">
+                <span id="activeExerciseType" class="badge-sa">SA</span>
+                <span class="meta-sep">·</span>
+                <span id="activeSetBadge" class="badge-set mono">SERIE #1</span>
               </div>
-              <div class="seg-control seg-sm" id="metricTypeGroup">
+              <h2 id="activeExerciseName" class="exercise-title">Straddle Planche</h2>
+              <div class="seg-control seg-sm metric-pill" id="metricTypeGroup">
                 <button type="button" class="seg-btn active" data-metric="sec">Sec</button>
                 <button type="button" class="seg-btn" data-metric="reps">Reps</button>
               </div>
@@ -247,7 +231,6 @@
             <!-- ISOMETRIC STOPWATCH + DIRECT MANUAL EDIT MODE -->
             <div id="isoPanel" class="metric-panel">
               <div class="stopwatch-box" id="stopwatchBox">
-                <button type="button" id="btnIsoFullscreen" class="fs-corner-btn" title="Timer a schermo intero" aria-label="Timer a schermo intero">⛶</button>
                 <div class="iso-edit-row">
                   <input
                     type="number"
@@ -262,44 +245,72 @@
                   />
                   <span class="iso-unit mono">s</span>
                 </div>
-                <div class="iso-hint" data-i18n="iso_hint">Tocca il numero per scrivere i secondi a mano oppure usa il cronometro</div>
+                <div class="iso-hint" data-i18n="iso_hint">Tocca per inserire a mano</div>
                 <div id="prepOverlay" class="prep-badge hidden"><span data-i18n="prep_badge">PREPARA:</span> <span id="prepCount">3</span></div>
               </div>
+
+              <!-- Unified 5-Button Nudge Pill Dock (0 centered) -->
+              <div class="nudge-dock">
+                <div class="nudge-group">
+                  <button type="button" class="chip-sm mono" data-iso-nudge="-1">-1s</button>
+                  <button type="button" class="chip-sm mono" data-iso-nudge="-0.5">-0.5</button>
+                  <button type="button" class="chip-sm mono nudge-zero" id="btnIsoReset">0</button>
+                  <button type="button" class="chip-sm mono" data-iso-nudge="0.5">+0.5</button>
+                  <button type="button" class="chip-sm mono" data-iso-nudge="1">+1s</button>
+                </div>
+              </div>
+
+              <!-- 50/50 Symmetrical Hero CTAs -->
               <div class="stopwatch-actions">
                 <button type="button" id="btnIsoStartStop" class="btn-primary btn-lg" data-i18n="iso_start">▶ START TENUTA</button>
                 <button type="button" id="btnIsoSave" class="btn-save btn-lg" data-i18n="iso_save">✓ SALVA</button>
               </div>
-              <div class="stopwatch-sub">
+
+              <!-- 50/50 Compact Prep & Avviso Pills -->
+              <div class="util-pills-row">
+                <button type="button" id="btnTogglePrepTray" class="util-pill-btn" aria-expanded="false">
+                  <span class="util-dot" id="prepStatusDot"></span>
+                  <span data-i18n="prep_short">Prep</span>
+                  <span id="prepPillVal" class="mono util-val">0 s</span>
+                </button>
+                <button type="button" id="btnToggleCueTray" class="util-pill-btn" aria-expanded="false">
+                  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+                  <span id="cuePillLabel">Avviso</span>
+                  <span id="cuePillVal" class="util-val-accent">Off</span>
+                </button>
+              </div>
+
+              <!-- Collapsible Prep Controls (preserves 100% of original IDs) -->
+              <div id="prepTray" class="util-tray hidden">
                 <div class="cf-mini-ctl">
                   <label class="toggle-inline">
                     <input type="checkbox" id="chkPrep3s" />
                     <span data-i18n="prep_short">Prep</span>
                   </label>
-                  <button type="button" class="chip-sm" id="btnIsoPrepMinus">−1</button>
-                  <input type="number" id="isoPrepInput" class="iso-cue-input mono" value="0" min="0" max="30" step="1" inputmode="numeric" />
-                  <span class="muted-text mono">s</span>
-                  <button type="button" class="chip-sm" id="btnIsoPrepPlus">+1</button>
-                </div>
-                <div class="nudge-group">
-                  <button type="button" class="chip-sm" data-iso-nudge="-1">-1s</button>
-                  <button type="button" class="chip-sm" data-iso-nudge="-0.5">-0.5</button>
-                  <button type="button" class="chip-sm" data-iso-nudge="0.5">+0.5</button>
-                  <button type="button" class="chip-sm" data-iso-nudge="1">+1s</button>
-                  <button type="button" class="chip-sm" id="btnIsoReset">0</button>
+                  <div class="iso-cue-stepper">
+                    <button type="button" class="chip-sm" id="btnIsoPrepMinus">−1</button>
+                    <input type="number" id="isoPrepInput" class="iso-cue-input mono" value="0" min="0" max="30" step="1" inputmode="numeric" />
+                    <span class="muted-text mono">s</span>
+                    <button type="button" class="chip-sm" id="btnIsoPrepPlus">+1</button>
+                  </div>
                 </div>
               </div>
-              <div class="iso-cue-bar" id="isoCueBar">
-                <span class="iso-cue-lbl" data-i18n="iso_cue_lbl">🔔 Avviso</span>
-                <div class="iso-cue-modes" data-cue-modes>
-                  <button type="button" class="pill active" data-cue-mode="off">Off</button>
-                  <button type="button" class="pill" data-cue-mode="once" data-i18n="iso_cue_once">1× Stop</button>
-                  <button type="button" class="pill" data-cue-mode="repeat" data-i18n="iso_cue_repeat">Ogni Xs</button>
-                </div>
-                <div class="iso-cue-stepper">
-                  <button type="button" class="chip-sm" data-cue-delta="-1">−1</button>
-                  <input type="number" id="isoCueSecInput" class="iso-cue-input mono" value="5" min="1" max="300" step="1" inputmode="numeric" />
-                  <span class="muted-text mono">s</span>
-                  <button type="button" class="chip-sm" data-cue-delta="1">+1</button>
+
+              <!-- Collapsible Avviso Controls (preserves 100% of original IDs) -->
+              <div id="cueTray" class="util-tray hidden">
+                <div class="iso-cue-bar" id="isoCueBar">
+                  <span class="iso-cue-lbl" data-i18n="iso_cue_lbl">🔔 Avviso</span>
+                  <div class="iso-cue-modes" data-cue-modes>
+                    <button type="button" class="pill active" data-cue-mode="off">Off</button>
+                    <button type="button" class="pill" data-cue-mode="once" data-i18n="iso_cue_once">1× Stop</button>
+                    <button type="button" class="pill" data-cue-mode="repeat" data-i18n="iso_cue_repeat">Ogni Xs</button>
+                  </div>
+                  <div class="iso-cue-stepper">
+                    <button type="button" class="chip-sm" data-cue-delta="-1">−1</button>
+                    <input type="number" id="isoCueSecInput" class="iso-cue-input mono" value="5" min="1" max="300" step="1" inputmode="numeric" />
+                    <span class="muted-text mono">s</span>
+                    <button type="button" class="chip-sm" data-cue-delta="1">+1</button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -322,7 +333,7 @@
                 <button type="button" class="pill" data-rep="8">8</button>
                 <button type="button" class="pill" data-rep="10">10</button>
               </div>
-              <button type="button" id="btnOpenComboFlow" class="btn-ghost-md full-w hidden" style="border-color:rgba(220,38,38,0.45);color:#FCA5A5;" data-i18n="cf_open_btn">
+              <button type="button" id="btnOpenComboFlow" class="btn-ghost-md full-w hidden" style="border-color:rgba(217,30,42,0.45);color:#FCA5A5;" data-i18n="cf_open_btn">
                 ⚡ AVVIA COMBO FLOW (GUIDATO)
               </button>
               <button type="button" id="btnRepsSave" class="btn-primary btn-lg full-w" data-i18n="reps_save_btn">
@@ -330,17 +341,51 @@
               </button>
             </div>
           </div>
+
+          <!-- THUMB-FIRST SESSION TYPE + 3-COL FAVORITES CARD -->
+          <div class="card thumb-selector-card">
+            <div class="seg-control full-w session-seg" id="sessionTypeGroup">
+              <button type="button" class="seg-btn active" data-session="SA">SA</button>
+              <button type="button" class="seg-btn" data-session="BA">BA</button>
+              <button type="button" class="seg-btn" data-session="FR">FR</button>
+              <button type="button" class="seg-btn" data-session="Mix">Mix</button>
+            </div>
+            <div id="presetStrip" class="preset-strip"></div>
+            <div id="presetDots" class="preset-dots hidden"></div>
+          </div>
+
+          <!-- 3-COLUMN QUICK TOOLS BAR (Ripeti | Combo | DB) -->
+          <div class="card quick-tools-card">
+            <div class="quick-tools-row">
+              <button type="button" id="btnRepeatLast" class="tool-pill-btn" data-i18n="repeat_btn">↻ Ripeti</button>
+              <button type="button" id="btnOpenComboModal" class="tool-pill-btn" data-i18n="combos_link">Combo</button>
+              <button type="button" id="btnOpenExerciseModal" class="tool-pill-btn tool-pill-accent mono">DB <span id="dbCount">213</span></button>
+            </div>
+            <div id="repeatBanner" class="repeat-chips hidden"></div>
+          </div>
         </div><!-- /#workoutInputArea -->
 
-        <!-- Today's Logged Sets -->
-        <div class="section-head">
-          <span class="section-label"><span data-i18n="today_log_prefix">LOG DEL GIORNO</span> (<span id="todaySetsCount">0</span> <span data-i18n="sets_unit">SERIE</span>)</span>
-          <div class="head-links">
-            <button type="button" id="btnStoryFromWorkout" class="link-btn hidden">Story 9:16</button>
-            <button type="button" id="btnManualRest" class="link-btn" data-i18n="start_rest_btn">Avvia recupero</button>
+        <!-- Today's Logged Sets (Unified Clean Card) -->
+        <div class="card log-section-card">
+          <div class="log-card-header">
+            <span class="log-card-title">
+              <span data-i18n="today_log_prefix">Log del giorno</span>
+              <span class="meta-sep">·</span>
+              <span id="todaySetsCount" class="mono">0</span>
+              <span data-i18n="sets_unit">serie</span>
+            </span>
           </div>
+          <div id="todayLogList" class="log-list"></div>
+          <button type="button" id="btnStoryFromWorkout" class="btn-ghost-sm full-w hidden">Story 9:16</button>
+          <div class="log-actions-row">
+            <button type="button" id="btnManualRest" class="tool-pill-btn tool-pill-accent" data-i18n="start_rest_btn">Avvia recupero</button>
+            <button type="button" id="btnToggleHistory" class="tool-pill-btn" data-i18n="recent_history">Ultime sessioni</button>
+          </div>
+          <details id="recentHistoryDetails" class="history-details">
+            <summary class="sr-only" data-i18n="recent_history">Ultime sessioni registrate</summary>
+            <div id="recentHistoryList" class="history-list"></div>
+          </details>
         </div>
-        <div id="todayLogList" class="log-list"></div>
 
         <!-- Coach Leave Feedback Card (shown ONLY when Coach views an athlete) -->
         <div id="coachLeaveFeedbackCard" class="card finish-card hidden">
@@ -363,12 +408,6 @@
             ✓ CONFERMA &amp; CHIUDI ALLENAMENTO
           </button>
         </div>
-
-        <!-- Previous Sessions Quick History -->
-        <details class="history-details">
-          <summary data-i18n="recent_history">Ultime sessioni registrate</summary>
-          <div id="recentHistoryList" class="history-list"></div>
-        </details>
       </section>
 
       <!-- ==================== TAB 2: PIANIFICA ALLENAMENTI ==================== -->
@@ -676,6 +715,7 @@
       <input type="search" id="exerciseSearchInput" class="text-input" placeholder="Cerca skill (es. Planche, 360, Shrimp Flip, Front Lever, OAP)..." data-i18n-ph="db_search_ph" autocomplete="off" />
       <div class="quick-pills scroll-x" id="exerciseTypeFilter">
         <button type="button" class="pill active" data-etype="ALL" data-i18n="db_filter_all">Tutti</button>
+        <button type="button" class="pill" data-etype="STARRED" data-i18n="db_filter_starred">★ Preferiti</button>
         <button type="button" class="pill" data-etype="SA" data-i18n="db_filter_sa">SA (Tese)</button>
         <button type="button" class="pill" data-etype="BA" data-i18n="db_filter_ba">BA (Piegate)</button>
         <button type="button" class="pill" data-etype="FR" data-i18n="db_filter_fr">FR (Freestyle)</button>

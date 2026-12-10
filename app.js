@@ -635,6 +635,11 @@ function applyRoleAndProfileUI() {
   if (drawerCoachBtn) drawerCoachBtn.classList.toggle('hidden', !isCoach());
   const dName = document.getElementById('drawerUserName');
   if (dName && state.profile) dName.textContent = state.profile.display_name || 'Atleta';
+  const topName = document.getElementById('topUserName');
+  if (topName && (viewed || state.profile)) {
+    const nm = (viewed && viewed.display_name) || (state.profile && state.profile.display_name) || 'SW Tracker';
+    topName.textContent = isViewingOther() ? nm : `${nm}`;
+  }
   const dRank = document.getElementById('drawerRankBadge');
   if (dRank && state.profile) dRank.textContent = `${L('pr_level_prefix')} ${computeAthleteRank(state.profile.prs || {})}`;
   if (state.profile) {
@@ -849,10 +854,25 @@ async function togglePinExercise(name) {
   state.profile.pinned_exercises = pins;
   renderPresetStrip();
   renderExerciseSearchResults();
+  if (!document.getElementById('comboModal')?.classList.contains('hidden')) renderComboModal();
   await sb.from('profiles').update({ pinned_exercises: pins }).eq('id', state.user.id);
 }
 
+function findComboByPinName(name) {
+  if (!name) return null;
+  const isCombo = name.startsWith('[COMBO] ');
+  const isCircuit = name.startsWith('[CIRCUITO] ');
+  if (!isCombo && !isCircuit) return null;
+  const clean = name.replace(/^\[(COMBO|CIRCUITO)\]\s*/i, '').trim().toLowerCase();
+  const kind = isCombo ? 'combo' : 'circuit';
+  return state.combos.find((c) => c.kind === kind && c.name.toLowerCase() === clean) || null;
+}
+
 function inferExerciseMeta(name) {
+  if (name.startsWith('[COMBO] ') || name.startsWith('[CIRCUITO] ')) {
+    const c = findComboByPinName(name);
+    return { type: name.startsWith('[COMBO] ') ? 'COMBO' : 'CIRCUITO', metric: 'reps', rest: (c && Number(c.rest_between_sec)) || 180 };
+  }
   const preset = CORE_PRESETS.find((p) => p.name.toLowerCase() === name.toLowerCase());
   if (preset) return { type: preset.type, metric: preset.metric, rest: preset.defaultRest };
   const dbEx = state.exercises.find((e) => e.name.toLowerCase() === name.toLowerCase());
@@ -864,6 +884,17 @@ function inferExerciseMeta(name) {
 }
 
 function selectExercise(name, overrides = null) {
+  if (!overrides && (name.startsWith('[COMBO] ') || name.startsWith('[CIRCUITO] '))) {
+    const c = findComboByPinName(name);
+    if (c) {
+      const stepsTxt = (c.steps || []).map(formatComboStep).join(c.kind === 'combo' ? ' → ' : ' · ');
+      overrides = {
+        metricType: 'reps',
+        load: c.kind === 'circuit' ? `${c.rounds || 1} giri · Rec ${c.rest_between_sec || 0}s` : 'Combo',
+        notes: stepsTxt,
+      };
+    }
+  }
   state.activeExercise = name;
   const meta = inferExerciseMeta(name);
   state.activeExerciseType = meta.type;
@@ -922,21 +953,59 @@ function renderActiveExerciseHeader() {
   document.getElementById('activeSetBadge').textContent = `${setWord} #${getNextSetNumber(state.activeExercise, state.activeDate)}`;
 }
 
+function formatPresetChipLabel(name) {
+  const preset = CORE_PRESETS.find((p) => p.name.toLowerCase() === name.toLowerCase());
+  if (preset) return preset.short;
+  if (name.startsWith('[COMBO] ')) {
+    const clean = name.slice(8).trim();
+    return `⚡ ${clean.length > 13 ? clean.slice(0, 12) + '…' : clean}`;
+  }
+  if (name.startsWith('[CIRCUITO] ')) {
+    const clean = name.slice(11).trim();
+    return `🔁 ${clean.length > 13 ? clean.slice(0, 12) + '…' : clean}`;
+  }
+  return name.length > 16 ? name.slice(0, 15) + '…' : name;
+}
+
 function renderPresetStrip() {
   const wrap = document.getElementById('presetStrip');
+  const dotsWrap = document.getElementById('presetDots');
   const pins = getPinnedExerciseNames();
-  wrap.innerHTML = pins
-    .map((name) => {
-      const preset = CORE_PRESETS.find((p) => p.name.toLowerCase() === name.toLowerCase());
-      const meta = inferExerciseMeta(name);
-      const shortName = preset ? preset.short : name.length > 16 ? name.slice(0, 15) + '…' : name;
-      const active = name.toLowerCase() === state.activeExercise.toLowerCase() ? 'active' : '';
-      return `<button type="button" class="preset-chip ${active}" data-preset="${escapeHtml(name)}">
-        <span>${escapeHtml(shortName)}</span>
-        <span class="tag-mini">${meta.type}</span>
-      </button>`;
+  const pageSize = 6;
+  const pages = [];
+  for (let i = 0; i < pins.length; i += pageSize) {
+    pages.push(pins.slice(i, i + pageSize));
+  }
+  if (pages.length === 0) pages.push([]);
+
+  wrap.innerHTML = pages
+    .map((pagePins) => {
+      const chips = pagePins
+        .map((name) => {
+          const meta = inferExerciseMeta(name);
+          const shortName = formatPresetChipLabel(name);
+          const active = name.toLowerCase() === state.activeExercise.toLowerCase() ? 'active' : '';
+          return `<button type="button" class="preset-chip ${active}" data-preset="${escapeHtml(name)}" title="${escapeHtml(name)}">
+            <span>${escapeHtml(shortName)}</span>
+            <span class="tag-mini">${escapeHtml(meta.type)}</span>
+          </button>`;
+        })
+        .join('');
+      return `<div class="preset-page">${chips}</div>`;
     })
     .join('');
+
+  if (dotsWrap) {
+    if (pages.length > 1) {
+      dotsWrap.classList.remove('hidden');
+      dotsWrap.innerHTML = pages
+        .map((_, idx) => `<button type="button" class="preset-dot ${idx === 0 ? 'active' : ''}" data-preset-page="${idx}" aria-label="Pagina ${idx + 1}"></button>`)
+        .join('');
+    } else {
+      dotsWrap.classList.add('hidden');
+      dotsWrap.innerHTML = '';
+    }
+  }
   document.getElementById('dbCount').textContent = String(state.exercises.length);
 }
 
@@ -982,6 +1051,10 @@ function syncPrepConfigUI() {
   if (isoPrep && document.activeElement !== isoPrep) isoPrep.value = String(sec);
   const valLbl = document.getElementById('fsPrepValLabel');
   if (valLbl) valLbl.textContent = `${sec}s`;
+  const prepPillVal = document.getElementById('prepPillVal');
+  if (prepPillVal) prepPillVal.textContent = `${sec} s`;
+  const prepDot = document.getElementById('prepStatusDot');
+  if (prepDot) prepDot.classList.toggle('active', sec > 0);
   const cfVal = document.getElementById('cfPrepVal');
   if (cfVal) cfVal.textContent = `${sec}s`;
   document.querySelectorAll('#fsPrepPills [data-fs-prep]').forEach((p) => {
@@ -1382,6 +1455,11 @@ function syncIsoCueUI() {
   const inp2 = document.getElementById('fsCueSecInput');
   if (inp1 && document.activeElement !== inp1) inp1.value = String(sec);
   if (inp2 && document.activeElement !== inp2) inp2.value = String(sec);
+  const cuePillVal = document.getElementById('cuePillVal');
+  if (cuePillVal) {
+    cuePillVal.textContent = mode === 'off' ? 'Off' : mode === 'once' ? `1× ${sec}s` : `${sec}s`;
+    cuePillVal.classList.toggle('is-on', mode !== 'off');
+  }
 }
 
 function setIsoCueMode(mode) {
@@ -2889,6 +2967,7 @@ function renderComboModal() {
     return;
   }
   const btnLabel = isPlanTarget ? L('combo_use_plan') : L('combo_use_workout');
+  const pins = new Set(getPinnedExerciseNames().map((p) => p.toLowerCase()));
   listEl.innerHTML = items
     .map((c) => {
       const stepsStr = (c.steps || []).map(formatComboStep).join(tab === 'combo' ? ' → ' : ' · ');
@@ -2897,6 +2976,8 @@ function renderComboModal() {
       const canDelete = Boolean(state.user && (c.created_by === state.user.id || isCoach()));
       const defaultReps = tab === 'circuit' ? Math.max(1, Number(c.rounds) || 1) : 1;
       const unitLabel = tab === 'circuit' ? (currentLang() === 'en' ? 'rds' : 'giri') : 'rep';
+      const pinName = `${c.kind === 'combo' ? '[COMBO]' : '[CIRCUITO]'} ${c.name}`;
+      const isPinned = pins.has(pinName.toLowerCase());
       return `<div class="combo-card">
         <div class="social-card-top">
           <strong>${escapeHtml(c.name)}</strong>
@@ -2912,6 +2993,7 @@ function renderComboModal() {
             <button type="button" class="combo-step-btn" data-combo-inc="${c.id}" aria-label="+">+</button>
           </div>
           <button type="button" class="btn-primary btn-md" style="flex:1;" data-use-combo="${c.id}">${btnLabel}</button>
+          <button type="button" class="pin-btn ${isPinned ? 'pinned' : ''}" data-pin-combo="${escapeHtml(pinName)}" title="Fissa nei 1-Tap">★</button>
           ${canDelete ? `<button type="button" class="combo-del-btn" data-del-combo="${c.id}" title="Elimina">✕</button>` : ''}
         </div>
       </div>`;
@@ -4454,7 +4536,40 @@ function renderExerciseSearchResults() {
   const raw = document.getElementById('exerciseSearchInput').value.trim();
   const q = raw.toLowerCase();
   const listEl = document.getElementById('exerciseResultsList');
-  const pins = new Set(getPinnedExerciseNames().map((p) => p.toLowerCase()));
+  const pinNames = getPinnedExerciseNames();
+  const pins = new Set(pinNames.map((p) => p.toLowerCase()));
+
+  if (state.exerciseTypeFilter === 'STARRED') {
+    const starredMatches = pinNames
+      .filter((name) => !q || name.toLowerCase().includes(q))
+      .map((name) => {
+        const dbEx = state.exercises.find((e) => e.name.toLowerCase() === name.toLowerCase());
+        const meta = inferExerciseMeta(name);
+        return {
+          name,
+          category: dbEx ? dbEx.category : (name.startsWith('[COMBO]') ? 'Combo' : name.startsWith('[CIRCUITO]') ? 'Circuito' : '1-Tap'),
+          level: dbEx ? dbEx.level : 'Preferito',
+          type: dbEx ? dbEx.type : meta.type,
+        };
+      });
+
+    if (starredMatches.length === 0) {
+      listEl.innerHTML = `<div class="empty-state">${raw ? `Nessun preferito trovato per "${escapeHtml(raw)}".` : 'Nessun esercizio o combo nei preferiti. Tocca ★ per aggiungerne!'}</div>`;
+      return;
+    }
+
+    listEl.innerHTML = starredMatches
+      .map((ex) => `<div class="ex-item-wrap">
+        <button type="button" class="ex-item" data-pick-ex="${escapeHtml(ex.name)}">
+          <div><div class="ex-item-name">${escapeHtml(ex.name)}</div><div class="ex-item-meta">${escapeHtml(ex.category)} · ${escapeHtml(ex.level)}</div></div>
+          <span class="${getBadgeClass(ex.type)}">${escapeHtml(ex.type || 'SA')}</span>
+        </button>
+        <button type="button" class="pin-btn pinned" data-pin-ex="${escapeHtml(ex.name)}" title="Rimuovi dai 1-Tap">★</button>
+      </div>`)
+      .join('');
+    return;
+  }
+
   const matches = state.exercises
     .filter((ex) => (state.exerciseTypeFilter === 'ALL' || ex.type === state.exerciseTypeFilter) && (!q || ex.name.toLowerCase().includes(q) || (ex.category || '').toLowerCase().includes(q)))
     .slice(0, 60);
@@ -4928,6 +5043,11 @@ function initEvents() {
     else if (!valInp.value) valInp.value = '2';
   });
   document.getElementById('comboListPanel').addEventListener('click', async (e) => {
+    const pinComboBtn = e.target.closest('[data-pin-combo]');
+    if (pinComboBtn) {
+      await togglePinExercise(pinComboBtn.dataset.pinCombo);
+      return;
+    }
     const delBtn = e.target.closest('[data-del-combo]');
     if (delBtn) {
       const id = Number(delBtn.dataset.delCombo);
@@ -5273,6 +5393,20 @@ function initEvents() {
     const chip = e.target.closest('[data-preset]');
     if (chip) selectExercise(chip.dataset.preset);
   });
+  document.getElementById('presetStrip').addEventListener('scroll', () => {
+    const strip = document.getElementById('presetStrip');
+    const dots = document.querySelectorAll('#presetDots .preset-dot');
+    if (!strip || dots.length === 0 || !strip.clientWidth) return;
+    const pageIdx = Math.round(strip.scrollLeft / strip.clientWidth);
+    dots.forEach((d, idx) => d.classList.toggle('active', idx === pageIdx));
+  });
+  document.getElementById('presetDots')?.addEventListener('click', (e) => {
+    const dot = e.target.closest('[data-preset-page]');
+    const strip = document.getElementById('presetStrip');
+    if (!dot || !strip) return;
+    const idx = Number(dot.dataset.presetPage) || 0;
+    strip.scrollTo({ left: idx * strip.clientWidth, behavior: 'smooth' });
+  });
 
   document.querySelectorAll('#metricTypeGroup .seg-btn').forEach((btn) => {
     btn.addEventListener('click', () => setMetricType(btn.dataset.metric));
@@ -5325,6 +5459,41 @@ function initEvents() {
   });
   document.getElementById('btnFsPrepPlus').addEventListener('click', () => {
     setPrepSeconds(getPrepSeconds() + 1);
+  });
+
+  document.getElementById('btnTogglePrepTray')?.addEventListener('click', () => {
+    const tray = document.getElementById('prepTray');
+    const cue = document.getElementById('cueTray');
+    const btn = document.getElementById('btnTogglePrepTray');
+    const cueBtn = document.getElementById('btnToggleCueTray');
+    if (cue) cue.classList.add('hidden');
+    if (cueBtn) { cueBtn.classList.remove('active'); cueBtn.setAttribute('aria-expanded', 'false'); }
+    if (tray) {
+      const open = tray.classList.toggle('hidden') === false;
+      btn?.classList.toggle('active', open);
+      btn?.setAttribute('aria-expanded', String(open));
+    }
+  });
+  document.getElementById('btnToggleCueTray')?.addEventListener('click', () => {
+    const tray = document.getElementById('cueTray');
+    const prep = document.getElementById('prepTray');
+    const btn = document.getElementById('btnToggleCueTray');
+    const prepBtn = document.getElementById('btnTogglePrepTray');
+    if (prep) prep.classList.add('hidden');
+    if (prepBtn) { prepBtn.classList.remove('active'); prepBtn.setAttribute('aria-expanded', 'false'); }
+    if (tray) {
+      const open = tray.classList.toggle('hidden') === false;
+      btn?.classList.toggle('active', open);
+      btn?.setAttribute('aria-expanded', String(open));
+    }
+  });
+  document.getElementById('btnToggleHistory')?.addEventListener('click', () => {
+    const det = document.getElementById('recentHistoryDetails');
+    const btn = document.getElementById('btnToggleHistory');
+    if (det) {
+      det.open = !det.open;
+      btn?.classList.toggle('active', det.open);
+    }
   });
 
   // Target Cue / Auto-Stop Controls (v34)
