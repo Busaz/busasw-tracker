@@ -179,6 +179,11 @@
             </div>
             <div id="todayPlanList" class="plan-runner-list"></div>
           </div>
+          <div id="todayPlanQuickRow" class="plan-quick-done-row">
+            <button type="button" id="btnQuickCompletePlan" class="btn-save btn-md full-w" data-i18n="quick_complete_plan">
+              ✓ COMPLETA ALLENAMENTO (1 TAP)
+            </button>
+          </div>
         </div>
 
         <!-- Auto-PR Celebration Banner -->
@@ -1808,13 +1813,37 @@
           <svg class="ico" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
           <span data-i18n="drawer_settings">Profilo &amp; Impostazioni</span>
         </button>
+
+        <button type="button" id="btnOpenTutorial" class="drawer-item">
+          <svg class="ico" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+          <span data-i18n="drawer_tutorial">Guida &amp; Tutorial App</span>
+        </button>
       </div>
     </aside>
+  </div>
+
+  <!-- ==================== MODAL: NEW USER TUTORIAL (v42) ==================== -->
+  <div id="tutorialModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card tutorial-card">
+      <div class="modal-head">
+        <span id="tutStepPill" class="badge-sa mono">1 / 5</span>
+        <button type="button" id="btnSkipTutorial" class="link-btn" data-i18n="tut_skip">Salta</button>
+      </div>
+      <div id="tutIcon" class="tut-icon">🔥</div>
+      <h3 id="tutTitle" class="tut-title">Benvenuto su SW Tracker</h3>
+      <p id="tutDesc" class="tut-desc"></p>
+      <ul id="tutBullets" class="tut-bullets"></ul>
+      <div id="tutDots" class="tut-dots"></div>
+      <div class="form-row-2" style="margin-top:6px;">
+        <button type="button" id="btnTutPrev" class="btn-ghost-lg" data-i18n="tut_prev">Indietro</button>
+        <button type="button" id="btnTutNext" class="btn-primary btn-lg" data-i18n="tut_next">Avanti →</button>
+      </div>
+    </div>
   </div>
 
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status"></div>
 
-  <script type="module" src="./app.js?v=41"></script>
+  <script type="module" src="./app.js?v=42"></script>
 </body>
 </html>

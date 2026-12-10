@@ -6,6 +6,7 @@ const SUPABASE_KEY = 'sb_publishable_LMAD5b8R48r8s6dTW-E4YA_OUyjwC07';
 
 const PREFS_KEY = 'busasw_prefs_v7';
 const PENDING_ADD_FRIEND_KEY = 'busasw_pending_add_friend_v26';
+const TUTORIAL_DONE_KEY = 'busasw_tutorial_done_v1';
 let sb = null;
 
 // ==================== STATE ====================
@@ -542,6 +543,7 @@ async function loadUserData(silent = false) {
     applyRoleAndProfileUI();
     renderAll();
     checkDailyWorkoutReminder();
+    maybeShowFirstTimeTutorial();
     setSyncState('Cloud ✓', 'synced');
     if (!silent) showToast(L('synced_toast'));
   } catch (err) {
@@ -1899,6 +1901,22 @@ async function confirmAndLockWorkout() {
   checkSbError(error);
 }
 
+async function quickCompleteTodayPlan() {
+  if (isViewingOther() || isWorkoutLocked(state.activeDate)) return;
+  const items = getPlanForDate(state.activeDate);
+  if (items.length === 0) return;
+  for (const it of items) it.completed = true;
+  const notesEl = document.getElementById('sessionGeneralNotes');
+  if (notesEl && !notesEl.value.trim()) {
+    notesEl.value = currentLang() === 'en' ? 'Completed in 1 tap from Plan' : 'Completato in 1 tap dal Piano';
+  }
+  await confirmAndLockWorkout();
+  renderTodayPlanRunner();
+  renderPlannerTab();
+  const { error } = await sb.from('plans').update({ completed: true }).eq('user_id', state.user.id).eq('date', state.activeDate);
+  checkSbError(error);
+}
+
 async function unlockSession() {
   if (isViewingOther()) return;
   const summary = getSessionSummary(state.activeDate);
@@ -1907,10 +1925,16 @@ async function unlockSession() {
   const { error } = await sb.from('workouts').delete().eq('id', summary.id);
   if (checkSbError(error)) return;
   state.workouts = state.workouts.filter((w) => w.id !== summary.id);
+  const dayPlans = getPlanForDate(state.activeDate);
+  if (dayPlans.length > 0) {
+    for (const p of dayPlans) p.completed = false;
+    await sb.from('plans').update({ completed: false }).eq('user_id', state.user.id).eq('date', state.activeDate);
+  }
   renderTodayLog();
   renderTodayPlanRunner();
   renderRecentHistory();
   renderCalendar();
+  renderPlannerTab();
   showToast(L('session_unlocked'));
 }
 
@@ -2117,6 +2141,8 @@ function renderTodayPlanRunner() {
     if (fillEl) fillEl.style.width = '100%';
     if (bodyEl) bodyEl.classList.add('hidden');
     if (toggleBtn) toggleBtn.classList.remove('open');
+    const qRow = document.getElementById('todayPlanQuickRow');
+    if (qRow) qRow.classList.add('hidden');
     listEl.innerHTML = '';
     return;
   }
@@ -2125,6 +2151,8 @@ function renderTodayPlanRunner() {
     return;
   }
   card.classList.remove('hidden');
+  const qRow = document.getElementById('todayPlanQuickRow');
+  if (qRow) qRow.classList.remove('hidden');
   const coachTag = items.some((i) => i.assignedByCoach) ? ' · COACH' : '';
   document.getElementById('todayPlanTitle').textContent = `${items[0].sessionName || 'Sessione'} (${items[0].sessionType || 'SA'}${coachTag})`;
 
@@ -5453,6 +5481,22 @@ function initEvents() {
   document.getElementById('btnFinishWorkout').addEventListener('click', openConfirmFinishModal);
   document.getElementById('btnConfirmFinishFinal').addEventListener('click', confirmAndLockWorkout);
   document.getElementById('btnUnlockSession').addEventListener('click', unlockSession);
+  document.getElementById('btnQuickCompletePlan')?.addEventListener('click', quickCompleteTodayPlan);
+
+  // New User Tutorial (v42)
+  document.getElementById('btnOpenTutorial')?.addEventListener('click', () => {
+    document.getElementById('sideDrawerBackdrop').classList.add('hidden');
+    openTutorialModal(0);
+  });
+  document.getElementById('btnSkipTutorial')?.addEventListener('click', closeTutorialModal);
+  document.getElementById('btnTutPrev')?.addEventListener('click', () => {
+    if (tutIndex > 0) { tutIndex--; renderTutorialSlide(); }
+  });
+  document.getElementById('btnTutNext')?.addEventListener('click', () => {
+    const slides = getTutorialSlides();
+    if (tutIndex < slides.length - 1) { tutIndex++; renderTutorialSlide(); }
+    else closeTutorialModal();
+  });
 
   // Calendar & Planner
   document.getElementById('btnCalPrev').addEventListener('click', () => {
@@ -5849,6 +5893,157 @@ function initEvents() {
   document.querySelectorAll('.modal').forEach((m) => {
     m.addEventListener('click', (e) => { if (e.target === m) closeModal(m.id); });
   });
+}
+
+// ==================== NEW USER TUTORIAL (v42) ====================
+let tutIndex = 0;
+
+function getTutorialSlides() {
+  if (currentLang() === 'en') {
+    return [
+      {
+        icon: '🔥',
+        title: 'Welcome to SW Tracker',
+        desc: 'Your calisthenics training log for Statics, Freestyle, Streetlifting & Bodyweight.',
+        bullets: [
+          'Train tab: pick an exercise or load it from Today\'s Plan.',
+          'Use the Isometric Stopwatch (with custom Prep Time, Hold Cue beep & Fullscreen) or Reps stepper.',
+          'After saving a set, rate RPE and tendon discomfort, then start your rest timer.',
+        ],
+      },
+      {
+        icon: '📅',
+        title: 'Plan & 1-Tap Complete',
+        desc: 'Organize your week in the Plan tab and track your streak.',
+        bullets: [
+          'Tap any calendar day to add exercises, sets, reps, seconds or MAX.',
+          'Trained without looking at your phone? Use "Complete Workout (1 Tap)" right inside Today\'s Plan.',
+          'Made a mistake? You can always undo and reopen a locked session.',
+        ],
+      },
+      {
+        icon: '⚡',
+        title: 'Combos, Circuits & Combo Flow',
+        desc: 'Build custom skill combos mixing holds, reps and MAX sets.',
+        bullets: [
+          'Open Combo & Circuits from the side menu to create or pick a routine.',
+          'Launch Combo Flow for guided fullscreen steps with automatic hold timers.',
+          'Choose Tap Anywhere or Auto mode, and toggle Voice cues on or off.',
+        ],
+      },
+      {
+        icon: '🤝',
+        title: 'Friends, Leaderboards & Chat',
+        desc: 'Train alongside your friends and compare PRs.',
+        bullets: [
+          'Add friends via search or your personal invite link.',
+          'Compare Static, Freestyle, and Streetlifting/BW leaderboards.',
+          'Use 1-to-1 Chat to send workouts, combos or messages directly.',
+        ],
+      },
+      {
+        icon: '🏆',
+        title: 'Athlete Profile & 9:16 Share',
+        desc: 'Track your personal records and share your progress.',
+        bullets: [
+          'Update your photo, height, weight, training start date and PRs from the side menu.',
+          'Export 9:16 PNG Workout Stories or custom Athlete Cards with your friend link.',
+          'You can reopen this guide anytime from the side menu → App Guide & Tutorial.',
+        ],
+      },
+    ];
+  }
+  return [
+    {
+      icon: '🔥',
+      title: 'Benvenuto su SW Tracker',
+      desc: 'Il tuo diario per Statica, Freestyle, Streetlifting e Corpo Libero.',
+      bullets: [
+        'Scheda Allena: scegli un esercizio oppure caricalo direttamente dal Piano di oggi.',
+        'Usa il Cronometro Isometrico (con Prep Time, Avviso fine serie e Schermo Intero) o il contatore Reps.',
+        'Dopo ogni serie puoi segnare RPE e fastidi e far partire il timer di recupero.',
+      ],
+    },
+    {
+      icon: '📅',
+      title: 'Pianifica & Completa con 1 Tap',
+      desc: 'Programma i tuoi allenamenti sul calendario e mantieni attiva la streak.',
+      bullets: [
+        'Tocca un giorno del calendario per aggiungere esercizi, serie, sec, reps o MAX.',
+        'Ti sei allenato senza guardare il telefono? Premi "Completa Allenamento (1 Tap)" nel Piano di oggi.',
+        'Puoi sempre annullare e riaprire la sessione se hai completato per sbaglio.',
+      ],
+    },
+    {
+      icon: '⚡',
+      title: 'Combo, Circuiti & Combo Flow',
+      desc: 'Crea combo di skill miste (rep + tenute + MAX) e circuiti endurance.',
+      bullets: [
+        'Apri Combo & Circuiti dal menu laterale per creare o caricare una routine.',
+        'Premi Avvia Combo Flow per essere guidato a schermo intero tra rep e tenute.',
+        'Scegli tra Tap Ovunque o Auto (mani libere) e attiva o disattiva la voce guida.',
+      ],
+    },
+    {
+      icon: '🤝',
+      title: 'Amici, Classifiche & Chat',
+      desc: 'Confrontati con gli amici e condividi le tue routine.',
+      bullets: [
+        'Cerca gli amici o invitali con il tuo link personale dal Profilo.',
+        'Guarda le Classifiche divise per Statica, Freestyle e Streetlifting & BW.',
+        'Nella Chat 1-a-1 puoi inviare messaggi, allenamenti e combo salvate.',
+      ],
+    },
+    {
+      icon: '🏆',
+      title: 'Profilo Atleta & Condivisione 9:16',
+      desc: 'Tieni traccia dei tuoi record e condividi i progressi.',
+      bullets: [
+        'Imposta foto, altezza, peso, data di inizio allenamenti e tutti i tuoi PR dal menu laterale.',
+        'Genera Story 9:16 dell\'allenamento o la tua Scheda Atleta PNG personalizzata.',
+        'Puoi rivedere questa guida in qualsiasi momento dal menu laterale → Guida & Tutorial App.',
+      ],
+    },
+  ];
+}
+
+function renderTutorialSlide() {
+  const slides = getTutorialSlides();
+  if (tutIndex < 0) tutIndex = 0;
+  if (tutIndex >= slides.length) tutIndex = slides.length - 1;
+  const s = slides[tutIndex];
+  document.getElementById('tutStepPill').textContent = `${tutIndex + 1} / ${slides.length}`;
+  document.getElementById('tutIcon').textContent = s.icon;
+  document.getElementById('tutTitle').textContent = s.title;
+  document.getElementById('tutDesc').textContent = s.desc;
+  document.getElementById('tutBullets').innerHTML = s.bullets.map((b) => `<li>${escapeHtml(b)}</li>`).join('');
+  document.getElementById('tutDots').innerHTML = slides
+    .map((_, i) => `<span class="tut-dot ${i === tutIndex ? 'active' : ''}"></span>`)
+    .join('');
+  const prevBtn = document.getElementById('btnTutPrev');
+  const nextBtn = document.getElementById('btnTutNext');
+  if (prevBtn) prevBtn.disabled = tutIndex === 0;
+  if (nextBtn) nextBtn.textContent = tutIndex === slides.length - 1 ? L('tut_done') : L('tut_next');
+}
+
+function openTutorialModal(startIdx = 0) {
+  tutIndex = startIdx;
+  renderTutorialSlide();
+  openModal('tutorialModal');
+}
+
+function closeTutorialModal() {
+  localStorage.setItem(TUTORIAL_DONE_KEY, '1');
+  closeModal('tutorialModal');
+}
+
+function maybeShowFirstTimeTutorial() {
+  if (!state.user || localStorage.getItem(TUTORIAL_DONE_KEY)) return;
+  setTimeout(() => {
+    if (state.user && !localStorage.getItem(TUTORIAL_DONE_KEY)) {
+      openTutorialModal(0);
+    }
+  }, 600);
 }
 
 // ==================== BOOTSTRAP ====================
