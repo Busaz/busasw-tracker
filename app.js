@@ -581,12 +581,23 @@ function applyRoleAndProfileUI() {
   document.getElementById('coachSheetTools').classList.toggle('hidden', !coach);
 
   // Pain labels customized per user
-  const labels = Array.isArray(viewed && viewed.pain_labels) && viewed.pain_labels.length >= 2
+  const en = currentLang() === 'en';
+  const rawLabels = Array.isArray(viewed && viewed.pain_labels) && viewed.pain_labels.length >= 2
     ? viewed.pain_labels
     : ['Fastidio / Dolore', 'Spalla / Gomito'];
+  const trPainDefault = (lbl) => {
+    if (!en) return lbl;
+    const low = String(lbl).trim().toLowerCase();
+    if (low === 'fastidio / dolore') return 'Discomfort / Pain';
+    if (low === 'spalla / gomito') return 'Shoulder / Elbow';
+    if (low === 'dolore 1') return 'Pain 1';
+    if (low === 'dolore 2') return 'Pain 2';
+    return lbl;
+  };
+  const labels = [trPainDefault(rawLabels[0]), trPainDefault(rawLabels[1])];
   document.getElementById('pain1Label').textContent = `${String(labels[0]).toUpperCase()} (0-10)`;
   document.getElementById('pain2Label').textContent = `${String(labels[1]).toUpperCase()} (0-10)`;
-  document.getElementById('healthPainLabel').textContent = `${String(labels[0]).toUpperCase()} (7GG)`;
+  document.getElementById('healthPainLabel').textContent = `${String(labels[0]).toUpperCase()} (${en ? '7D' : '7GG'})`;
 
   // Coach Athlete Selector
   if (coach) {
@@ -792,25 +803,29 @@ async function backupToGoogleSheet() {
 }
 
 // ==================== WELLNESS SLIDERS ====================
-const SLEEP_LABELS = { 1: '1/5 · Pessimo', 2: '2/5 · Scarso', 3: '3/5 · Ok', 4: '4/5 · Bene', 5: '5/5 · Top' };
+const SLEEP_LABELS_IT = { 1: '1/5 · Pessimo', 2: '2/5 · Scarso', 3: '3/5 · Ok', 4: '4/5 · Bene', 5: '5/5 · Top' };
+const SLEEP_LABELS_EN = { 1: '1/5 · Awful', 2: '2/5 · Poor', 3: '3/5 · Ok', 4: '4/5 · Good', 5: '5/5 · Great' };
 
 function rpeLabel(v) {
-  if (v <= 3) return `${v}/10 · Molto facile`;
-  if (v <= 5) return `${v}/10 · Leggero`;
-  if (v <= 6) return `${v}/10 · Medio`;
-  if (v <= 8) return `${v}/10 · Duro`;
-  if (v === 9) return '9/10 · Quasi max';
-  return '10/10 · Massimale';
+  const en = currentLang() === 'en';
+  if (v <= 3) return `${v}/10 · ${en ? 'Very easy' : 'Molto facile'}`;
+  if (v <= 5) return `${v}/10 · ${en ? 'Light' : 'Leggero'}`;
+  if (v <= 6) return `${v}/10 · ${en ? 'Moderate' : 'Medio'}`;
+  if (v <= 8) return `${v}/10 · ${en ? 'Hard' : 'Duro'}`;
+  if (v === 9) return `9/10 · ${en ? 'Near max' : 'Quasi max'}`;
+  return `10/10 · ${en ? 'Max effort' : 'Massimale'}`;
 }
 
 function painMeta(v) {
-  if (v === 0) return { text: '0/10 · Nessun dolore', cls: 'green' };
-  if (v === 1) return { text: '1/10 · Lieve fastidio', cls: 'green' };
-  if (v <= 3) return { text: `${v}/10 · Attenzione`, cls: 'amber' };
-  return { text: `${v}/10 · Fitta / Stop`, cls: 'red' };
+  const en = currentLang() === 'en';
+  if (v === 0) return { text: `0/10 · ${en ? 'No pain' : 'Nessun dolore'}`, cls: 'green' };
+  if (v === 1) return { text: `1/10 · ${en ? 'Mild discomfort' : 'Lieve fastidio'}`, cls: 'green' };
+  if (v <= 3) return { text: `${v}/10 · ${en ? 'Caution' : 'Attenzione'}`, cls: 'amber' };
+  return { text: `${v}/10 · ${en ? 'Sharp pain / Stop' : 'Fitta / Stop'}`, cls: 'red' };
 }
 
 function updateWellnessBadges() {
+  const en = currentLang() === 'en';
   const rpeEl = document.getElementById('rpeBadge');
   rpeEl.textContent = rpeLabel(state.rpe);
   rpeEl.className = `val-badge mono ${state.rpe >= 9 ? 'red' : state.rpe >= 7 ? 'amber' : ''}`;
@@ -827,7 +842,8 @@ function updateWellnessBadges() {
   bicEl.className = `val-badge mono ${bicM.cls}`;
 
   const slEl = document.getElementById('sleepBadge');
-  slEl.textContent = SLEEP_LABELS[state.sleep] || `${state.sleep}/5`;
+  const slMap = en ? SLEEP_LABELS_EN : SLEEP_LABELS_IT;
+  slEl.textContent = slMap[state.sleep] || `${state.sleep}/5`;
   slEl.className = `val-badge mono ${state.sleep >= 4 ? 'green' : state.sleep === 3 ? '' : state.sleep === 2 ? 'amber' : 'red'}`;
 }
 

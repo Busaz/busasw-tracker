@@ -1460,17 +1460,19 @@ input[type="range"].range-input::-webkit-slider-thumb {
   appearance: none;
   width: 22px;
   height: 22px;
-  border-radius: 50%;
-  background: #FFFFFF;
-  border: 3px solid var(--accent);
+  border-radius: 6px;
+  background: #0B0B0F;
+  border: 1.5px solid rgba(255, 255, 255, 0.34);
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.08), 0 2px 8px rgba(0, 0, 0, 0.65);
   cursor: pointer;
 }
 input[type="range"].range-input::-moz-range-thumb {
   width: 22px;
   height: 22px;
-  border-radius: 50%;
-  background: #FFFFFF;
-  border: 3px solid var(--accent);
+  border-radius: 6px;
+  background: #0B0B0F;
+  border: 1.5px solid rgba(255, 255, 255, 0.34);
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.08), 0 2px 8px rgba(0, 0, 0, 0.65);
   cursor: pointer;
 }
 
