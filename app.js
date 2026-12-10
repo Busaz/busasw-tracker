@@ -834,7 +834,7 @@ function updateWellnessBadges() {
 // ==================== WORKOUT LOGIC & PINNED 1-TAP ====================
 function getPinnedExerciseNames() {
   const prof = getViewedProfile() || state.profile;
-  if (prof && Array.isArray(prof.pinned_exercises) && prof.pinned_exercises.length > 0) {
+  if (prof && Array.isArray(prof.pinned_exercises)) {
     return prof.pinned_exercises;
   }
   return CORE_PRESETS.map((p) => p.name);
@@ -844,7 +844,8 @@ async function togglePinExercise(name) {
   if (!state.profile || isViewingOther()) return;
   let pins = [...getPinnedExerciseNames()];
   const idx = pins.findIndex((p) => p.toLowerCase() === name.toLowerCase());
-  if (idx !== -1) {
+  const added = idx === -1;
+  if (!added) {
     pins.splice(idx, 1);
     showToast(`"${name}" rimosso dai 1-Tap`);
   } else {
@@ -853,9 +854,14 @@ async function togglePinExercise(name) {
   }
   state.profile.pinned_exercises = pins;
   renderPresetStrip();
+  if (added) {
+    const strip = document.getElementById('presetStrip');
+    if (strip) strip.scrollLeft = 0;
+  }
   renderExerciseSearchResults();
   if (!document.getElementById('comboModal')?.classList.contains('hidden')) renderComboModal();
-  await sb.from('profiles').update({ pinned_exercises: pins }).eq('id', state.user.id);
+  const { error } = await sb.from('profiles').update({ pinned_exercises: pins }).eq('id', state.user.id);
+  checkSbError(error);
 }
 
 function findComboByPinName(name) {
@@ -3121,6 +3127,12 @@ function renderStoryCanvas(forceTransparent = false) {
 
   const dateStr = state.storyDate || state.activeDate;
   const sets = getRealWorkouts().filter((w) => w.date === dateStr);
+  const completedPlanItems = sets.length === 0
+    ? getPlanForDate(dateStr).filter((p) => p.completed || isWorkoutLocked(dateStr))
+    : [];
+  const totalSetsCount = sets.length > 0
+    ? sets.length
+    : completedPlanItems.reduce((sum, p) => sum + (Number(p.targetSets) || 1), 0);
   const showDate = document.getElementById('stShowDate').checked;
   const showEx = document.getElementById('stShowExercises').checked;
   const showSets = document.getElementById('stShowSets').checked;
@@ -3175,7 +3187,7 @@ function renderStoryCanvas(forceTransparent = false) {
   if (showDate) {
     ctx.font = '600 32px "JetBrains Mono", monospace';
     ctx.fillStyle = '#A1A1AA';
-    const sessionType = sets[0]?.sessionType || state.sessionType || 'SA';
+    const sessionType = sets[0]?.sessionType || completedPlanItems[0]?.sessionType || state.sessionType || 'SA';
     ctx.fillText(`${formatDateIt(dateStr).toUpperCase()}  ·  ${sessionType}`, 80, 250);
   }
 
@@ -3197,7 +3209,18 @@ function renderStoryCanvas(forceTransparent = false) {
     if (!byEx.has(s.exercise)) byEx.set(s.exercise, []);
     byEx.get(s.exercise).push(s);
   }
-  const exEntries = [...byEx.entries()].slice(0, 4);
+  const exEntries = sets.length > 0
+    ? [...byEx.entries()].slice(0, 4)
+    : completedPlanItems.slice(0, 4).map((p) => [
+        p.exercise,
+        [{
+          value: p.targetValue || 'MAX',
+          metricType: p.metricType || 'sec',
+          load: p.load || '',
+          count: Number(p.targetSets) || 1,
+          isPlan: true,
+        }],
+      ]);
 
   let yCursor = H - 220;
 
@@ -3211,7 +3234,7 @@ function renderStoryCanvas(forceTransparent = false) {
       ctx.fillText(L('story_canvas_sets'), xPos, yCursor - 76);
       ctx.font = '700 76px "JetBrains Mono", monospace';
       ctx.fillStyle = '#F4F4F5';
-      ctx.fillText(String(sets.length), xPos, yCursor);
+      ctx.fillText(String(totalSetsCount), xPos, yCursor);
       xPos += 330;
     }
     if (showStreak) {
@@ -3233,8 +3256,13 @@ function renderStoryCanvas(forceTransparent = false) {
 
     for (let i = exEntries.length - 1; i >= 0; i--) {
       const [exName, exSets] = exEntries[i];
-      const best = exSets.reduce((a, b) => (Number(b.value) > Number(a.value) ? b : a), exSets[0]);
-      const valStr = `${best.value}${best.metricType === 'sec' ? 's' : ' reps'}${best.load ? ' · ' + best.load : ''}`;
+      const isPlanEntry = Boolean(exSets[0]?.isPlan);
+      const best = isPlanEntry
+        ? exSets[0]
+        : exSets.reduce((a, b) => (Number(b.value) > Number(a.value) ? b : a), exSets[0]);
+      const unit = best.metricType === 'sec' ? 's' : best.metricType === 'reps' ? ' reps' : '';
+      const valStr = `${best.value}${unit}${best.load ? ' · ' + best.load : ''}`;
+      const setCount = isPlanEntry ? (exSets[0].count || 1) : exSets.length;
 
       ctx.font = '700 38px "Space Grotesk", sans-serif';
       ctx.fillStyle = '#F4F4F5';
@@ -3242,7 +3270,7 @@ function renderStoryCanvas(forceTransparent = false) {
 
       ctx.font = '600 32px "JetBrains Mono", monospace';
       ctx.fillStyle = '#DC2626';
-      ctx.fillText(`${exSets.length}x  ·  Best ${valStr}`, 80, yCursor + 2);
+      ctx.fillText(isPlanEntry ? `${setCount}x  ·  ${valStr}` : `${setCount}x  ·  Best ${valStr}`, 80, yCursor + 2);
       yCursor -= 118;
     }
   }
@@ -4536,6 +4564,7 @@ function renderExerciseSearchResults() {
   const raw = document.getElementById('exerciseSearchInput').value.trim();
   const q = raw.toLowerCase();
   const listEl = document.getElementById('exerciseResultsList');
+  const prevScroll = listEl.scrollTop;
   const pinNames = getPinnedExerciseNames();
   const pins = new Set(pinNames.map((p) => p.toLowerCase()));
 
@@ -4593,6 +4622,7 @@ function renderExerciseSearchResults() {
       </div>`;
     })
     .join('');
+  listEl.scrollTop = prevScroll;
 }
 
 function renderAll() {

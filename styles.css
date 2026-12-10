@@ -1786,7 +1786,7 @@ input[type="range"].range-input::-moz-range-thumb {
 .ex-item-meta { font-size: 11px; color: var(--text-3); }
 
 .pin-btn { width: var(--ctrl-md); min-height: var(--ctrl-md); border-radius: 14px; border: 1px solid transparent; background: var(--surface-2); color: var(--text-3); font-size: 15px; cursor: pointer; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; }
-.pin-btn.pinned { color: var(--amber); border-color: rgba(245, 158, 11, 0.45); background: var(--amber-dim); }
+.pin-btn.pinned { color: #FACC15; border-color: rgba(250, 204, 21, 0.55); background: rgba(250, 204, 21, 0.16); }
 
 .plan-ex-picker-row { display: flex; gap: 8px; align-items: center; }
 .autocomplete-wrap { position: relative; }
