@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="./styles.css?v=52" />
+  <link rel="stylesheet" href="./styles.css?v=53" />
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 </head>
@@ -806,7 +806,7 @@
       </div>
       <form id="planItemForm" class="modal-form">
         <input type="hidden" id="planItemId" />
-        <label class="field-label">ESERCIZIO (SCRIVI PER CERCARE NEL DB O SCEGLI 1-TAP)</label>
+        <label class="field-label" data-i18n="plan_ex_search_lbl">ESERCIZIO (SCRIVI PER CERCARE NEL DB O SCEGLI 1-TAP)</label>
         <div class="autocomplete-wrap">
           <input type="text" id="planExName" class="text-input" required autocomplete="off" placeholder="Scrivi es. Straddle Planche, Maltese, OAP..." />
           <div id="planExSuggestions" class="autocomplete-list hidden"></div>
@@ -815,11 +815,11 @@
 
         <div class="form-row-3">
           <div>
-            <label class="field-label">SERIE TARGET</label>
+            <label class="field-label" data-i18n="plan_sets_lbl">SERIE TARGET</label>
             <input type="number" id="planTargetSets" class="text-input mono" min="1" max="20" value="4" required />
           </div>
           <div>
-            <label class="field-label">TIPO</label>
+            <label class="field-label" data-i18n="plan_type_lbl">TIPO</label>
             <select id="planMetricType" class="text-input">
               <option value="sec">Sec (Iso)</option>
               <option value="reps">Reps</option>
@@ -827,18 +827,18 @@
             </select>
           </div>
           <div>
-            <label class="field-label">TARGET (S/REP)</label>
+            <label class="field-label" data-i18n="plan_target_lbl">TARGET (S/REP)</label>
             <input type="text" id="planTargetVal" class="text-input mono" placeholder="es. 5 o 3-5" />
           </div>
         </div>
 
         <div class="form-row-2">
           <div>
-            <label class="field-label">CARICO / SETUP</label>
+            <label class="field-label" data-i18n="load_label">CARICO / SETUP</label>
             <input type="text" id="planLoad" class="text-input" placeholder="Parallele, +40kg..." />
           </div>
           <div>
-            <label class="field-label">RECUPERO</label>
+            <label class="field-label" data-i18n="plan_rest_lbl">RECUPERO</label>
             <select id="planRest" class="text-input mono">
               <option value="90">1'30"</option>
               <option value="120">2'00"</option>
@@ -850,10 +850,10 @@
           </div>
         </div>
 
-        <label class="field-label">NOTE / FOCUS TECNICO</label>
+        <label class="field-label" data-i18n="plan_notes_lbl">NOTE / FOCUS TECNICO</label>
         <input type="text" id="planNotes" class="text-input" placeholder="es. Uscita lenta, clip video, RPE 8..." />
 
-        <button type="submit" class="btn-primary btn-lg full-w">SALVA NEL PIANO</button>
+        <button type="submit" class="btn-primary btn-lg full-w" data-i18n="plan_save_btn">SALVA NEL PIANO</button>
       </form>
     </div>
   </div>
@@ -1885,6 +1885,6 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status"></div>
 
-  <script type="module" src="./app.js?v=47"></script>
+  <script type="module" src="./app.js?v=48"></script>
 </body>
 </html>

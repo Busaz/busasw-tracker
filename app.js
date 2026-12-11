@@ -246,11 +246,16 @@ function unlockAudio() {
     ensureAudioSession();
     const AudioCtor = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtor) return null;
+    if (audioCtx && audioCtx.state === 'closed') {
+      audioCtx = null;
+      audioUnlocked = false;
+    }
     if (!audioCtx) audioCtx = new AudioCtor();
-    if (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted') {
+    const needsResume = audioCtx.state === 'suspended' || audioCtx.state === 'interrupted';
+    if (needsResume) {
       audioCtx.resume().catch(() => {});
     }
-    if (!audioUnlocked) {
+    if (!audioUnlocked || needsResume) {
       const buf = audioCtx.createBuffer(1, 1, 22050);
       const src = audioCtx.createBufferSource();
       src.buffer = buf;
@@ -264,8 +269,17 @@ function unlockAudio() {
   }
 }
 
-['pointerdown', 'touchstart', 'click'].forEach((evt) => {
-  window.addEventListener(evt, unlockAudio, { passive: true, once: true });
+['pointerdown', 'touchstart'].forEach((evt) => {
+  window.addEventListener(evt, unlockAudio, { passive: true });
+});
+['visibilitychange', 'pageshow', 'focus'].forEach((evt) => {
+  window.addEventListener(evt, () => {
+    if (document.hidden) return;
+    ensureAudioSession();
+    if (audioCtx && (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted')) {
+      audioCtx.resume().catch(() => {});
+    }
+  });
 });
 
 async function playBeep(freq = 880, duration = 0.12, count = 1) {
@@ -944,8 +958,8 @@ function selectExercise(name, overrides = null) {
 
   document.getElementById('setNotesInput').placeholder =
     reqMetric === 'max'
-      ? (overrides && overrides.notes ? `MAX · ${overrides.notes}` : 'MAX — segna sec o reps effettive a fine serie')
-      : (overrides && overrides.notes ? `Focus: ${overrides.notes}` : 'Note rapide / sensazioni / clip ok...');
+      ? (overrides && overrides.notes ? `MAX · ${overrides.notes}` : (currentLang() === 'en' ? 'MAX — log actual sec or reps after set' : 'MAX — segna sec o reps effettive a fine serie'))
+      : (overrides && overrides.notes ? `Focus: ${overrides.notes}` : (currentLang() === 'en' ? 'Quick notes / feelings / clip ok...' : 'Note rapide / sensazioni / clip ok...'));
 
   if (overrides && overrides.targetValue && (reqMetric === 'sec' || (reqMetric !== 'reps' && meta.metric === 'sec'))) {
     const parsedTarget = parseFloat(String(overrides.targetValue).replace(',', '.'));
@@ -1708,7 +1722,7 @@ function startRestTimer(seconds) {
   state.restRunning = true;
   state.restEndTs = Date.now() + seconds * 1000;
   document.getElementById('restBanner').classList.remove('hidden');
-  document.getElementById('btnRestToggle').textContent = 'Pausa';
+  document.getElementById('btnRestToggle').textContent = L('pause');
   updateRestUI();
 
   state.restInterval = setInterval(() => {
@@ -1733,7 +1747,7 @@ function updateRestUI() {
   if (state.fsMode === 'rest') {
     document.getElementById('fsTimeDisplay').textContent = clock;
     document.getElementById('fsProgressFill').style.width = `${pct}%`;
-    document.getElementById('btnFsRestToggle').textContent = state.restRunning ? 'Pausa' : 'Riprendi';
+    document.getElementById('btnFsRestToggle').textContent = state.restRunning ? L('pause') : L('resume');
     document.getElementById('fullscreenTimer').classList.toggle('running', state.restRunning);
   }
 }
@@ -1742,11 +1756,11 @@ function toggleRestPause() {
   if (!state.restInterval) return;
   if (state.restRunning) {
     state.restRunning = false;
-    document.getElementById('btnRestToggle').textContent = 'Riprendi';
+    document.getElementById('btnRestToggle').textContent = L('resume');
   } else {
     state.restRunning = true;
     state.restEndTs = Date.now() + state.restRemainingSec * 1000;
-    document.getElementById('btnRestToggle').textContent = 'Pausa';
+    document.getElementById('btnRestToggle').textContent = L('pause');
   }
   updateRestUI();
 }
@@ -1872,7 +1886,7 @@ async function deleteSet(id) {
   renderTodayPlanRunner();
   renderTodayLog();
   renderRecentHistory();
-  showToast('Serie eliminata');
+  showToast(currentLang() === 'en' ? 'Set deleted' : 'Serie eliminata');
   await sb.from('workouts').delete().eq('id', id);
 }
 
@@ -1947,10 +1961,11 @@ function openConfirmFinishModal() {
   if (todaySets.length === 0) return;
   const exCount = new Set(todaySets.map((s) => s.exercise)).size;
   const generalNotes = document.getElementById('sessionGeneralNotes').value.trim();
+  const en = currentLang() === 'en';
   document.getElementById('confirmFinishSummary').innerHTML = `
-    <div><strong>Data:</strong> <span class="mono">${escapeHtml(state.activeDate)}</span> (${escapeHtml(state.sessionType)})</div>
-    <div><strong>Volume:</strong> ${todaySets.length} serie su ${exCount} esercizi</div>
-    <div><strong>Note generali:</strong> ${generalNotes ? escapeHtml(generalNotes) : '<span class="muted-text">Nessuna nota</span>'}</div>
+    <div><strong>${en ? 'Date' : 'Data'}:</strong> <span class="mono">${escapeHtml(state.activeDate)}</span> (${escapeHtml(state.sessionType)})</div>
+    <div><strong>Volume:</strong> ${todaySets.length} ${en ? 'sets across' : 'serie su'} ${exCount} ${en ? 'exercises' : 'esercizi'}</div>
+    <div><strong>${en ? 'General notes' : 'Note generali'}:</strong> ${generalNotes ? escapeHtml(generalNotes) : `<span class="muted-text">${en ? 'No notes' : 'Nessuna nota'}</span>`}</div>
   `;
   openModal('confirmFinishModal');
 }
@@ -1986,7 +2001,7 @@ async function confirmAndLockWorkout() {
   renderTodayLog();
   renderRecentHistory();
   renderCalendar();
-  showToast(`Allenamento del ${state.activeDate} confermato e bloccato ✓`);
+  showToast(currentLang() === 'en' ? `Workout ${state.activeDate} confirmed & locked ✓` : `Allenamento del ${state.activeDate} confermato e bloccato ✓`);
 
   const { error } = await sb.from('workouts').upsert(
     {
@@ -2117,8 +2132,9 @@ function renderRecentHistory() {
     byDate.get(w.date).push(w);
   }
   const dates = [...byDate.keys()].sort().reverse().slice(0, 5);
+  const en = currentLang() === 'en';
   if (dates.length === 0) {
-    el.innerHTML = `<div class="muted-text">Nessuna sessione precedente salvata.</div>`;
+    el.innerHTML = `<div class="muted-text">${en ? 'No previous sessions saved.' : 'Nessuna sessione precedente salvata.'}</div>`;
     return;
   }
   el.innerHTML = dates
@@ -2127,9 +2143,9 @@ function renderRecentHistory() {
       const summary = getSessionSummary(d);
       const exList = [...new Set(rows.map((r) => r.exercise))].join(', ');
       return `<div class="history-card">
-        <strong class="mono">${escapeHtml(d)}</strong> · <span class="accent">${escapeHtml(rows[0].sessionType || 'SA')}</span> · ${rows.length} serie ${summary ? '· <span style="color:var(--green);">✓ Confermato</span>' : ''}<br/>
+        <strong class="mono">${escapeHtml(d)}</strong> · <span class="accent">${escapeHtml(rows[0].sessionType || 'SA')}</span> · ${rows.length} ${en ? 'sets' : 'serie'} ${summary ? `· <span style="color:var(--green);">${en ? '✓ Confirmed' : '✓ Confermato'}</span>` : ''}<br/>
         <span class="muted-text">${escapeHtml(exList)}</span>
-        ${summary && summary.notes ? `<div class="muted-text" style="margin-top:3px;">Note: ${escapeHtml(summary.notes)}</div>` : ''}
+        ${summary && summary.notes ? `<div class="muted-text" style="margin-top:3px;">${en ? 'Notes' : 'Note'}: ${escapeHtml(summary.notes)}</div>` : ''}
       </div>`;
     })
     .join('');
@@ -2139,7 +2155,7 @@ function repeatLastWorkout() {
   const real = getRealWorkouts();
   const prevDates = [...new Set(real.filter((w) => w.date !== state.activeDate).map((w) => w.date))].sort().reverse();
   if (prevDates.length === 0) {
-    showToast('Nessun allenamento precedente da ripetere');
+    showToast(currentLang() === 'en' ? 'No previous workout to repeat' : 'Nessun allenamento precedente da ripetere');
     return;
   }
   const lastDate = prevDates[0];
@@ -2244,7 +2260,7 @@ function renderTodayPlanRunner() {
   const items = getPlanForDate(state.activeDate);
   if (isRestDay(state.activeDate) && items.length === 0) {
     card.classList.remove('hidden');
-    document.getElementById('todayPlanTitle').textContent = 'Rest Day — Recupero & SNC';
+    document.getElementById('todayPlanTitle').textContent = currentLang() === 'en' ? 'Rest Day — Recovery & CNS' : 'Rest Day — Recupero & SNC';
     if (ratioEl) ratioEl.textContent = 'REST';
     if (fillEl) fillEl.style.width = '100%';
     if (bodyEl) bodyEl.classList.add('hidden');
@@ -2342,9 +2358,10 @@ function renderDayDetailModal() {
   const summary = getSessionSummary(dateStr);
   const fb = getFeedbackForDate(dateStr);
 
+  const en = currentLang() === 'en';
   document.getElementById('dayModalTitle').textContent = formatDateIt(dateStr);
   const badge = document.getElementById('dayModalStatusBadge');
-  badge.textContent = st === 'done' ? 'COMPLETATO' : st === 'rest' ? 'REST DAY' : st === 'plan' ? 'PIANIFICATO' : 'LIBERO';
+  badge.textContent = st === 'done' ? (en ? 'COMPLETED' : 'COMPLETATO') : st === 'rest' ? 'REST DAY' : st === 'plan' ? (en ? 'PLANNED' : 'PIANIFICATO') : (en ? 'FREE' : 'LIBERO');
   badge.className = `status-badge ${st === 'done' ? 'status-pub' : st === 'plan' ? 'status-wip' : 'status-plan'}`;
 
   const fbBox = document.getElementById('dayCoachFeedbackBox');
@@ -2370,7 +2387,7 @@ function renderDayDetailModal() {
     document.getElementById('planSessionName').value = items[0]?.sessionName || '';
     const listEl = document.getElementById('planDayList');
     if (items.length === 0) {
-      listEl.innerHTML = `<div class="empty-state">Nessun esercizio in programma.<br/>Premi <strong>+ Esercizio</strong> o segna <strong>🌙 Rest Day</strong>.</div>`;
+      listEl.innerHTML = `<div class="empty-state">${en ? 'No exercises scheduled.<br/>Tap <strong>+ Exercise</strong> or mark <strong>🌙 Rest Day</strong>.' : 'Nessun esercizio in programma.<br/>Premi <strong>+ Esercizio</strong> o segna <strong>🌙 Rest Day</strong>.'}</div>`;
     } else {
       listEl.innerHTML = items
         .map((it, idx) => {
@@ -2396,14 +2413,40 @@ function renderDayDetailModal() {
   const logBlock = document.getElementById('dayLoggedBlock');
   if (logged.length > 0 || summary) {
     logBlock.classList.remove('hidden');
+    const viewed = getViewedProfile() || state.profile;
+    const rawPLabels = (viewed && viewed.pain_labels) || ['Dolore 1', 'Dolore 2'];
+    const pLabels = rawPLabels.map((lbl) => translatePainLabel(lbl));
+    const setsWord = en ? 'sets' : 'serie';
     const byEx = new Map();
     for (const s of logged) {
       if (!byEx.has(s.exercise)) byEx.set(s.exercise, []);
       byEx.get(s.exercise).push(s);
     }
-    let html = summary && summary.notes ? `<div class="history-card"><strong>Note sessione:</strong> ${escapeHtml(summary.notes)}</div>` : '';
+    let html = summary && summary.notes ? `<div class="history-card"><strong>${en ? 'Session notes:' : 'Note sessione:'}</strong> ${escapeHtml(summary.notes)}</div>` : '';
     for (const [ex, sets] of byEx.entries()) {
-      html += `<div class="history-card"><strong>${escapeHtml(ex)}</strong> (${sets.length} serie) · <span class="mono">${escapeHtml(sets.map((s) => `${s.value}${s.metricType === 'sec' ? 's' : 'r'}`).join(', '))}</span></div>`;
+      const summaryVals = sets.map((s) => `${s.value}${s.metricType === 'sec' ? 's' : 'r'}`).join(', ');
+      const detailRows = sets
+        .map((s) => {
+          const valStr = s.metricType === 'sec' ? `${s.value}s` : `${s.value} reps`;
+          const metaParts = [];
+          if (s.load) metaParts.push(s.load);
+          if (s.rpe !== '' && s.rpe !== null && s.rpe !== undefined) metaParts.push(`RPE ${s.rpe}`);
+          if (Number(s.latPain) > 0) metaParts.push(`${pLabels[0]} ${s.latPain}/10`);
+          if (Number(s.bicepPain) > 0) metaParts.push(`${pLabels[1]} ${s.bicepPain}/10`);
+          if (s.notes) metaParts.push(`"${s.notes}"`);
+          return `<div class="history-detail-row">
+            <span class="mono"><strong>Set ${s.setNumber}:</strong> ${escapeHtml(valStr)}</span>
+            <span class="history-detail-sub">${escapeHtml(metaParts.join(' · ') || '—')}</span>
+          </div>`;
+        })
+        .join('');
+      html += `<details class="history-card history-expandable">
+        <summary class="history-sum">
+          <div><strong>${escapeHtml(ex)}</strong> <span class="muted-text">(${sets.length} ${setsWord})</span></div>
+          <span class="mono history-vals">${escapeHtml(summaryVals)} ▾</span>
+        </summary>
+        <div class="history-detail-list">${detailRows}</div>
+      </details>`;
     }
     document.getElementById('dayLoggedList').innerHTML = html;
   } else {
@@ -2542,7 +2585,7 @@ function renderPlannerTab() {
   }
   const dates = [...byDate.keys()].sort().reverse().slice(0, 12);
   if (dates.length === 0) {
-    upEl.innerHTML = `<div class="empty-state">Tocca qualsiasi giorno sul calendario sopra per programmare un allenamento o un Rest Day.</div>`;
+    upEl.innerHTML = `<div class="empty-state">${currentLang() === 'en' ? 'Tap any day on the calendar above to schedule a workout or Rest Day.' : 'Tocca qualsiasi giorno sul calendario sopra per programmare un allenamento o un Rest Day.'}</div>`;
     return;
   }
   const exWord = currentLang() === 'en' ? 'exercises' : 'esercizi';
@@ -2550,7 +2593,7 @@ function renderPlannerTab() {
   upEl.innerHTML = dates
     .map((d) => {
       const rows = byDate.get(d).sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0));
-      const title = rows[0].sessionName || `Sessione ${rows[0].sessionType || 'SA'}`;
+      const title = rows[0].sessionName || `${currentLang() === 'en' ? 'Session' : 'Sessione'} ${rows[0].sessionType || 'SA'}`;
       const rowsHtml = rows
         .map((r, i) => {
           const val = `${r.targetSets}×${formatPlanTargetVal(r.metricType, r.targetValue, true)}`;
@@ -2615,10 +2658,11 @@ function renderPlanExSuggestions() {
     .join('');
 
   if (matches.length === 0 && comboMatches.length === 0) {
-    html = `<div class="muted-text" style="padding:6px 8px;">Nessun esercizio o combo trovata per "${escapeHtml(raw)}".</div>
-      <button type="button" class="ac-create" data-ac-create="${escapeHtml(raw)}">+ Aggiungi "${escapeHtml(raw)}" al Database</button>`;
+    const en = currentLang() === 'en';
+    html = `<div class="muted-text" style="padding:6px 8px;">${en ? 'No exercise or combo found for' : 'Nessun esercizio o combo trovata per'} "${escapeHtml(raw)}".</div>
+      <button type="button" class="ac-create" data-ac-create="${escapeHtml(raw)}">+ ${en ? 'Add' : 'Aggiungi'} "${escapeHtml(raw)}" ${en ? 'to Database' : 'al Database'}</button>`;
   } else if (!exactMatch) {
-    html += `<button type="button" class="ac-create" data-ac-create="${escapeHtml(raw)}">+ Crea nuovo esercizio "${escapeHtml(raw)}"</button>`;
+    html += `<button type="button" class="ac-create" data-ac-create="${escapeHtml(raw)}">+ ${currentLang() === 'en' ? 'Create new exercise' : 'Crea nuovo esercizio'} "${escapeHtml(raw)}"</button>`;
   }
   box.innerHTML = html;
   box.classList.remove('hidden');
@@ -2642,7 +2686,7 @@ function openPlanItemEditor(itemId = null) {
   if (itemId) {
     const it = state.plans.find((p) => p.id === itemId);
     if (!it) return;
-    document.getElementById('planItemModalTitle').textContent = 'Modifica esercizio nel piano';
+    document.getElementById('planItemModalTitle').textContent = currentLang() === 'en' ? 'Edit planned exercise' : 'Modifica esercizio nel piano';
     document.getElementById('planItemId').value = it.id;
     document.getElementById('planExName').value = it.exercise;
     document.getElementById('planTargetSets').value = it.targetSets || 4;
@@ -2652,7 +2696,7 @@ function openPlanItemEditor(itemId = null) {
     document.getElementById('planRest').value = String(it.restSec || 180);
     document.getElementById('planNotes').value = it.notes || '';
   } else {
-    document.getElementById('planItemModalTitle').textContent = 'Aggiungi esercizio al piano';
+    document.getElementById('planItemModalTitle').textContent = currentLang() === 'en' ? 'Add exercise to plan' : 'Aggiungi esercizio al piano';
     document.getElementById('planItemId').value = '';
     document.getElementById('planTargetSets').value = '4';
     document.getElementById('planMetricType').value = 'sec';
@@ -3808,10 +3852,23 @@ async function renderShareProfileCanvas(data) {
 
   const prs = data.prs || {};
   const rank = computeAthleteRank(prs);
-  ctx.font = '700 28px "JetBrains Mono", monospace';
+  ctx.font = '700 26px "JetBrains Mono", monospace';
+  const rankW = Math.max(130, ctx.measureText(rank).width + 52);
+  const rankX = W - 80 - rankW;
+  const rankY = 126;
+  const rankH = 50;
+  ctx.fillStyle = 'rgba(220, 38, 38, 0.16)';
+  ctx.strokeStyle = 'rgba(220, 38, 38, 0.5)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(rankX, rankY, rankW, rankH, 25);
+  ctx.fill();
+  ctx.stroke();
   ctx.fillStyle = '#FCA5A5';
-  ctx.textAlign = 'right';
-  ctx.fillText(rank, W - 80, 162);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(rank, rankX + rankW / 2, rankY + rankH / 2 + 1);
+  ctx.textBaseline = 'alphabetic';
   ctx.textAlign = 'left';
 
   let y = 240;
