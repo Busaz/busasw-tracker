@@ -635,10 +635,11 @@ h1, h2, h3, .brand-title, .exercise-title, .cal-month-title, .fs-title {
 }
 
 .iso-manual-input {
-  width: 196px;
+  width: min(260px, 74vw);
+  max-width: 100%;
   text-align: center;
   font-family: var(--font-mono);
-  font-size: 70px;
+  font-size: clamp(54px, 15vw, 70px);
   font-weight: 800;
   letter-spacing: -0.04em;
   line-height: 1;
@@ -1875,7 +1876,7 @@ input[type="range"].range-input::-moz-range-thumb {
 .fs-center { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; min-height: 0; }
 .fs-main-stage, .fs-prep-stage { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; width: 100%; }
 .fs-live-pill { font-size: 11px; font-weight: 800; letter-spacing: 0.14em; padding: 5px 14px; border-radius: var(--radius-pill); background: var(--accent-dim); border: 1px solid var(--accent-border); color: var(--accent-soft); text-transform: uppercase; }
-.fs-time { font-size: clamp(84px, 24vw, 172px); font-weight: 800; line-height: 0.96; letter-spacing: -0.04em; color: #FFFFFF; text-align: center; font-variant-numeric: tabular-nums; transition: font-size 0.3s ease, transform 0.3s ease; }
+.fs-time { font-size: clamp(64px, 19.5vw, 164px); font-weight: 800; line-height: 0.96; letter-spacing: -0.04em; color: #FFFFFF; text-align: center; font-variant-numeric: tabular-nums; max-width: 100%; white-space: nowrap; transition: font-size 0.3s ease, transform 0.3s ease; }
 .fs-timer.running .fs-time { transform: scale(1.03); }
 .fs-prep-kicker { font-size: 15px; font-weight: 800; letter-spacing: 0.22em; color: #FCD34D; text-transform: uppercase; }
 .fs-prep-big { font-size: clamp(128px, 38vw, 220px); font-weight: 800; line-height: 0.9; color: var(--amber); animation: fsPop 0.22s ease-out; }

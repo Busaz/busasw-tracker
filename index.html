@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="./styles.css?v=54" />
+  <link rel="stylesheet" href="./styles.css?v=55" />
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 </head>
@@ -1021,6 +1021,14 @@
           <input type="range" id="setTimerVolume" min="0" max="100" step="5" value="75" />
         </div>
 
+        <div>
+          <label class="field-label" data-i18n="settings_audio_mode">MODALITÀ AUDIO (IPHONE)</label>
+          <div class="seg-control full-w" id="audioModeGroup" style="display:grid;grid-template-columns:1fr 1fr;">
+            <button type="button" class="seg-btn active" data-audio-mode="playback" data-i18n="audio_mode_silent">🔊 Anche in silenzioso</button>
+            <button type="button" class="seg-btn" data-audio-mode="ambient" data-i18n="audio_mode_spotify">🎵 Mix con Spotify</button>
+          </div>
+        </div>
+
         <button type="submit" class="btn-primary btn-lg full-w" data-i18n="settings_save">Salva Preferenze</button>
 
         <!-- Notifications & Daily Workout Reminder (v24) -->
@@ -1893,6 +1901,6 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status"></div>
 
-  <script type="module" src="./app.js?v=51"></script>
+  <script type="module" src="./app.js?v=52"></script>
 </body>
 </html>

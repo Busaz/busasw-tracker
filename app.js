@@ -234,11 +234,15 @@ let audioCtx = null;
 let audioUnlocked = false;
 let audioNeedsReset = false;
 
+function getAudioSessionMode() {
+  return state.prefs.audioMode === 'ambient' ? 'ambient' : 'playback';
+}
+
 function ensureAudioSession() {
   try {
-    // 'ambient' mixes timer beeps with Spotify/Apple Music instead of pausing them
-    if (navigator.audioSession && navigator.audioSession.type !== 'ambient') {
-      navigator.audioSession.type = 'ambient';
+    const mode = getAudioSessionMode();
+    if (navigator.audioSession && navigator.audioSession.type !== mode) {
+      navigator.audioSession.type = mode;
     }
   } catch {}
 }
@@ -6076,6 +6080,9 @@ function initEvents() {
     const volLbl = document.getElementById('setTimerVolVal');
     if (volInp) volInp.value = String(vol);
     if (volLbl) volLbl.textContent = `${vol}%`;
+    document.querySelectorAll('#audioModeGroup [data-audio-mode]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.audioMode === getAudioSessionMode());
+    });
     document.getElementById('setReminderTime').value = state.prefs.reminderTime || '17:00';
     updateNotifButtonUI();
     openModal('settingsModal');
@@ -6094,6 +6101,18 @@ function initEvents() {
       if (getTimerVolume() > 0) playBeep(880, 0.1, 1);
     });
   }
+  document.getElementById('audioModeGroup')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-audio-mode]');
+    if (!btn) return;
+    state.prefs.audioMode = btn.dataset.audioMode === 'ambient' ? 'ambient' : 'playback';
+    saveJSON(PREFS_KEY, state.prefs);
+    document.querySelectorAll('#audioModeGroup [data-audio-mode]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.audioMode === state.prefs.audioMode);
+    });
+    ensureAudioSession();
+    resetAudioContext();
+    playBeep(880, 0.1, 1);
+  });
 
   // Notifications & Reminder Controls (v24)
   document.getElementById('btnEnableNotifs').addEventListener('click', async () => {
