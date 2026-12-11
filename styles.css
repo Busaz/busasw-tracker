@@ -1771,6 +1771,8 @@ input[type="range"].range-input::-moz-range-thumb {
   display: flex;
   align-items: flex-end;
   justify-content: center;
+  overflow: hidden;
+  touch-action: none;
 }
 @media (min-width: 640px) { .modal { align-items: center; } }
 
@@ -1786,6 +1788,9 @@ input[type="range"].range-input::-moz-range-thumb {
   flex-direction: column;
   gap: 13px;
   overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
 }
 .modal-sheet::before {
   content: '';
@@ -1807,6 +1812,7 @@ input[type="range"].range-input::-moz-range-thumb {
 .modal-form { display: flex; flex-direction: column; gap: 12px; }
 .form-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: stretch; }
 .form-row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; align-items: stretch; }
+.form-row-2 > *, .form-row-3 > * { min-width: 0; }
 .muted-text { font-size: 12px; color: var(--text-2); margin: 0; }
 .divider { border: none; border-top: 1px solid var(--hairline); margin: 4px 0; }
 .settings-links { display: flex; flex-direction: column; gap: 8px; }

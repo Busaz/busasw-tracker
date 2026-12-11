@@ -283,8 +283,21 @@ function unlockAudio() {
   });
 });
 
+function getTimerVolume() {
+  if (typeof state.prefs.timerVolume === 'number' && !Number.isNaN(state.prefs.timerVolume)) {
+    return Math.max(0, Math.min(100, Math.round(state.prefs.timerVolume)));
+  }
+  return 75;
+}
+
 async function playBeep(freq = 880, duration = 0.12, count = 1) {
   try {
+    const vol = getTimerVolume();
+    if (vol <= 0) {
+      if (navigator.vibrate) navigator.vibrate(count > 1 ? [120, 80, 120] : 50);
+      return;
+    }
+    const peakGain = Math.max(0.02, 0.55 * (vol / 100));
     const ctx = unlockAudio();
     if (!ctx) return;
     if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
@@ -296,7 +309,7 @@ async function playBeep(freq = 880, duration = 0.12, count = 1) {
       osc.type = 'triangle';
       osc.frequency.value = freq;
       const t = ctx.currentTime + i * (duration + 0.08);
-      gain.gain.setValueAtTime(0.28, t);
+      gain.gain.setValueAtTime(peakGain, t);
       gain.gain.exponentialRampToValueAtTime(0.001, t + duration);
       osc.connect(gain);
       gain.connect(ctx.destination);
@@ -6029,11 +6042,30 @@ function initEvents() {
     document.getElementById('setDisplayName').value = p.display_name || '';
     document.getElementById('setPain1').value = labels[0];
     document.getElementById('setPain2').value = labels[1];
-    document.querySelectorAll('#langToggleGroup .seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.lang === currentLang()));
+    document.querySelectorAll('[data-lang]').forEach((b) => b.classList.toggle('active', b.dataset.lang === currentLang()));
+    const vol = getTimerVolume();
+    const volInp = document.getElementById('setTimerVolume');
+    const volLbl = document.getElementById('setTimerVolVal');
+    if (volInp) volInp.value = String(vol);
+    if (volLbl) volLbl.textContent = `${vol}%`;
     document.getElementById('setReminderTime').value = state.prefs.reminderTime || '17:00';
     updateNotifButtonUI();
     openModal('settingsModal');
   });
+
+  const timerVolInp = document.getElementById('setTimerVolume');
+  if (timerVolInp) {
+    timerVolInp.addEventListener('input', () => {
+      const v = Math.max(0, Math.min(100, Number(timerVolInp.value) || 0));
+      state.prefs.timerVolume = v;
+      const lbl = document.getElementById('setTimerVolVal');
+      if (lbl) lbl.textContent = `${v}%`;
+      saveJSON(PREFS_KEY, state.prefs);
+    });
+    timerVolInp.addEventListener('change', () => {
+      if (getTimerVolume() > 0) playBeep(880, 0.1, 1);
+    });
+  }
 
   // Notifications & Reminder Controls (v24)
   document.getElementById('btnEnableNotifs').addEventListener('click', async () => {

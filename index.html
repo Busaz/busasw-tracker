@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="./styles.css?v=53" />
+  <link rel="stylesheet" href="./styles.css?v=54" />
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 </head>
@@ -1013,6 +1013,14 @@
           </div>
         </div>
 
+        <div class="slider-row" style="margin-top:2px;">
+          <div class="slider-head">
+            <label class="field-label" for="setTimerVolume" data-i18n="settings_timer_vol">VOLUME STOPWATCH</label>
+            <span id="setTimerVolVal" class="mono" style="font-size:12px;font-weight:700;color:var(--text);">75%</span>
+          </div>
+          <input type="range" id="setTimerVolume" min="0" max="100" step="5" value="75" />
+        </div>
+
         <button type="submit" class="btn-primary btn-lg full-w" data-i18n="settings_save">Salva Preferenze</button>
 
         <!-- Notifications & Daily Workout Reminder (v24) -->
@@ -1885,6 +1893,6 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status"></div>
 
-  <script type="module" src="./app.js?v=49"></script>
+  <script type="module" src="./app.js?v=50"></script>
 </body>
 </html>
