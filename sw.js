@@ -1,9 +1,9 @@
-const CACHE_NAME = 'sw-tracker-v49';
+const CACHE_NAME = 'sw-tracker-v50';
 const ASSETS = [
   './',
   './index.html',
   './styles.css?v=53',
-  './app.js?v=48',
+  './app.js?v=49',
   './i18n.js',
   './data/exercises.js',
   './manifest.json?v=13',
