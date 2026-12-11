@@ -150,34 +150,6 @@
           <div id="workoutCoachFeedbackText" class="coach-fb-text"></div>
         </div>
 
-        <!-- Today's Collapsible Planned Workout Bar (4A + 5C) -->
-        <div id="todayPlanCard" class="card plan-runner-card hidden">
-          <button type="button" id="btnToggleTodayPlan" class="plan-collapse-bar">
-            <div class="plan-collapse-top">
-              <div class="plan-collapse-left">
-                <span class="section-label accent" data-i18n="today_plan_title">PIANO DI OGGI</span>
-                <span id="todayPlanTitle" class="plan-runner-sub"></span>
-              </div>
-              <div class="plan-collapse-right">
-                <span id="todayPlanRatio" class="plan-progress-pill mono">0/0</span>
-                <span class="plan-chevron">▾</span>
-              </div>
-            </div>
-            <div class="plan-prog-track"><div id="todayPlanProgressFill" class="plan-prog-fill"></div></div>
-          </button>
-          <div id="todayPlanBody" class="plan-runner-body hidden">
-            <div style="display:flex;justify-content:flex-end;margin-bottom:4px;">
-              <button type="button" id="btnEditTodayPlan" class="link-btn" data-i18n="edit_btn">✎ Modifica</button>
-            </div>
-            <div id="todayPlanList" class="plan-runner-list"></div>
-          </div>
-          <div id="todayPlanQuickRow" class="plan-quick-done-row">
-            <button type="button" id="btnQuickCompletePlan" class="btn-save btn-md full-w" data-i18n="quick_complete_plan">
-              ✓ COMPLETA ALLENAMENTO (1 TAP)
-            </button>
-          </div>
-        </div>
-
         <!-- Auto-PR Celebration Banner -->
         <div id="newPrBanner" class="card new-pr-banner hidden">
           <div>
@@ -272,7 +244,7 @@
                 </button>
                 <button type="button" id="btnToggleCueTray" class="util-pill-btn" aria-expanded="false">
                   <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
-                  <span id="cuePillLabel">Avviso</span>
+                  <span id="cuePillLabel" data-i18n="iso_cue_short">Avviso</span>
                   <span id="cuePillVal" class="util-val-accent">Off</span>
                 </button>
               </div>
@@ -335,6 +307,34 @@
               </button>
               <button type="button" id="btnRepsSave" class="btn-primary btn-lg full-w" data-i18n="reps_save_btn">
                 +1 SERIE (SALVA &amp; RECUPERO)
+              </button>
+            </div>
+          </div>
+
+          <!-- Today's Collapsible Planned Workout Bar -->
+          <div id="todayPlanCard" class="card plan-runner-card hidden">
+            <button type="button" id="btnToggleTodayPlan" class="plan-collapse-bar">
+              <div class="plan-collapse-top">
+                <div class="plan-collapse-left">
+                  <span class="section-label accent" data-i18n="today_plan_title">PIANO DI OGGI</span>
+                  <span id="todayPlanTitle" class="plan-runner-sub"></span>
+                </div>
+                <div class="plan-collapse-right">
+                  <span id="todayPlanRatio" class="plan-progress-pill mono">0/0</span>
+                  <span class="plan-chevron">▾</span>
+                </div>
+              </div>
+              <div class="plan-prog-track"><div id="todayPlanProgressFill" class="plan-prog-fill"></div></div>
+            </button>
+            <div id="todayPlanBody" class="plan-runner-body hidden">
+              <div style="display:flex;justify-content:flex-end;margin-bottom:4px;">
+                <button type="button" id="btnEditTodayPlan" class="link-btn" data-i18n="edit_btn">✎ Modifica</button>
+              </div>
+              <div id="todayPlanList" class="plan-runner-list"></div>
+            </div>
+            <div id="todayPlanQuickRow" class="plan-quick-done-row">
+              <button type="button" id="btnQuickCompletePlan" class="btn-save btn-md full-w" data-i18n="quick_complete_plan">
+                ✓ COMPLETA ALLENAMENTO (1 TAP)
               </button>
             </div>
           </div>
