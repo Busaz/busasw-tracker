@@ -2155,7 +2155,7 @@ function renderRecentHistory() {
       const rows = byDate.get(d);
       const summary = getSessionSummary(d);
       const exList = [...new Set(rows.map((r) => r.exercise))].join(', ');
-      return `<div class="history-card">
+      return `<div class="history-card" data-open-history-date="${escapeHtml(d)}" style="cursor:pointer;">
         <strong class="mono">${escapeHtml(d)}</strong> · <span class="accent">${escapeHtml(rows[0].sessionType || 'SA')}</span> · ${rows.length} ${en ? 'sets' : 'serie'} ${summary ? `· <span style="color:var(--green);">${en ? '✓ Confirmed' : '✓ Confermato'}</span>` : ''}<br/>
         <span class="muted-text">${escapeHtml(exList)}</span>
         ${summary && summary.notes ? `<div class="muted-text" style="margin-top:3px;">${en ? 'Notes' : 'Note'}: ${escapeHtml(summary.notes)}</div>` : ''}
@@ -2428,7 +2428,15 @@ function renderDayDetailModal() {
     logBlock.classList.remove('hidden');
     const viewed = getViewedProfile() || state.profile;
     const rawPLabels = (viewed && viewed.pain_labels) || ['Dolore 1', 'Dolore 2'];
-    const pLabels = rawPLabels.map((lbl) => translatePainLabel(lbl));
+    const pLabels = rawPLabels.map((lbl) => {
+      if (!en) return lbl;
+      const low = String(lbl || '').toLowerCase();
+      if (low === 'fastidio / dolore') return 'Discomfort / Pain';
+      if (low === 'spalla / gomito') return 'Shoulder / Elbow';
+      if (low === 'dolore 1') return 'Pain 1';
+      if (low === 'dolore 2') return 'Pain 2';
+      return lbl;
+    });
     const setsWord = en ? 'sets' : 'serie';
     const byEx = new Map();
     for (const s of logged) {
@@ -2590,50 +2598,86 @@ async function saveDaySessionMeta() {
 function renderPlannerTab() {
   renderCalendar();
   const upEl = document.getElementById('upcomingPlansList');
+  const en = currentLang() === 'en';
   const byDate = new Map();
   for (const p of state.plans) {
     if (p.sessionType === 'REST' || p.exercise === '__REST__') continue;
     if (!byDate.has(p.date)) byDate.set(p.date, []);
     byDate.get(p.date).push(p);
   }
-  const dates = [...byDate.keys()].sort().reverse().slice(0, 12);
-  if (dates.length === 0) {
-    upEl.innerHTML = `<div class="empty-state">${currentLang() === 'en' ? 'Tap any day on the calendar above to schedule a workout or Rest Day.' : 'Tocca qualsiasi giorno sul calendario sopra per programmare un allenamento o un Rest Day.'}</div>`;
+  const loggedByDate = new Map();
+  for (const w of getRealWorkouts()) {
+    if (!loggedByDate.has(w.date)) loggedByDate.set(w.date, []);
+    loggedByDate.get(w.date).push(w);
+  }
+  const allDates = new Set([...byDate.keys(), ...loggedByDate.keys()]);
+  const plannedDates = [...allDates].filter((d) => byDate.has(d) && getDayState(d) !== 'done').sort();
+  const completedDates = [...allDates].filter((d) => getDayState(d) === 'done').sort().reverse().slice(0, 10);
+
+  if (plannedDates.length === 0 && completedDates.length === 0) {
+    upEl.innerHTML = `<div class="empty-state">${en ? 'Tap any day on the calendar above to schedule a workout or Rest Day.' : 'Tocca qualsiasi giorno sul calendario sopra per programmare un allenamento o un Rest Day.'}</div>`;
     return;
   }
-  const exWord = currentLang() === 'en' ? 'exercises' : 'esercizi';
-  const openWord = currentLang() === 'en' ? 'Open / Edit →' : 'Apri / Modifica →';
-  upEl.innerHTML = dates
-    .map((d) => {
-      const rows = byDate.get(d).sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0));
-      const title = rows[0].sessionName || `${currentLang() === 'en' ? 'Session' : 'Sessione'} ${rows[0].sessionType || 'SA'}`;
-      const rowsHtml = rows
-        .map((r, i) => {
-          const val = `${r.targetSets}×${formatPlanTargetVal(r.metricType, r.targetValue, true)}`;
-          const extra = r.load ? ` · ${r.load}` : '';
-          return `<div class="up-plan-row">
-            <span class="up-plan-ex"><span class="accent mono">${i + 1}.</span> ${escapeHtml(r.exercise)}</span>
-            <span class="up-plan-meta mono">${escapeHtml(val + extra)}</span>
-          </div>`;
-        })
-        .join('');
-      return `<div class="social-card up-plan-card">
-        <button type="button" class="up-plan-head" data-toggle-plan-card="${escapeHtml(d)}">
-          <div class="social-card-top">
-            <span class="badge-sa mono">${escapeHtml(d)} · ${escapeHtml(rows[0].sessionType || 'SA')}</span>
-            <span class="badge-set mono">${rows.length} ${exWord} ▾</span>
-          </div>
-          <div class="social-title">${escapeHtml(title)}</div>
-        </button>
-        <div class="up-plan-body hidden" data-plan-card-body="${escapeHtml(d)}">
-          ${rowsHtml}
-          <div style="margin-top:6px;display:flex;justify-content:flex-end;">
-            <button type="button" class="btn-ghost-sm" data-open-plan-date="${escapeHtml(d)}">${openWord}</button>
-          </div>
+  const exWord = en ? 'exercises' : 'esercizi';
+  const setsWord = en ? 'sets' : 'serie';
+  const openWord = en ? 'Open / Details →' : 'Apri / Dettagli →';
+
+  const renderPlanCard = (d, isDone) => {
+    const planRows = (byDate.get(d) || []).sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0));
+    const logRows = loggedByDate.get(d) || [];
+    const sessType = (planRows[0] && planRows[0].sessionType) || (logRows[0] && logRows[0].sessionType) || 'SA';
+    const title = (planRows[0] && planRows[0].sessionName) || `${en ? 'Session' : 'Sessione'} ${sessType}`;
+    const countLabel = planRows.length > 0 ? `${planRows.length} ${exWord}` : `${logRows.length} ${setsWord}`;
+    const rowsHtml = planRows.length > 0
+      ? planRows
+          .map((r, i) => {
+            const val = `${r.targetSets}×${formatPlanTargetVal(r.metricType, r.targetValue, true)}`;
+            const extra = r.load ? ` · ${r.load}` : '';
+            return `<div class="up-plan-row">
+              <span class="up-plan-ex"><span class="accent mono">${i + 1}.</span> ${escapeHtml(r.exercise)}</span>
+              <span class="up-plan-meta mono">${escapeHtml(val + extra)}</span>
+            </div>`;
+          })
+          .join('')
+      : [...new Set(logRows.map((r) => r.exercise))]
+          .map((exName, i) => {
+            const exSets = logRows.filter((r) => r.exercise === exName);
+            const vals = exSets.map((s) => `${s.value}${s.metricType === 'sec' ? 's' : 'r'}`).join(', ');
+            return `<div class="up-plan-row">
+              <span class="up-plan-ex"><span class="accent mono">${i + 1}.</span> ${escapeHtml(exName)}</span>
+              <span class="up-plan-meta mono">${escapeHtml(vals)}</span>
+            </div>`;
+          })
+          .join('');
+    const badgeCls = isDone ? 'status-badge status-pub mono' : 'badge-sa mono';
+    const badgeTxt = isDone ? `✓ ${d} · ${sessType}` : `${d} · ${sessType}`;
+    return `<div class="social-card up-plan-card">
+      <button type="button" class="up-plan-head" data-toggle-plan-card="${escapeHtml(d)}">
+        <div class="social-card-top">
+          <span class="${badgeCls}">${escapeHtml(badgeTxt)}</span>
+          <span class="badge-set mono">${countLabel} ▾</span>
         </div>
-      </div>`;
-    })
-    .join('');
+        <div class="social-title">${escapeHtml(title)}</div>
+      </button>
+      <div class="up-plan-body hidden" data-plan-card-body="${escapeHtml(d)}">
+        ${rowsHtml}
+        <div style="margin-top:6px;display:flex;justify-content:flex-end;">
+          <button type="button" class="btn-ghost-sm" data-open-plan-date="${escapeHtml(d)}">${openWord}</button>
+        </div>
+      </div>
+    </div>`;
+  };
+
+  let html = '';
+  if (plannedDates.length > 0) {
+    html += `<div class="section-label" style="margin:4px 2px 2px;">${en ? 'SCHEDULED SESSIONS' : 'SESSIONI PIANIFICATE'} (${plannedDates.length})</div>`;
+    html += plannedDates.map((d) => renderPlanCard(d, false)).join('');
+  }
+  if (completedDates.length > 0) {
+    html += `<div class="section-label" style="margin:12px 2px 2px;color:var(--green);">${en ? 'COMPLETED SESSIONS' : 'SESSIONI COMPLETATE'} (${completedDates.length})</div>`;
+    html += completedDates.map((d) => renderPlanCard(d, true)).join('');
+  }
+  upEl.innerHTML = html;
 }
 
 function renderPlanExSuggestions() {
@@ -5774,6 +5818,10 @@ function initEvents() {
   document.getElementById('btnFinishWorkout').addEventListener('click', openConfirmFinishModal);
   document.getElementById('btnConfirmFinishFinal').addEventListener('click', confirmAndLockWorkout);
   document.getElementById('btnUnlockSession').addEventListener('click', unlockSession);
+  document.getElementById('recentHistoryList')?.addEventListener('click', (e) => {
+    const card = e.target.closest('[data-open-history-date]');
+    if (card) openDayDetailModal(card.dataset.openHistoryDate);
+  });
   document.getElementById('btnQuickCompletePlan')?.addEventListener('click', quickCompleteTodayPlan);
 
   // New User Tutorial (v42)
