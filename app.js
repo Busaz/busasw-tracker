@@ -232,6 +232,7 @@ function isStrictFullFrontLever(w) {
 
 let audioCtx = null;
 let audioUnlocked = false;
+let audioNeedsReset = false;
 
 function ensureAudioSession() {
   try {
@@ -242,14 +243,24 @@ function ensureAudioSession() {
   } catch {}
 }
 
+function resetAudioContext() {
+  if (audioCtx) {
+    try { audioCtx.close().catch(() => {}); } catch {}
+    audioCtx = null;
+  }
+  audioUnlocked = false;
+  audioNeedsReset = false;
+}
+
 function unlockAudio() {
   try {
     ensureAudioSession();
     const AudioCtor = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtor) return null;
-    if (audioCtx && audioCtx.state === 'closed') {
-      audioCtx = null;
-      audioUnlocked = false;
+    // iOS WebKit often leaves AudioContext in a silent "zombie" state after backgrounding/interruption:
+    // recreating a fresh AudioContext on the next user tap fixes it reliably.
+    if (audioCtx && (audioNeedsReset || audioCtx.state === 'closed' || audioCtx.state === 'interrupted')) {
+      resetAudioContext();
     }
     if (!audioCtx) audioCtx = new AudioCtor();
     const needsResume = audioCtx.state === 'suspended' || audioCtx.state === 'interrupted';
@@ -270,17 +281,26 @@ function unlockAudio() {
   }
 }
 
-['pointerdown', 'touchstart'].forEach((evt) => {
+['pointerdown', 'touchstart', 'click'].forEach((evt) => {
   window.addEventListener(evt, unlockAudio, { passive: true });
 });
-['visibilitychange', 'pageshow', 'focus'].forEach((evt) => {
-  window.addEventListener(evt, () => {
-    if (document.hidden) return;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    // Flag for clean recreation on next tap when returning from background on iOS
+    if (!state.isoRunning && !state.isoPrepActive && !cf.running) {
+      audioNeedsReset = true;
+    }
+  } else {
     ensureAudioSession();
     if (audioCtx && (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted')) {
       audioCtx.resume().catch(() => {});
     }
-  });
+  }
+});
+window.addEventListener('pagehide', () => { audioNeedsReset = true; });
+window.addEventListener('pageshow', (e) => {
+  if (e.persisted) audioNeedsReset = true;
+  ensureAudioSession();
 });
 
 function getTimerVolume() {
@@ -298,10 +318,18 @@ async function playBeep(freq = 880, duration = 0.12, count = 1) {
       return;
     }
     const peakGain = Math.max(0.02, 0.55 * (vol / 100));
-    const ctx = unlockAudio();
+    let ctx = unlockAudio();
     if (!ctx) return;
-    if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
-      await ctx.resume();
+    if (ctx.state !== 'running') {
+      await Promise.race([
+        ctx.resume().catch(() => {}),
+        new Promise((r) => setTimeout(r, 120)),
+      ]);
+      if (ctx.state !== 'running') {
+        resetAudioContext();
+        ctx = unlockAudio();
+        if (!ctx) return;
+      }
     }
     for (let i = 0; i < count; i++) {
       const osc = ctx.createOscillator();
