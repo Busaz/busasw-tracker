@@ -1,0 +1,19 @@
+# Secrets & environment files
+.env
+.env.*
+
+# Audit & internal documentation
+AUDIT_REPORT.md
+GUIDA_SETUP.md
+
+# Backend, database schemas & scripts (kept in ../backend/)
+apps-script/
+supabase/
+*.sql
+
+# Design tooling & temporary artifacts
+design-system/
+*.bak
+*.log
+.DS_Store
+Thumbs.db

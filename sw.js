@@ -1,9 +1,15 @@
-const CACHE_NAME = 'sw-tracker-v56';
+const CACHE_NAME = 'sw-tracker-v58';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css?v=55',
-  './app.js?v=53',
+  './privacy.html',
+  './terms.html',
+  './legal.css?v=58',
+  './fonts/fonts.css?v=58',
+  './styles.css?v=58',
+  './vendor/supabase.min.js?v=2.120.0',
+  './vendor/chart.umd.min.js?v=4.4.4',
+  './app.js?v=58',
   './i18n.js',
   './data/exercises.js',
   './manifest.json?v=13',
@@ -31,24 +37,22 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const req = event.request;
+  if (req.method !== 'GET') return;
+
   const url = new URL(req.url);
 
-  // Never cache Supabase API or Google Apps Script API calls
-  if (
-    url.hostname.includes('supabase.co') ||
-    url.hostname.includes('script.google.com') ||
-    url.hostname.includes('googleusercontent.com')
-  ) {
-    return;
-  }
+  // Strict same-origin allowlist: never intercept or cache cross-origin/API requests
+  if (url.origin !== self.location.origin) return;
 
-  if (req.method !== 'GET') return;
+  // Never cache authenticated requests or URLs carrying friend-invite UUID parameters
+  if (req.headers.has('authorization') || url.searchParams.has('add_friend')) return;
 
   // Network-first so iOS PWA always gets matching HTML+CSS+JS when online
   event.respondWith(
     fetch(req)
       .then((res) => {
-        if (res && res.status === 200) {
+        const cacheControl = (res.headers.get('cache-control') || '').toLowerCase();
+        if (res && res.status === 200 && res.type === 'basic' && !cacheControl.includes('no-store')) {
           const clone = res.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
         }

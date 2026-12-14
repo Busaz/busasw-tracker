@@ -2,7 +2,9 @@
 <html lang="it">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://pzzbljlrqkfgnldgqraz.supabase.co; connect-src 'self' https://pzzbljlrqkfgnldgqraz.supabase.co wss://pzzbljlrqkfgnldgqraz.supabase.co; manifest-src 'self'; worker-src 'self'; media-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self';" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="robots" content="noindex, nofollow" />
   <meta name="theme-color" content="#060606" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -14,64 +16,79 @@
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png?v=13" />
   <link rel="icon" type="image/png" href="./icons/icon-192.png?v=13" />
 
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-
-  <link rel="stylesheet" href="./styles.css?v=55" />
-  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="./fonts/fonts.css?v=58" />
+  <link rel="stylesheet" href="./styles.css?v=58" />
+  <script defer src="./vendor/supabase.min.js?v=2.120.0"></script>
+  <script defer src="./vendor/chart.umd.min.js?v=4.4.4"></script>
 </head>
 <body>
+  <a href="#mainContent" class="skip-link" data-i18n="a11y_skip_main">Salta al contenuto principale</a>
+
   <!-- ==================== AUTH GATE (LOGIN / REGISTER) ==================== -->
-  <div id="authScreen" class="auth-screen">
+  <div id="authScreen" class="auth-screen" role="region" aria-labelledby="authBrandTitle">
     <div class="auth-card card">
       <div class="auth-brand">
-        <span class="brand-dot"></span>
-        <span class="brand-title">CALISTHENICS <span class="accent">TRACKER</span></span>
+        <span class="brand-dot" aria-hidden="true"></span>
+        <h1 id="authBrandTitle" class="brand-title">CALISTHENICS <span class="accent">TRACKER</span></h1>
       </div>
       <p class="muted-text" style="text-align:center;" data-i18n="auth_sub">Calisthenics Performance &amp; Coaching App</p>
-      <div class="seg-control full-w" id="authLangGroup" style="display:grid;grid-template-columns:1fr 1fr;">
-        <button type="button" class="seg-btn active" data-lang="it">🇮🇹 ITA</button>
-        <button type="button" class="seg-btn" data-lang="en">🇬🇧 ENG</button>
+      <div class="seg-control full-w" id="authLangGroup" role="group" aria-label="Lingua / Language" style="display:grid;grid-template-columns:1fr 1fr;">
+        <button type="button" class="seg-btn active" data-lang="it" aria-pressed="true"><span aria-hidden="true">🇮🇹</span> ITA</button>
+        <button type="button" class="seg-btn" data-lang="en" aria-pressed="false"><span aria-hidden="true">🇬🇧</span> ENG</button>
       </div>
-      <div id="authFriendInviteNotice" class="alert-warn hidden" style="border-color:rgba(34,197,94,0.4);background:rgba(34,197,94,0.1);color:#86EFAC;" data-i18n="sp_invite_banner">
+      <div id="authFriendInviteNotice" class="alert-warn hidden" role="status" style="border-color:rgba(34,197,94,0.4);background:rgba(34,197,94,0.1);color:#86EFAC;" data-i18n="sp_invite_banner">
         Sei stato invitato su SW Tracker! Accedi o registrati per aggiungere subito il tuo amico.
       </div>
 
-      <div class="seg-control full-w" id="authModeGroup" style="display:grid;grid-template-columns:1fr 1fr;">
-        <button type="button" class="seg-btn active" data-auth-mode="login" data-i18n="auth_login">Accedi</button>
-        <button type="button" class="seg-btn" data-auth-mode="register" data-i18n="auth_register">Registrati</button>
+      <div class="seg-control full-w" id="authModeGroup" role="tablist" aria-label="Modalità accesso" style="display:grid;grid-template-columns:1fr 1fr;">
+        <button type="button" class="seg-btn active" role="tab" aria-selected="true" data-auth-mode="login" data-i18n="auth_login">Accedi</button>
+        <button type="button" class="seg-btn" role="tab" aria-selected="false" data-auth-mode="register" data-i18n="auth_register">Registrati</button>
       </div>
 
       <form id="authForm" class="modal-form">
         <div id="authNameWrap" class="hidden">
-          <label class="field-label" data-i18n="auth_name">NOME / NICKNAME</label>
+          <label class="field-label" for="authName" data-i18n="auth_name">NOME / NICKNAME</label>
           <input type="text" id="authName" class="text-input" placeholder="es. Marco" data-i18n-ph="auth_name_ph" autocomplete="name" />
         </div>
 
         <div>
-          <label class="field-label">EMAIL</label>
+          <label class="field-label" for="authEmail">EMAIL</label>
           <input type="email" id="authEmail" class="text-input" required placeholder="nome@email.com" autocomplete="email" />
         </div>
 
         <div>
-          <label class="field-label">PASSWORD</label>
-          <input type="password" id="authPassword" class="text-input" required minlength="6" placeholder="Minimo 6 caratteri" data-i18n-ph="auth_pwd_ph" autocomplete="current-password" />
+          <label class="field-label" for="authPassword">PASSWORD</label>
+          <input type="password" id="authPassword" class="text-input" required minlength="10" placeholder="Minimo 10 caratteri" data-i18n-ph="auth_pwd_ph" autocomplete="current-password" />
         </div>
 
         <div id="authInviteWrap" class="hidden">
-          <label class="field-label" data-i18n="auth_invite">CODICE INVITO</label>
+          <label class="field-label" for="authInvite" data-i18n="auth_invite">CODICE INVITO</label>
           <input type="text" id="authInvite" class="text-input mono" placeholder="Inserisci il codice invito" data-i18n-ph="auth_invite_ph" autocomplete="off" />
           <p class="muted-text" style="margin-top:6px;" data-i18n="auth_invite_note">
-            I tuoi allenamenti sono privati; solo il Coach @busa.sw potrà visualizzarli per darti feedback e programmare le tue schede.
+            Il Coach @busa.sw può visualizzare il tuo profilo, email, allenamenti, piani e note per coaching. Gli amici che accetti vedono nome, avatar, PR, streak e date di allenamento (il peso è nascosto di default). Gli altri utenti autenticati possono cercarti solo per nome e avatar.
           </p>
+
+          <label class="consent-check" for="authConsentTerms">
+            <input type="checkbox" id="authConsentTerms" />
+            <span data-i18n="auth_consent_terms">Ho letto e accetto l'Informativa Privacy e i Termini di Servizio (incluso il disclaimer sportivo/medico) e confermo di avere almeno 14 anni (Italia) / 16 anni (UE) o il consenso di un genitore/tutore.</span>
+          </label>
+
+          <label class="consent-check" for="authConsentHealth">
+            <input type="checkbox" id="authConsentHealth" />
+            <span data-i18n="auth_consent_health">(Facoltativo — Art. 9 GDPR) Acconsento alla raccolta di metriche di salute (dolore/fastidio articolare, sonno, peso e altezza), visibili al Coach @busa.sw e revocabili in ogni momento da Impostazioni.</span>
+          </label>
         </div>
 
-        <div id="authError" class="alert-warn hidden"></div>
+        <div id="authError" class="alert-warn hidden" role="alert"></div>
 
         <button type="submit" id="btnAuthSubmit" class="btn-primary btn-lg full-w" data-i18n="auth_submit_login">ACCEDI</button>
       </form>
+
+      <nav class="legal-links" aria-label="Documenti legali">
+        <a href="./privacy.html" target="_blank" rel="noopener noreferrer" data-i18n="legal_privacy">Informativa Privacy</a>
+        <span aria-hidden="true">·</span>
+        <a href="./terms.html" target="_blank" rel="noopener noreferrer" data-i18n="legal_terms">Termini &amp; Disclaimer</a>
+      </nav>
     </div>
   </div>
 
@@ -81,8 +98,8 @@
     <header class="top-bar">
       <div class="top-left">
         <span class="brand-title sr-only">SW <span class="accent">TRACKER</span></span>
-        <button type="button" id="headerStreakPill" class="streak-header-pill" title="Streak">
-          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"></path></svg>
+        <button type="button" id="headerStreakPill" class="streak-header-pill" title="Streak" aria-label="Apri classifica streak" data-i18n-aria="a11y_streak_btn">
+          <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"></path></svg>
           <span id="headerStreakVal" class="mono">0g</span>
         </button>
       </div>
@@ -91,11 +108,11 @@
           <span id="topUserName" class="top-user-name">SW Tracker</span>
           <span id="userRoleTag" class="brand-tag hidden">COACH</span>
         </div>
-        <input type="date" id="workoutDate" class="header-date-input mono" aria-label="Data allenamento" />
+        <input type="date" id="workoutDate" class="header-date-input mono" aria-label="Data allenamento"  data-i18n-aria="a11y_workout_date"/>
       </div>
       <div class="top-actions">
-        <button id="btnOpenDrawer" class="icon-btn rel-btn" type="button" aria-label="Menu">
-          <svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <button id="btnOpenDrawer" class="icon-btn rel-btn" type="button" aria-label="Apri menu" data-i18n-aria="a11y_open_menu">
+          <svg aria-hidden="true" focusable="false" class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <line x1="3" y1="7" x2="21" y2="7"></line>
             <line x1="3" y1="12" x2="21" y2="12"></line>
             <line x1="3" y1="17" x2="21" y2="17"></line>
@@ -109,24 +126,24 @@
     <div id="coachBar" class="coach-bar hidden">
       <div class="coach-bar-left">
         <span class="badge-sa">COACH</span>
-        <select id="coachAthleteSelect" class="mini-select coach-select"></select>
+        <select id="coachAthleteSelect" class="mini-select coach-select" aria-label="Seleziona atleta" data-i18n-aria="a11y_select_athlete"></select>
       </div>
       <button type="button" id="btnOpenCoachModal" class="btn-ghost-sm coach-panel-btn">
-        <svg class="ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+        <svg aria-hidden="true" focusable="false" class="ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
         <span data-i18n="athletes_btn">Atleti</span> <span id="pendingExBadge" class="notif-dot hidden">0</span>
       </button>
     </div>
 
     <!-- Rest Timer Sticky Banner -->
-    <section id="restBanner" class="rest-banner hidden" aria-live="polite">
-      <div class="rest-progress-bg"><div id="restProgressBar" class="rest-progress-fill"></div></div>
+    <section id="restBanner" class="rest-banner hidden">
+      <div class="rest-progress-bg" aria-hidden="true"><div id="restProgressBar" class="rest-progress-fill"></div></div>
       <div class="rest-content">
         <div class="rest-left">
           <span class="rest-tag" data-i18n="rest_tag">RECUPERO</span>
           <span id="restDisplay" class="rest-time mono">03:00</span>
         </div>
         <div class="rest-controls">
-          <button class="chip-sm" id="btnRestFullscreen" type="button" title="Fullscreen">⛶</button>
+          <button class="chip-sm" id="btnRestFullscreen" type="button" title="Fullscreen" aria-label="Timer recupero a schermo intero" data-i18n-aria="a11y_rest_fullscreen"><span aria-hidden="true">⛶</span></button>
           <button class="chip-sm" data-rest-add="30" type="button">+30s</button>
           <button class="chip-sm" id="btnRestToggle" type="button" data-i18n="pause">Pausa</button>
           <button class="chip-sm danger" id="btnRestStop" type="button">Stop</button>
@@ -135,7 +152,8 @@
     </section>
 
     <!-- Main Scrollable Content -->
-    <main class="main-content">
+    <main id="mainContent" class="main-content" tabindex="-1">
+      <h1 id="activeTabHeading" class="sr-only" data-i18n="nav_workouts">Allena</h1>
       <!-- ==================== TAB 1: ALLENAMENTI ==================== -->
       <section id="tab-workouts" class="tab-panel active">
         <!-- Coach Viewing Athlete Read-only Notice -->
@@ -151,7 +169,7 @@
         </div>
 
         <!-- Auto-PR Celebration Banner -->
-        <div id="newPrBanner" class="card new-pr-banner hidden">
+        <div id="newPrBanner" class="card new-pr-banner hidden" role="status" aria-live="polite">
           <div>
             <span class="badge-sa" data-i18n="new_pr_badge">NUOVO PR RILEVATO</span>
             <div id="newPrText" class="new-pr-text"></div>
@@ -181,7 +199,7 @@
           <!-- FRAMELESS HERO LOGGER -->
           <div class="logger-card hero-stage">
             <button type="button" id="btnIsoFullscreen" class="fs-corner-btn" title="Timer a schermo intero" aria-label="Timer a schermo intero">
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
+              <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
             </button>
 
             <div class="logger-head">
@@ -211,7 +229,7 @@
                     max="600"
                     value="0.0"
                     aria-label="Secondi tenuta isometrica"
-                  />
+                   data-i18n-aria="a11y_iso_sec"/>
                   <span class="iso-unit mono">s</span>
                 </div>
                 <div class="iso-hint" data-i18n="iso_hint">Tocca per inserire a mano</div>
@@ -223,7 +241,7 @@
                 <div class="nudge-group">
                   <button type="button" class="chip-sm mono" data-iso-nudge="-1">-1s</button>
                   <button type="button" class="chip-sm mono" data-iso-nudge="-0.5">-0.5</button>
-                  <button type="button" class="chip-sm mono nudge-zero" id="btnIsoReset">0</button>
+                  <button type="button" class="chip-sm mono nudge-zero" id="btnIsoReset" aria-label="Azzera cronometro" data-i18n-aria="a11y_iso_reset">0</button>
                   <button type="button" class="chip-sm mono" data-iso-nudge="0.5">+0.5</button>
                   <button type="button" class="chip-sm mono" data-iso-nudge="1">+1s</button>
                 </div>
@@ -237,13 +255,13 @@
 
               <!-- 50/50 Compact Prep & Avviso Pills -->
               <div class="util-pills-row">
-                <button type="button" id="btnTogglePrepTray" class="util-pill-btn" aria-expanded="false">
+                <button type="button" id="btnTogglePrepTray" class="util-pill-btn" aria-expanded="false" aria-expanded="false" aria-controls="isoPrepTray">
                   <span class="util-dot" id="prepStatusDot"></span>
                   <span data-i18n="prep_short">Prep</span>
                   <span id="prepPillVal" class="mono util-val">0 s</span>
                 </button>
-                <button type="button" id="btnToggleCueTray" class="util-pill-btn" aria-expanded="false">
-                  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+                <button type="button" id="btnToggleCueTray" class="util-pill-btn" aria-expanded="false" aria-expanded="false" aria-controls="isoCueTray">
+                  <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
                   <span id="cuePillLabel" data-i18n="iso_cue_short">Avviso</span>
                   <span id="cuePillVal" class="util-val-accent">Off</span>
                 </button>
@@ -257,10 +275,10 @@
                     <span data-i18n="prep_short">Prep</span>
                   </label>
                   <div class="iso-cue-stepper">
-                    <button type="button" class="chip-sm" id="btnIsoPrepMinus">−1</button>
-                    <input type="number" id="isoPrepInput" class="iso-cue-input mono" value="0" min="0" max="30" step="1" inputmode="numeric" />
+                    <button type="button" class="chip-sm" id="btnIsoPrepMinus" aria-label="Diminuisci" data-i18n-aria="a11y_decrease">−1</button>
+                    <input type="number" id="isoPrepInput" class="iso-cue-input mono" value="0" min="0" max="30" step="1" inputmode="numeric"  aria-label="Secondi preparazione" data-i18n-aria="a11y_prep_sec"/>
                     <span class="muted-text mono">s</span>
-                    <button type="button" class="chip-sm" id="btnIsoPrepPlus">+1</button>
+                    <button type="button" class="chip-sm" id="btnIsoPrepPlus" aria-label="Aumenta" data-i18n-aria="a11y_increase">+1</button>
                   </div>
                 </div>
               </div>
@@ -275,10 +293,10 @@
                     <button type="button" class="pill" data-cue-mode="repeat" data-i18n="iso_cue_repeat">Ogni Xs</button>
                   </div>
                   <div class="iso-cue-stepper">
-                    <button type="button" class="chip-sm" data-cue-delta="-1">−1</button>
-                    <input type="number" id="isoCueSecInput" class="iso-cue-input mono" value="5" min="1" max="300" step="1" inputmode="numeric" />
+                    <button type="button" class="chip-sm" data-cue-delta="-1" aria-label="Diminuisci" data-i18n-aria="a11y_decrease"><span aria-hidden="true">−1</span></button>
+                    <input type="number" id="isoCueSecInput" class="iso-cue-input mono" value="5" min="1" max="300" step="1" inputmode="numeric"  aria-label="Intervallo segnale audio in secondi" data-i18n-aria="a11y_cue_sec"/>
                     <span class="muted-text mono">s</span>
-                    <button type="button" class="chip-sm" data-cue-delta="1">+1</button>
+                    <button type="button" class="chip-sm" data-cue-delta="1" aria-label="Aumenta" data-i18n-aria="a11y_increase"><span aria-hidden="true">+1</span></button>
                   </div>
                 </div>
               </div>
@@ -287,12 +305,12 @@
             <!-- REPS MODE -->
             <div id="repsPanel" class="metric-panel hidden">
               <div class="reps-stepper">
-                <button type="button" class="step-btn" id="btnRepMinus">−</button>
+                <button type="button" class="step-btn" id="btnRepMinus" aria-label="Diminuisci" data-i18n-aria="a11y_decrease">−</button>
                 <div class="reps-value-wrap">
-                  <input type="number" id="repsInput" class="reps-input mono" inputmode="numeric" value="3" min="0" max="200" step="1" />
+                  <input type="number" id="repsInput" class="reps-input mono" inputmode="numeric" value="3" min="0" max="200" step="1"  aria-label="Ripetizioni completate" data-i18n-aria="a11y_reps_input"/>
                   <span class="reps-label">REPS</span>
                 </div>
-                <button type="button" class="step-btn" id="btnRepPlus">+</button>
+                <button type="button" class="step-btn" id="btnRepPlus" aria-label="Aumenta" data-i18n-aria="a11y_increase">+</button>
               </div>
               <div class="quick-pills" id="quickRepsPills">
                 <button type="button" class="pill" data-rep="1">1</button>
@@ -313,7 +331,7 @@
 
           <!-- Today's Collapsible Planned Workout Bar -->
           <div id="todayPlanCard" class="card plan-runner-card hidden">
-            <button type="button" id="btnToggleTodayPlan" class="plan-collapse-bar">
+            <button type="button" id="btnToggleTodayPlan" class="plan-collapse-bar" aria-expanded="false" aria-controls="todayPlanBody">
               <div class="plan-collapse-top">
                 <div class="plan-collapse-left">
                   <span class="section-label accent" data-i18n="today_plan_title">PIANO DI OGGI</span>
@@ -376,7 +394,7 @@
           <button type="button" id="btnStoryFromWorkout" class="btn-ghost-sm full-w hidden">Story 9:16</button>
           <div class="log-actions-row">
             <button type="button" id="btnManualRest" class="tool-pill-btn tool-pill-accent" data-i18n="start_rest_btn">Avvia recupero</button>
-            <button type="button" id="btnToggleHistory" class="tool-pill-btn" data-i18n="recent_history">Ultime sessioni</button>
+            <button type="button" id="btnToggleHistory" class="tool-pill-btn" data-i18n="recent_history" aria-expanded="false" aria-controls="recentHistoryList">Ultime sessioni</button>
           </div>
           <details id="recentHistoryDetails" class="history-details">
             <summary class="sr-only" data-i18n="recent_history">Ultime sessioni registrate</summary>
@@ -387,7 +405,7 @@
         <!-- Coach Leave Feedback Card (shown ONLY when Coach views an athlete) -->
         <div id="coachLeaveFeedbackCard" class="card finish-card hidden">
           <span class="section-label accent" data-i18n="coach_fb_day_label">FEEDBACK COACH PER QUESTO GIORNO</span>
-          <textarea id="coachFeedbackInput" class="text-input session-notes-area" rows="2" placeholder="Scrivi un feedback tecnico o di progressione per l'atleta..." data-i18n-ph="coach_fb_ph"></textarea>
+          <textarea id="coachFeedbackInput" class="text-input session-notes-area" rows="2" placeholder="Scrivi un feedback tecnico o di progressione per l'atleta..." data-i18n-ph="coach_fb_ph" aria-label="Feedback del Coach per questa sessione"></textarea>
           <button type="button" id="btnSaveCoachFeedback" class="btn-primary btn-lg full-w" data-i18n="coach_fb_save">SALVA FEEDBACK COACH</button>
         </div>
 
@@ -400,7 +418,7 @@
             rows="3"
             placeholder="Note generali sull'allenamento (energia, sensazioni, gomiti/spalle, cosa migliorare)..."
             data-i18n-ph="finish_notes_ph"
-          ></textarea>
+           aria-label="Note generali sessione"></textarea>
           <button type="button" id="btnFinishWorkout" class="btn-primary btn-lg full-w" data-i18n="finish_btn">
             ✓ CONFERMA &amp; CHIUDI ALLENAMENTO
           </button>
@@ -413,7 +431,7 @@
           <div class="streak-top-row">
             <div class="streak-main">
               <div class="streak-icon-box" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"></path></svg>
+                <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"></path></svg>
               </div>
               <div class="streak-num mono"><span id="streakCount">0</span> <span class="streak-unit" data-i18n="streak_days">giorni</span></div>
             </div>
@@ -445,9 +463,9 @@
 
         <div class="card calendar-card">
           <div class="cal-header">
-            <button type="button" id="btnCalPrev" class="icon-btn" aria-label="Previous month">‹</button>
+            <button type="button" id="btnCalPrev" class="icon-btn" aria-label="Mese precedente" data-i18n-aria="a11y_prev_month">‹</button>
             <div class="cal-month-title" id="calMonthTitle">Dicembre 2026</div>
-            <button type="button" id="btnCalNext" class="icon-btn" aria-label="Next month">›</button>
+            <button type="button" id="btnCalNext" class="icon-btn" aria-label="Mese successivo" data-i18n-aria="a11y_next_month">›</button>
           </div>
           <div class="cal-weekdays">
             <span data-i18n="wd_1">Lun</span><span data-i18n="wd_2">Mar</span><span data-i18n="wd_3">Mer</span><span data-i18n="wd_4">Gio</span><span data-i18n="wd_5">Ven</span><span data-i18n="wd_6">Sab</span><span data-i18n="wd_7">Dom</span>
@@ -469,7 +487,7 @@
 
       <!-- ==================== TAB 3: AMICI & CLASSIFICHE (v16) ==================== -->
       <section id="tab-friends" class="tab-panel">
-        <div class="seg-control full-w" id="friendsSubGroup" style="display:grid;grid-template-columns:1fr 1fr;">
+        <div class="seg-control full-w" id="friendsSubGroup" style="display:grid;grid-template-columns:1fr 1fr;" role="tablist">
           <button type="button" class="seg-btn active" data-fsub="friends" data-i18n="tab_friends_sub">Amici</button>
           <button type="button" class="seg-btn" data-fsub="leaderboard" data-i18n="tab_lb_sub">Classifiche</button>
         </div>
@@ -486,7 +504,7 @@
 
           <hr class="divider" />
           <div class="section-label" data-i18n="search_add_friend">CERCA &amp; AGGIUNGI AMICO</div>
-          <input type="search" id="friendSearchInput" class="text-input" placeholder="Cerca per nickname..." data-i18n-ph="search_friend_ph" autocomplete="off" />
+          <input type="search" id="friendSearchInput" class="text-input" placeholder="Cerca per nickname..." data-i18n-ph="search_friend_ph" autocomplete="off"  aria-label="Cerca atleti per nome" data-i18n-aria="a11y_search_athletes"/>
           <div id="friendSearchResults" class="social-list"></div>
         </div>
 
@@ -519,12 +537,12 @@
           <div class="follower-grid">
             <div class="f-stat">
               <span class="f-platform">Instagram</span>
-              <span id="statIG" class="f-num mono">1.985</span>
+              <span id="statIG" class="f-num mono">—</span>
               <span id="deltaIG" class="f-delta">—</span>
             </div>
             <div class="f-stat">
               <span class="f-platform">TikTok</span>
-              <span id="statTT" class="f-num mono">2.385</span>
+              <span id="statTT" class="f-num mono">—</span>
               <span id="deltaTT" class="f-delta">—</span>
             </div>
             <div class="f-stat">
@@ -536,9 +554,9 @@
           <div class="goal-bar-wrap">
             <div class="goal-bar-labels">
               <span>Obiettivo 12 mesi: 10K IG/TT</span>
-              <span id="goalPct" class="mono accent">23.9%</span>
+              <span id="goalPct" class="mono accent">0.0%</span>
             </div>
-            <div class="goal-bar"><div id="goalFill" class="goal-fill" style="width: 24%"></div></div>
+            <div class="goal-bar"><div id="goalFill" class="goal-fill" style="width: 0%"></div></div>
           </div>
         </div>
 
@@ -595,8 +613,8 @@
 
         <div class="card chart-card">
           <div class="chart-head">
-            <h3 data-i18n="chart_iso_title">Tenute Isometriche (sec)</h3>
-            <select id="isoChartSkill" class="mini-select">
+            <h2 class="chart-card-title" data-i18n="chart_iso_title">Tenute Isometriche (sec)</h2>
+            <select id="isoChartSkill" class="mini-select" aria-label="Seleziona skill per grafico isometriche" data-i18n-aria="a11y_chart_skill">
               <option value="Full Planche">Full Planche</option>
               <option value="Full Front Lever">Full Front Lever</option>
               <option value="Straddle Planche">Straddle Planche</option>
@@ -606,44 +624,44 @@
           </div>
           <div id="isoChartNote" class="muted-text" style="margin-top:-6px;" data-i18n="chart_iso_note">Solo tentativi liberi in Full (senza elastico)</div>
           <div class="chart-wrap">
-            <canvas id="isoChart"></canvas>
+            <canvas id="isoChart" role="img" aria-label="Grafico progressione tenute isometriche"></canvas>
           </div>
         </div>
 
         <div class="card chart-card">
           <div class="chart-head">
-            <h3 data-i18n="chart_weighted_title">PR Carico Pull-Up / Muscle-Up (+kg)</h3>
+            <h2 class="chart-card-title" data-i18n="chart_weighted_title">PR Carico Pull-Up / Muscle-Up (+kg)</h2>
           </div>
           <div class="chart-wrap">
-            <canvas id="weightedChart"></canvas>
+            <canvas id="weightedChart" role="img" aria-label="Grafico progressione massimali zavorrati"></canvas>
           </div>
         </div>
 
         <div id="socialChartCard" class="card chart-card">
           <div class="chart-head">
-            <h3>Crescita Social @busa.sw</h3>
+            <h2 class="chart-card-title">Crescita Social @busa.sw</h2>
             <div class="seg-control seg-sm" id="socialChartMode">
               <button type="button" class="seg-btn active" data-mode="followers">Follower</button>
               <button type="button" class="seg-btn" data-mode="views">Views</button>
             </div>
           </div>
           <div class="chart-wrap">
-            <canvas id="socialChart"></canvas>
+            <canvas id="socialChart" role="img" aria-label="Grafico crescita follower social"></canvas>
           </div>
         </div>
       </section>
     </main>
 
     <!-- Bottom Tab Navigation -->
-    <nav id="bottomNav" class="bottom-nav" aria-label="Navigazione principale">
-      <button type="button" class="nav-btn active" data-tab="workouts">
-        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <nav id="bottomNav" class="bottom-nav" aria-label="Navigazione principale" data-i18n-aria="a11y_main_nav">
+      <button type="button" class="nav-btn active" data-tab="workouts" aria-current="page">
+        <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></path>
         </svg>
         <span data-i18n="nav_workouts">Allena</span>
       </button>
       <button type="button" class="nav-btn" data-tab="plan">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
           <line x1="16" y1="2" x2="16" y2="6"></line>
           <line x1="8" y1="2" x2="8" y2="6"></line>
@@ -652,7 +670,7 @@
         <span data-i18n="nav_plan">Pianifica</span>
       </button>
       <button type="button" class="nav-btn rel-btn" data-tab="friends">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
           <circle cx="9" cy="7" r="4"></circle>
           <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
@@ -662,13 +680,13 @@
         <span id="navFriendDot" class="nav-dot hidden">0</span>
       </button>
       <button type="button" id="navSocialBtn" class="nav-btn" data-tab="social">
-        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <polygon points="5 3 19 12 5 21 5 3"></polygon>
         </svg>
         <span data-i18n="nav_social">Social</span>
       </button>
       <button type="button" class="nav-btn" data-tab="dashboard">
-        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <line x1="18" y1="20" x2="18" y2="10"></line>
           <line x1="12" y1="20" x2="12" y2="4"></line>
           <line x1="6" y1="20" x2="6" y2="14"></line>
@@ -679,11 +697,11 @@
   </div>
 
   <!-- ==================== MODAL: COACH PANEL (ATLETI, APPROVAZIONI, INVITO) ==================== -->
-  <div id="coachModal" class="modal hidden" role="dialog" aria-modal="true">
+  <div id="coachModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="coachModalTitle">
     <div class="modal-sheet">
       <div class="modal-head">
-        <h3>Pannello Coach @busa.sw</h3>
-        <button type="button" class="icon-btn" data-close-modal="coachModal">✕</button>
+        <h3 id="coachModalTitle">Pannello Coach @busa.sw</h3>
+        <button type="button" class="icon-btn" data-close-modal="coachModal" aria-label="Chiudi" data-i18n-aria="a11y_close"><span aria-hidden="true">✕</span></button>
       </div>
 
       <div class="section-label">ATLETI REGISTRATI</div>
@@ -696,20 +714,20 @@
       <hr class="divider" />
       <div class="section-label">CODICE INVITO REGISTRAZIONE</div>
       <div class="plan-ex-picker-row">
-        <input type="text" id="coachInviteCodeInput" class="text-input mono" value="" placeholder="Codice invito" />
+        <input type="text" id="coachInviteCodeInput" class="text-input mono" value="" placeholder="Codice invito"  aria-label="Codice invito registrazione" data-i18n-aria="a11y_invite_code"/>
         <button type="button" id="btnSaveInviteCode" class="btn-primary-sm">Salva</button>
       </div>
     </div>
   </div>
 
   <!-- ==================== MODAL: EXERCISE DATABASE SEARCH + PIN ★ ==================== -->
-  <div id="exerciseModal" class="modal hidden" role="dialog" aria-modal="true">
+  <div id="exerciseModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="exerciseModalTitle">
     <div class="modal-sheet">
       <div class="modal-head">
-        <h3 data-i18n="db_title">Database Esercizi (tocca ★ per 1-Tap)</h3>
-        <button type="button" class="icon-btn" data-close-modal="exerciseModal">✕</button>
+        <h3 id="exerciseModalTitle" data-i18n="db_title">Database Esercizi (tocca ★ per 1-Tap)</h3>
+        <button type="button" class="icon-btn" data-close-modal="exerciseModal" aria-label="Chiudi" data-i18n-aria="a11y_close"><span aria-hidden="true">✕</span></button>
       </div>
-      <input type="search" id="exerciseSearchInput" class="text-input" placeholder="Cerca skill (es. Planche, 360, Shrimp Flip, Front Lever, OAP)..." data-i18n-ph="db_search_ph" autocomplete="off" />
+      <input type="search" id="exerciseSearchInput" class="text-input" placeholder="Cerca skill (es. Planche, 360, Shrimp Flip, Front Lever, OAP)..." data-i18n-ph="db_search_ph" autocomplete="off"  aria-label="Cerca esercizio nel database" data-i18n-aria="a11y_search_exercise"/>
       <div class="quick-pills scroll-x" id="exerciseTypeFilter">
         <button type="button" class="pill active" data-etype="ALL" data-i18n="db_filter_all">Tutti</button>
         <button type="button" class="pill" data-etype="STARRED" data-i18n="db_filter_starred">★ Preferiti</button>
@@ -722,14 +740,14 @@
   </div>
 
   <!-- ==================== MODAL: DAY DETAIL SHEET (CALENDAR TAP) ==================== -->
-  <div id="dayDetailModal" class="modal hidden" role="dialog" aria-modal="true">
+  <div id="dayDetailModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="dayModalTitle">
     <div class="modal-sheet">
       <div class="modal-head">
         <div>
           <span id="dayModalStatusBadge" class="status-badge status-plan">LIBERO</span>
           <h3 id="dayModalTitle" style="margin-top:4px;">Martedì 8 Dicembre</h3>
         </div>
-        <button type="button" class="icon-btn" data-close-modal="dayDetailModal">✕</button>
+        <button type="button" class="icon-btn" data-close-modal="dayDetailModal" aria-label="Chiudi" data-i18n-aria="a11y_close"><span aria-hidden="true">✕</span></button>
       </div>
 
       <!-- Coach Feedback inside Day Modal -->
@@ -750,7 +768,7 @@
       <div id="dayPlanControls" class="modal-form">
         <div class="form-row-2">
           <div>
-            <label class="field-label" data-i18n="day_type_label">TIPO GIORNATA</label>
+            <label class="field-label" data-i18n="day_type_label" for="planSessionType">TIPO GIORNATA</label>
             <select id="planSessionType" class="text-input">
               <option value="SA">SA (Straight Arm)</option>
               <option value="BA">BA (Bent Arm)</option>
@@ -759,7 +777,7 @@
             </select>
           </div>
           <div>
-            <label class="field-label" data-i18n="day_name_label">NOME SESSIONE</label>
+            <label class="field-label" data-i18n="day_name_label" for="planSessionName">NOME SESSIONE</label>
             <input type="text" id="planSessionName" class="text-input" placeholder="es. G1 Planche & FL" />
           </div>
         </div>
@@ -790,7 +808,7 @@
       <!-- Coach quick feedback editor inside Day Modal when viewing an athlete -->
       <div id="dayCoachWriteBlock" class="modal-form hidden">
         <hr class="divider" />
-        <label class="field-label accent">SCRIVI / MODIFICA NOTA DEL COACH</label>
+        <label class="field-label accent" for="dayCoachFeedbackInput">SCRIVI / MODIFICA NOTA DEL COACH</label>
         <textarea id="dayCoachFeedbackInput" class="text-input session-notes-area" rows="2" placeholder="Feedback per l'atleta su questo giorno..."></textarea>
         <button type="button" id="btnSaveDayCoachFeedback" class="btn-primary btn-md full-w">Salva Nota Coach</button>
       </div>
@@ -798,28 +816,28 @@
   </div>
 
   <!-- ==================== MODAL: PLAN EXERCISE EDITOR ==================== -->
-  <div id="planItemModal" class="modal hidden" role="dialog" aria-modal="true">
+  <div id="planItemModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="planItemModalTitle">
     <div class="modal-sheet">
       <div class="modal-head">
         <h3 id="planItemModalTitle">Aggiungi esercizio al piano</h3>
-        <button type="button" class="icon-btn" data-close-modal="planItemModal">✕</button>
+        <button type="button" class="icon-btn" data-close-modal="planItemModal" aria-label="Chiudi" data-i18n-aria="a11y_close"><span aria-hidden="true">✕</span></button>
       </div>
       <form id="planItemForm" class="modal-form">
         <input type="hidden" id="planItemId" />
-        <label class="field-label" data-i18n="plan_ex_search_lbl">ESERCIZIO (SCRIVI PER CERCARE NEL DB O SCEGLI 1-TAP)</label>
+        <label class="field-label" data-i18n="plan_ex_search_lbl" for="planExName">ESERCIZIO (SCRIVI PER CERCARE NEL DB O SCEGLI 1-TAP)</label>
         <div class="autocomplete-wrap">
-          <input type="text" id="planExName" class="text-input" required autocomplete="off" placeholder="Scrivi es. Straddle Planche, Maltese, OAP..." />
-          <div id="planExSuggestions" class="autocomplete-list hidden"></div>
+          <input type="text" id="planExName" class="text-input" required autocomplete="off" placeholder="Scrivi es. Straddle Planche, Maltese, OAP..."  role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="planExSuggestions"/>
+          <div id="planExSuggestions" class="autocomplete-list hidden" role="listbox"></div>
         </div>
         <div id="planPresetChips" class="quick-pills scroll-x"></div>
 
         <div class="form-row-3">
           <div>
-            <label class="field-label" data-i18n="plan_sets_lbl">SERIE TARGET</label>
+            <label class="field-label" data-i18n="plan_sets_lbl" for="planTargetSets">SERIE TARGET</label>
             <input type="number" id="planTargetSets" class="text-input mono" min="1" max="20" value="4" required />
           </div>
           <div>
-            <label class="field-label" data-i18n="plan_type_lbl">TIPO</label>
+            <label class="field-label" data-i18n="plan_type_lbl" for="planMetricType">TIPO</label>
             <select id="planMetricType" class="text-input">
               <option value="sec">Sec (Iso)</option>
               <option value="reps">Reps</option>
@@ -827,18 +845,18 @@
             </select>
           </div>
           <div>
-            <label class="field-label" data-i18n="plan_target_lbl">TARGET (S/REP)</label>
+            <label class="field-label" data-i18n="plan_target_lbl" for="planTargetVal">TARGET (S/REP)</label>
             <input type="text" id="planTargetVal" class="text-input mono" placeholder="es. 5 o 3-5" />
           </div>
         </div>
 
         <div class="form-row-2">
           <div>
-            <label class="field-label" data-i18n="load_label">CARICO / SETUP</label>
+            <label class="field-label" data-i18n="load_label" for="planLoad">CARICO / SETUP</label>
             <input type="text" id="planLoad" class="text-input" placeholder="Parallele, +40kg..." />
           </div>
           <div>
-            <label class="field-label" data-i18n="plan_rest_lbl">RECUPERO</label>
+            <label class="field-label" data-i18n="plan_rest_lbl" for="planRest">RECUPERO</label>
             <select id="planRest" class="text-input mono">
               <option value="90">1'30"</option>
               <option value="120">2'00"</option>
@@ -850,7 +868,7 @@
           </div>
         </div>
 
-        <label class="field-label" data-i18n="plan_notes_lbl">NOTE / FOCUS TECNICO</label>
+        <label class="field-label" data-i18n="plan_notes_lbl" for="planNotes">NOTE / FOCUS TECNICO</label>
         <input type="text" id="planNotes" class="text-input" placeholder="es. Uscita lenta, clip video, RPE 8..." />
 
         <button type="submit" class="btn-primary btn-lg full-w" data-i18n="plan_save_btn">SALVA NEL PIANO</button>
@@ -859,20 +877,20 @@
   </div>
 
   <!-- ==================== MODAL: SOCIAL REEL EDITOR ==================== -->
-  <div id="socialModal" class="modal hidden" role="dialog" aria-modal="true">
+  <div id="socialModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="socialModalTitle">
     <div class="modal-sheet">
       <div class="modal-head">
         <h3 id="socialModalTitle">Nuovo Reel / Video</h3>
-        <button type="button" class="icon-btn" data-close-modal="socialModal">✕</button>
+        <button type="button" class="icon-btn" data-close-modal="socialModal" aria-label="Chiudi" data-i18n-aria="a11y_close"><span aria-hidden="true">✕</span></button>
       </div>
       <form id="socialForm" class="modal-form">
         <input type="hidden" id="socId" />
-        <label class="field-label">TITOLO / HOOK (PRIMI 2s)</label>
+        <label class="field-label" for="socTitle">TITOLO / HOOK (PRIMI 2s)</label>
         <input type="text" id="socTitle" class="text-input" required placeholder="es. Can a 196cm guy unlock 90° HSPU?" />
 
         <div class="form-row-2">
           <div>
-            <label class="field-label">FORMATO</label>
+            <label class="field-label" for="socFormat">FORMATO</label>
             <select id="socFormat" class="text-input">
               <option value="Short (IG+TT+YTS)">Short (IG+TT+YTS)</option>
               <option value="Reel IG">Reel IG</option>
@@ -881,7 +899,7 @@
             </select>
           </div>
           <div>
-            <label class="field-label">STATO</label>
+            <label class="field-label" for="socStatus">STATO</label>
             <select id="socStatus" class="text-input">
               <option value="Pubblicato">Pubblicato</option>
               <option value="Da montare">Da montare</option>
@@ -893,7 +911,7 @@
 
         <div class="form-row-2">
           <div>
-            <label class="field-label">PILASTRO</label>
+            <label class="field-label" for="socPillar">PILASTRO</label>
             <select id="socPillar" class="text-input">
               <option value="Progresso / Clip Vecchie">Progresso / Clip Vecchie</option>
               <option value="Road to 90° HSPU">Road to 90° HSPU</option>
@@ -903,38 +921,38 @@
             </select>
           </div>
           <div>
-            <label class="field-label">DATA PUBBLICAZIONE</label>
+            <label class="field-label" for="socDate">DATA PUBBLICAZIONE</label>
             <input type="date" id="socDate" class="text-input mono" />
           </div>
         </div>
 
         <div class="form-row-3">
           <div>
-            <label class="field-label">VIEWS IG</label>
+            <label class="field-label" for="socViewsIG">VIEWS IG</label>
             <input type="number" id="socViewsIG" class="text-input mono" placeholder="0" min="0" />
           </div>
           <div>
-            <label class="field-label">VIEWS TT</label>
+            <label class="field-label" for="socViewsTT">VIEWS TT</label>
             <input type="number" id="socViewsTT" class="text-input mono" placeholder="0" min="0" />
           </div>
           <div>
-            <label class="field-label">VIEWS YT</label>
+            <label class="field-label" for="socViewsYT">VIEWS YT</label>
             <input type="number" id="socViewsYT" class="text-input mono" placeholder="0" min="0" />
           </div>
         </div>
 
         <div class="form-row-2">
           <div>
-            <label class="field-label">WATCH TIME (s o %)</label>
+            <label class="field-label" for="socWatchTime">WATCH TIME (s o %)</label>
             <input type="text" id="socWatchTime" class="text-input" placeholder="es. 14s / 82%" />
           </div>
           <div>
-            <label class="field-label">LIKE / SALVATI</label>
+            <label class="field-label" for="socLikesSaves">LIKE / SALVATI</label>
             <input type="text" id="socLikesSaves" class="text-input" placeholder="es. 420 / 65" />
           </div>
         </div>
 
-        <label class="field-label">NOTE / STRUTTURA</label>
+        <label class="field-label" for="socNotes">NOTE / STRUTTURA</label>
         <input type="text" id="socNotes" class="text-input" placeholder="Hook, musica, retention..." />
 
         <button type="submit" class="btn-primary btn-lg full-w">SALVA</button>
@@ -943,40 +961,40 @@
   </div>
 
   <!-- ==================== MODAL: FOLLOWER / CHECK-IN SNAPSHOT ==================== -->
-  <div id="followerModal" class="modal hidden" role="dialog" aria-modal="true">
+  <div id="followerModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="followerModalTitle">
     <div class="modal-sheet">
       <div class="modal-head">
-        <h3>Aggiorna Follower &amp; Check-in</h3>
-        <button type="button" class="icon-btn" data-close-modal="followerModal">✕</button>
+        <h3 id="followerModalTitle">Aggiorna Follower &amp; Check-in</h3>
+        <button type="button" class="icon-btn" data-close-modal="followerModal" aria-label="Chiudi" data-i18n-aria="a11y_close"><span aria-hidden="true">✕</span></button>
       </div>
       <form id="followerForm" class="modal-form">
         <div class="form-row-2">
           <div>
-            <label class="field-label">DATA</label>
+            <label class="field-label" for="chkDate">DATA</label>
             <input type="date" id="chkDate" class="text-input mono" required />
           </div>
           <div>
-            <label class="field-label">PESO (KG)</label>
+            <label class="field-label" for="chkWeight">PESO (KG)</label>
             <input type="number" step="0.1" id="chkWeight" class="text-input mono" placeholder="85.0" />
           </div>
         </div>
         <div class="form-row-3">
           <div>
-            <label class="field-label">FOLLOWER IG</label>
-            <input type="number" id="chkIG" class="text-input mono" placeholder="1985" />
+            <label class="field-label" for="chkIG">FOLLOWER IG</label>
+            <input type="number" id="chkIG" class="text-input mono" placeholder="0" />
           </div>
           <div>
-            <label class="field-label">FOLLOWER TT</label>
-            <input type="number" id="chkTT" class="text-input mono" placeholder="2385" />
+            <label class="field-label" for="chkTT">FOLLOWER TT</label>
+            <input type="number" id="chkTT" class="text-input mono" placeholder="0" />
           </div>
           <div>
-            <label class="field-label">ISCRITTI YT</label>
+            <label class="field-label" for="chkYT">ISCRITTI YT</label>
             <input type="number" id="chkYT" class="text-input mono" placeholder="0" />
           </div>
         </div>
-        <label class="field-label">SETTIMANA / ETICHETTA</label>
+        <label class="field-label" for="chkWeek">SETTIMANA / ETICHETTA</label>
         <input type="text" id="chkWeek" class="text-input" placeholder="es. Sett. 1" />
-        <label class="field-label">NOTE CHECK-IN</label>
+        <label class="field-label" for="chkNotes">NOTE CHECK-IN</label>
         <input type="text" id="chkNotes" class="text-input" placeholder="Come ti senti, PR..." />
         <button type="submit" class="btn-primary btn-lg full-w">SALVA SNAPSHOT</button>
       </form>
@@ -984,31 +1002,31 @@
   </div>
 
   <!-- ==================== MODAL: SETTINGS & PERSONALIZATION ==================== -->
-  <div id="settingsModal" class="modal hidden" role="dialog" aria-modal="true">
+  <div id="settingsModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
     <div class="modal-sheet">
       <div class="modal-head">
-        <h3 data-i18n="settings_title">Profilo &amp; Impostazioni</h3>
-        <button type="button" class="icon-btn" data-close-modal="settingsModal">✕</button>
+        <h3 id="settingsModalTitle" data-i18n="settings_title">Profilo &amp; Impostazioni</h3>
+        <button type="button" class="icon-btn" data-close-modal="settingsModal" aria-label="Chiudi" data-i18n-aria="a11y_close"><span aria-hidden="true">✕</span></button>
       </div>
       <form id="settingsForm" class="modal-form">
         <div class="muted-text"><span data-i18n="settings_account">Account:</span> <strong id="settingsAccountInfo">—</strong></div>
 
-        <label class="field-label" data-i18n="settings_lang_label">LINGUA / LANGUAGE</label>
-        <div class="seg-control full-w" id="langToggleGroup" style="display:grid;grid-template-columns:1fr 1fr;">
-          <button type="button" class="seg-btn active" data-lang="it">🇮🇹 ITA</button>
-          <button type="button" class="seg-btn" data-lang="en">🇬🇧 ENG</button>
+        <span id="lblSettingsLang" class="field-label" data-i18n="settings_lang_label">LINGUA / LANGUAGE</span>
+        <div class="seg-control full-w" id="langToggleGroup" role="group" aria-labelledby="lblSettingsLang" style="display:grid;grid-template-columns:1fr 1fr;">
+          <button type="button" class="seg-btn active" data-lang="it" aria-pressed="true"><span aria-hidden="true">🇮🇹</span> ITA</button>
+          <button type="button" class="seg-btn" data-lang="en" aria-pressed="false"><span aria-hidden="true">🇬🇧</span> ENG</button>
         </div>
 
-        <label class="field-label" data-i18n="settings_name">NOME VISUALIZZATO</label>
+        <label class="field-label" for="setDisplayName" data-i18n="settings_name">NOME VISUALIZZATO</label>
         <input type="text" id="setDisplayName" class="text-input" required />
 
         <div class="form-row-2">
           <div>
-            <label class="field-label" data-i18n="settings_pain1">INDICATORE DOLORE #1</label>
+            <label class="field-label" for="setPain1" data-i18n="settings_pain1">INDICATORE DOLORE #1</label>
             <input type="text" id="setPain1" class="text-input" placeholder="es. Spalla Dx" />
           </div>
           <div>
-            <label class="field-label" data-i18n="settings_pain2">INDICATORE DOLORE #2</label>
+            <label class="field-label" for="setPain2" data-i18n="settings_pain2">INDICATORE DOLORE #2</label>
             <input type="text" id="setPain2" class="text-input" placeholder="es. Gomito Sx" />
           </div>
         </div>
@@ -1022,14 +1040,24 @@
         </div>
 
         <div>
-          <label class="field-label" data-i18n="settings_audio_mode">MODALITÀ AUDIO (IPHONE)</label>
-          <div class="seg-control full-w" id="audioModeGroup" style="display:grid;grid-template-columns:1fr 1fr;">
-            <button type="button" class="seg-btn active" data-audio-mode="playback" data-i18n="audio_mode_silent">🔊 Anche in silenzioso</button>
-            <button type="button" class="seg-btn" data-audio-mode="ambient" data-i18n="audio_mode_spotify">🎵 Mix con Spotify</button>
+          <span id="lblSettingsAudio" class="field-label" data-i18n="settings_audio_mode">MODALITÀ AUDIO (IPHONE)</span>
+          <div class="seg-control full-w" id="audioModeGroup" role="group" aria-labelledby="lblSettingsAudio" style="display:grid;grid-template-columns:1fr 1fr;">
+            <button type="button" class="seg-btn active" data-audio-mode="playback" aria-pressed="true" data-i18n="audio_mode_silent">🔊 Anche in silenzioso</button>
+            <button type="button" class="seg-btn" data-audio-mode="ambient" aria-pressed="false" data-i18n="audio_mode_spotify">🎵 Mix con Spotify</button>
           </div>
         </div>
 
         <button type="submit" class="btn-primary btn-lg full-w" data-i18n="settings_save">Salva Preferenze</button>
+
+        <!-- GDPR Art. 9 Health Telemetry Consent & Erasure -->
+        <hr class="divider" />
+        <span class="section-label" data-i18n="health_consent_title">METRICHE SALUTE &amp; INFORTUNI (ART. 9 GDPR)</span>
+        <label class="consent-check" for="setHealthConsent">
+          <input type="checkbox" id="setHealthConsent" />
+          <span data-i18n="health_consent_toggle">Consenti salvataggio dolore/sonno e peso/altezza</span>
+        </label>
+        <p class="muted-text" data-i18n="health_consent_desc">Facoltativo. Se disattivato, i campi dolore/sonno e peso/altezza non vengono raccolti. Puoi anche cancellare subito i dati già salvati.</p>
+        <button type="button" id="btnClearHealthData" class="btn-ghost-md full-w" data-i18n="health_clear_btn">Disattiva e cancella dati salute</button>
 
         <!-- Notifications & Daily Workout Reminder (v24) -->
         <hr class="divider" />
@@ -1043,17 +1071,15 @@
           <input type="time" id="setReminderTime" class="text-input mono" value="17:00" />
         </div>
 
-        <!-- Coach-Only Google Sheet Import & Backup -->
+        <!-- Coach-Only Google Sheet Backup (via authenticated Edge Function) -->
         <div id="coachSheetTools" class="modal-form hidden">
           <hr class="divider" />
-          <span class="section-label accent">GOOGLE SHEET SYNC (SOLO COACH)</span>
-          <div class="form-row-2">
-            <button type="button" id="btnImportFromSheet" class="btn-ghost-lg">Importa da Sheet</button>
-            <button type="button" id="btnBackupToSheet" class="btn-ghost-lg">Backup su Sheet</button>
-          </div>
+          <span class="section-label accent">GOOGLE SHEET BACKUP (SOLO COACH)</span>
+          <button type="button" id="btnBackupToSheet" class="btn-ghost-lg">Backup su Google Sheet</button>
         </div>
 
         <hr class="divider" />
+        <span class="section-label" data-i18n="danger_zone_title">PRIVACY &amp; GESTIONE ACCOUNT (GDPR)</span>
         <div class="settings-links">
           <button type="button" id="btnForceUpdate" class="btn-ghost-lg full-w" data-i18n="settings_force_update">
             Forza aggiornamento app (svuota cache)
@@ -1064,25 +1090,33 @@
           <button type="button" id="btnLogout" class="btn-ghost-lg full-w" style="color:#FCA5A5;border-color:rgba(220,38,38,0.45);" data-i18n="settings_logout">
             Esci dall'account (Logout)
           </button>
+          <button type="button" id="btnOpenDeleteAccount" class="btn-ghost-lg full-w" style="color:#FCA5A5;border-color:rgba(220,38,38,0.65);" data-i18n="delete_account_btn">
+            Elimina Account e tutti i dati
+          </button>
         </div>
+        <nav class="legal-links" aria-label="Documenti legali">
+          <a href="./privacy.html" target="_blank" rel="noopener noreferrer" data-i18n="legal_privacy">Informativa Privacy</a>
+          <span aria-hidden="true">·</span>
+          <a href="./terms.html" target="_blank" rel="noopener noreferrer" data-i18n="legal_terms">Termini &amp; Disclaimer</a>
+        </nav>
       </form>
     </div>
   </div>
 
   <!-- ==================== MODAL: NEW CUSTOM EXERCISE ==================== -->
-  <div id="newExerciseModal" class="modal hidden" role="dialog" aria-modal="true">
+  <div id="newExerciseModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="newExerciseModalTitle">
     <div class="modal-sheet">
       <div class="modal-head">
-        <h3 data-i18n="new_ex_title">Aggiungi esercizio al Database</h3>
-        <button type="button" class="icon-btn" data-close-modal="newExerciseModal">✕</button>
+        <h3 id="newExerciseModalTitle" data-i18n="new_ex_title">Aggiungi esercizio al Database</h3>
+        <button type="button" class="icon-btn" data-close-modal="newExerciseModal" aria-label="Chiudi" data-i18n-aria="a11y_close"><span aria-hidden="true">✕</span></button>
       </div>
       <form id="newExerciseForm" class="modal-form">
-        <label class="field-label" data-i18n="new_ex_name">NOME ESERCIZIO / SKILL</label>
+        <label class="field-label" data-i18n="new_ex_name" for="newExName">NOME ESERCIZIO / SKILL</label>
         <input type="text" id="newExName" class="text-input" required placeholder="es. Zanetti Press, 540 Regrab, Full Planche Press..." />
 
         <div class="form-row-2">
           <div>
-            <label class="field-label" data-i18n="new_ex_type">TIPOLOGIA</label>
+            <label class="field-label" data-i18n="new_ex_type" for="newExType">TIPOLOGIA</label>
             <select id="newExType" class="text-input">
               <option value="SA">SA (Straight Arm)</option>
               <option value="BA">BA (Bent Arm)</option>
@@ -1090,7 +1124,7 @@
             </select>
           </div>
           <div>
-            <label class="field-label" data-i18n="new_ex_level">LIVELLO</label>
+            <label class="field-label" data-i18n="new_ex_level" for="newExLevel">LIVELLO</label>
             <select id="newExLevel" class="text-input">
               <option value="Base">Base</option>
               <option value="Intermedio">Intermedio</option>
@@ -1100,7 +1134,7 @@
           </div>
         </div>
 
-        <label class="field-label" data-i18n="new_ex_cat">CATEGORIA</label>
+        <label class="field-label" data-i18n="new_ex_cat" for="newExCategory">CATEGORIA</label>
         <select id="newExCategory" class="text-input">
           <option value="Planche">Planche</option>
           <option value="Front Lever">Front Lever</option>
@@ -1124,11 +1158,11 @@
   </div>
 
   <!-- ==================== MODAL: POST-SAVE SET DETAILS SHEET (v19 — 5C) ==================== -->
-  <div id="setDetailsModal" class="modal hidden" role="dialog" aria-modal="true">
+  <div id="setDetailsModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="setDetailsModalTitle">
     <div class="modal-sheet">
       <div class="modal-head">
-        <h3 data-i18n="save_sheet_title">Dettagli Serie</h3>
-        <button type="button" class="icon-btn" data-close-modal="setDetailsModal">✕</button>
+        <h3 id="setDetailsModalTitle" data-i18n="save_sheet_title">Dettagli Serie</h3>
+        <button type="button" class="icon-btn" data-close-modal="setDetailsModal" aria-label="Chiudi" data-i18n-aria="a11y_close"><span aria-hidden="true">✕</span></button>
       </div>
 
       <div class="save-set-summary">
@@ -1146,7 +1180,7 @@
             <label class="field-label" for="loadInput" data-i18n="load_label">CARICO / ELASTICO / SETUP</label>
             <span class="rest-select-inline">
               <span data-i18n="rest_short">Rec:</span>
-              <select id="restPresetSelect" class="mini-select mono">
+              <select id="restPresetSelect" class="mini-select mono" aria-label="Recupero predefinito in secondi" data-i18n-aria="a11y_rest_preset">
                 <option value="90">1'30"</option>
                 <option value="120">2'00"</option>
                 <option value="180" selected>3'00"</option>
@@ -1174,58 +1208,63 @@
         <div class="sliders-stack">
           <div class="slider-row">
             <div class="slider-head">
-              <span class="field-label" data-i18n="rpe_label">RPE SFORZO (1-10)</span>
+              <label class="field-label" for="rpeSlider" data-i18n="rpe_label">RPE SFORZO (1-10)</label>
               <span id="rpeBadge" class="val-badge mono">8/10 · Duro</span>
             </div>
             <div class="slider-ctrl">
-              <button type="button" class="mini-step" data-slider="rpeSlider" data-delta="-1">−</button>
+              <button type="button" class="mini-step" data-slider="rpeSlider" data-delta="-1" aria-label="Diminuisci" data-i18n-aria="a11y_decrease"><span aria-hidden="true">−</span></button>
               <input type="range" id="rpeSlider" class="range-input" min="1" max="10" step="1" value="8" />
-              <button type="button" class="mini-step" data-slider="rpeSlider" data-delta="1">+</button>
+              <button type="button" class="mini-step" data-slider="rpeSlider" data-delta="1" aria-label="Aumenta" data-i18n-aria="a11y_increase"><span aria-hidden="true">+</span></button>
             </div>
           </div>
 
-          <div class="slider-row">
-            <div class="slider-head">
-              <span id="pain1Label" class="field-label">DORSALE SX POST-SET (0-10)</span>
-              <span id="latBadge" class="val-badge green mono">0/10 · Nessun dolore</span>
+          <div id="healthTelemetryFields">
+            <div class="slider-row">
+              <div class="slider-head">
+                <label id="pain1Label" class="field-label" for="latSlider">DORSALE SX POST-SET (0-10)</label>
+                <span id="latBadge" class="val-badge green mono">0/10 · Nessun dolore</span>
+              </div>
+              <div class="slider-ctrl">
+                <button type="button" class="mini-step" data-slider="latSlider" data-delta="-1" aria-label="Diminuisci" data-i18n-aria="a11y_decrease"><span aria-hidden="true">−</span></button>
+                <input type="range" id="latSlider" class="range-input" min="0" max="10" step="1" value="0" />
+                <button type="button" class="mini-step" data-slider="latSlider" data-delta="1" aria-label="Aumenta" data-i18n-aria="a11y_increase"><span aria-hidden="true">+</span></button>
+              </div>
             </div>
-            <div class="slider-ctrl">
-              <button type="button" class="mini-step" data-slider="latSlider" data-delta="-1">−</button>
-              <input type="range" id="latSlider" class="range-input" min="0" max="10" step="1" value="0" />
-              <button type="button" class="mini-step" data-slider="latSlider" data-delta="1">+</button>
-            </div>
-          </div>
 
-          <div id="latWarning" class="alert-warn hidden" data-i18n="lat_warn">
-            Fastidio rilevato: gestisci il carico e fai uscite lente e controllate.
-          </div>
+            <div id="latWarning" class="alert-warn hidden" role="alert" data-i18n="lat_warn">
+              Fastidio rilevato: gestisci il carico e fai uscite lente e controllate.
+            </div>
+            <p class="muted-text" style="font-size:11.5px;margin:2px 0 6px;" data-i18n="health_medical_notice">
+              Avviso informativo: questi indicatori non costituiscono parere medico. In caso di dolore acuto o persistente fermati e consulta un medico o fisioterapista.
+            </p>
 
-          <div class="slider-row">
-            <div class="slider-head">
-              <span id="pain2Label" class="field-label">BICIPITE DX (0-10)</span>
-              <span id="bicepBadge" class="val-badge green mono">0/10 · OK</span>
+            <div class="slider-row">
+              <div class="slider-head">
+                <label id="pain2Label" class="field-label" for="bicepSlider">BICIPITE DX (0-10)</label>
+                <span id="bicepBadge" class="val-badge green mono">0/10 · OK</span>
+              </div>
+              <div class="slider-ctrl">
+                <button type="button" class="mini-step" data-slider="bicepSlider" data-delta="-1" aria-label="Diminuisci" data-i18n-aria="a11y_decrease"><span aria-hidden="true">−</span></button>
+                <input type="range" id="bicepSlider" class="range-input" min="0" max="10" step="1" value="0" />
+                <button type="button" class="mini-step" data-slider="bicepSlider" data-delta="1" aria-label="Aumenta" data-i18n-aria="a11y_increase"><span aria-hidden="true">+</span></button>
+              </div>
             </div>
-            <div class="slider-ctrl">
-              <button type="button" class="mini-step" data-slider="bicepSlider" data-delta="-1">−</button>
-              <input type="range" id="bicepSlider" class="range-input" min="0" max="10" step="1" value="0" />
-              <button type="button" class="mini-step" data-slider="bicepSlider" data-delta="1">+</button>
-            </div>
-          </div>
 
-          <div class="slider-row">
-            <div class="slider-head">
-              <span class="field-label" data-i18n="sleep_label">QUALITÀ SONNO (1=Pessimo · 5=Top)</span>
-              <span id="sleepBadge" class="val-badge mono">4/5 · Bene</span>
-            </div>
-            <div class="slider-ctrl">
-              <button type="button" class="mini-step" data-slider="sleepSlider" data-delta="-1">−</button>
-              <input type="range" id="sleepSlider" class="range-input" min="1" max="5" step="1" value="4" />
-              <button type="button" class="mini-step" data-slider="sleepSlider" data-delta="1">+</button>
+            <div class="slider-row">
+              <div class="slider-head">
+                <label class="field-label" for="sleepSlider" data-i18n="sleep_label">QUALITÀ SONNO (1=Pessimo · 5=Top)</label>
+                <span id="sleepBadge" class="val-badge mono">4/5 · Bene</span>
+              </div>
+              <div class="slider-ctrl">
+                <button type="button" class="mini-step" data-slider="sleepSlider" data-delta="-1" aria-label="Diminuisci" data-i18n-aria="a11y_decrease"><span aria-hidden="true">−</span></button>
+                <input type="range" id="sleepSlider" class="range-input" min="1" max="5" step="1" value="4" />
+                <button type="button" class="mini-step" data-slider="sleepSlider" data-delta="1" aria-label="Aumenta" data-i18n-aria="a11y_increase"><span aria-hidden="true">+</span></button>
+              </div>
             </div>
           </div>
         </div>
 
-        <input type="text" id="setNotesInput" class="text-input" placeholder="Note rapide / sensazioni / clip ok..." data-i18n-ph="set_notes_ph" />
+        <input type="text" id="setNotesInput" class="text-input" placeholder="Note rapide / sensazioni / clip ok..." data-i18n-ph="set_notes_ph"  aria-label="Note rapide serie"/>
 
         <div class="form-row-2">
           <button type="button" class="btn-ghost-lg" data-close-modal="setDetailsModal" data-i18n="cancel_btn">Annulla</button>
@@ -1236,11 +1275,11 @@
   </div>
 
   <!-- ==================== MODAL: CONFIRM FINISH & LOCK WORKOUT ==================== -->
-  <div id="confirmFinishModal" class="modal hidden" role="dialog" aria-modal="true">
+  <div id="confirmFinishModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="confirmFinishModalTitle">
     <div class="modal-sheet">
       <div class="modal-head">
-        <h3 data-i18n="confirm_title">Conferma allenamento</h3>
-        <button type="button" class="icon-btn" data-close-modal="confirmFinishModal">✕</button>
+        <h3 id="confirmFinishModalTitle" data-i18n="confirm_title">Conferma allenamento</h3>
+        <button type="button" class="icon-btn" data-close-modal="confirmFinishModal" aria-label="Chiudi" data-i18n-aria="a11y_close"><span aria-hidden="true">✕</span></button>
       </div>
       <div class="modal-form">
         <div id="confirmFinishSummary" class="confirm-summary"></div>
@@ -1256,13 +1295,13 @@
   </div>
 
   <!-- ==================== FULLSCREEN TIMER OVERLAY (v18 PRO) ==================== -->
-  <div id="fullscreenTimer" class="fs-timer hidden" role="dialog" aria-modal="true">
+  <div id="fullscreenTimer" class="fs-timer hidden" role="dialog" aria-modal="true" aria-label="Timer a schermo intero">
     <div class="fs-top">
       <div>
         <span id="fsModeTag" class="badge-sa" data-i18n="fs_iso_tag">TENUTA ISOMETRICA</span>
         <div id="fsTitle" class="fs-title">Straddle Planche</div>
       </div>
-      <button type="button" id="btnCloseFullscreen" class="icon-btn fs-close">✕</button>
+      <button type="button" id="btnCloseFullscreen" class="icon-btn fs-close" aria-label="Chiudi" data-i18n-aria="a11y_close"><span aria-hidden="true">✕</span></button>
     </div>
 
     <div class="fs-center">
@@ -1297,9 +1336,9 @@
         <div class="fs-prep-config-top">
           <span class="field-label" data-i18n="fs_prep_label">PREP TIME</span>
           <div class="fs-prep-stepper">
-            <button type="button" class="chip-sm" id="btnFsPrepMinus">−1s</button>
+            <button type="button" class="chip-sm" id="btnFsPrepMinus" aria-label="Diminuisci" data-i18n-aria="a11y_decrease">−1s</button>
             <span id="fsPrepValLabel" class="fs-prep-val mono">3s</span>
-            <button type="button" class="chip-sm" id="btnFsPrepPlus">+1s</button>
+            <button type="button" class="chip-sm" id="btnFsPrepPlus" aria-label="Aumenta" data-i18n-aria="a11y_increase">+1s</button>
           </div>
         </div>
         <div class="fs-prep-pills" id="fsPrepPills">
@@ -1316,10 +1355,10 @@
         <div class="fs-prep-config-top">
           <span class="field-label" data-i18n="iso_cue_lbl">🔔 AVVISO FINE SERIE</span>
           <div class="fs-prep-stepper">
-            <button type="button" class="chip-sm" data-cue-delta="-1">−1s</button>
-            <input type="number" id="fsCueSecInput" class="iso-cue-input mono" value="5" min="1" max="300" step="1" inputmode="numeric" />
+            <button type="button" class="chip-sm" data-cue-delta="-1" aria-label="Diminuisci" data-i18n-aria="a11y_decrease"><span aria-hidden="true">−1s</span></button>
+            <input type="number" id="fsCueSecInput" class="iso-cue-input mono" value="5" min="1" max="300" step="1" inputmode="numeric"  aria-label="Intervallo segnale audio in secondi" data-i18n-aria="a11y_cue_sec"/>
             <span class="muted-text mono">s</span>
-            <button type="button" class="chip-sm" data-cue-delta="1">+1s</button>
+            <button type="button" class="chip-sm" data-cue-delta="1" aria-label="Aumenta" data-i18n-aria="a11y_increase"><span aria-hidden="true">+1s</span></button>
           </div>
         </div>
         <div class="fs-prep-pills" data-cue-modes>
@@ -1346,18 +1385,18 @@
   </div>
 
   <!-- ==================== FULLSCREEN COMBO FLOW RUNNER (v37) ==================== -->
-  <div id="comboFlowOverlay" class="fs-timer hidden" role="dialog" aria-modal="true">
+  <div id="comboFlowOverlay" class="fs-timer hidden" role="dialog" aria-modal="true" aria-label="Combo Flow guidato">
     <div class="fs-top">
       <div>
         <span id="cfRoundBadge" class="badge-sa mono">ROUND 1 / 1</span>
         <div id="cfTitle" class="fs-title">Combo Flow</div>
       </div>
-      <button type="button" id="btnCloseComboFlow" class="icon-btn fs-close">✕</button>
+      <button type="button" id="btnCloseComboFlow" class="icon-btn fs-close" aria-label="Chiudi" data-i18n-aria="a11y_close">✕</button>
     </div>
 
     <div id="cfStepStrip" class="cf-step-strip"></div>
 
-    <div id="cfTapStage" class="fs-center cf-stage">
+    <button type="button" id="cfTapStage" class="fs-center cf-stage btn-reset-card" aria-label="Avanza fase Combo Flow">
       <div id="cfPrepStage" class="fs-prep-stage hidden">
         <span class="fs-prep-kicker" data-i18n="fs_get_ready">PREPARA</span>
         <div id="cfPrepBigNum" class="fs-prep-big mono">3</div>
@@ -1374,7 +1413,7 @@
         <div id="cfTapHint" class="cf-tap-hint hidden" data-i18n="cf_tap_hint">👆 TOCCA OVUNQUE A FINE REP PER PASSARE ALLO STEP SUCCESSIVO</div>
         <div id="cfNextPreview" class="cf-next-preview"></div>
       </div>
-    </div>
+    </button>
 
     <div class="fs-controls">
       <div id="cfConfigBox" class="fs-prep-config cf-config-box">
@@ -1388,21 +1427,21 @@
         <div class="cf-config-row">
           <div id="cfAutoSecWrap" class="cf-mini-ctl hidden">
             <span class="muted-text" data-i18n="cf_sec_per_rep">Sec/rep:</span>
-            <button type="button" class="chip-sm" id="btnCfSecMinus">−1</button>
+            <button type="button" class="chip-sm" id="btnCfSecMinus" aria-label="Diminuisci" data-i18n-aria="a11y_decrease">−1</button>
             <span id="cfSecPerRepVal" class="mono" style="font-weight:700;">2s</span>
-            <button type="button" class="chip-sm" id="btnCfSecPlus">+1</button>
+            <button type="button" class="chip-sm" id="btnCfSecPlus" aria-label="Aumenta" data-i18n-aria="a11y_increase">+1</button>
           </div>
           <div class="cf-mini-ctl">
             <span class="muted-text" data-i18n="cf_rounds_lbl">Ripetizioni:</span>
-            <button type="button" class="chip-sm" id="btnCfRoundMinus">−</button>
+            <button type="button" class="chip-sm" id="btnCfRoundMinus" aria-label="Diminuisci" data-i18n-aria="a11y_decrease">−</button>
             <span id="cfRoundsVal" class="mono" style="font-weight:700;">1</span>
-            <button type="button" class="chip-sm" id="btnCfRoundPlus">+</button>
+            <button type="button" class="chip-sm" id="btnCfRoundPlus" aria-label="Aumenta" data-i18n-aria="a11y_increase">+</button>
           </div>
           <div class="cf-mini-ctl">
             <span class="muted-text" data-i18n="prep_short">Prep:</span>
-            <button type="button" class="chip-sm" id="btnCfPrepMinus">−1</button>
+            <button type="button" class="chip-sm" id="btnCfPrepMinus" aria-label="Diminuisci" data-i18n-aria="a11y_decrease">−1</button>
             <span id="cfPrepVal" class="mono" style="font-weight:700;">0s</span>
-            <button type="button" class="chip-sm" id="btnCfPrepPlus">+1</button>
+            <button type="button" class="chip-sm" id="btnCfPrepPlus" aria-label="Aumenta" data-i18n-aria="a11y_increase">+1</button>
           </div>
           <label class="toggle-inline">
             <input type="checkbox" id="chkCfVoice" checked />
@@ -1420,17 +1459,17 @@
   </div>
 
   <!-- ==================== MODAL: PERSONAL PRs PROFILE (3 CATEGORIES + FREESTYLE) ==================== -->
-  <div id="prModal" class="modal hidden" role="dialog" aria-modal="true">
+  <div id="prModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="prModalTitle">
     <div class="modal-sheet">
       <div class="modal-head">
         <div>
-          <h3 data-i18n="pr_title">I tuoi PR &amp; Livello</h3>
+          <h3 id="prModalTitle" data-i18n="pr_title">I tuoi PR &amp; Livello</h3>
           <span id="prRankBadge" class="badge-sa" style="margin-top:4px;">LIVELLO: BASE</span>
         </div>
-        <button type="button" class="icon-btn" data-close-modal="prModal">✕</button>
+        <button type="button" class="icon-btn" data-close-modal="prModal" aria-label="Chiudi" data-i18n-aria="a11y_close"><span aria-hidden="true">✕</span></button>
       </div>
 
-      <div class="seg-control full-w" id="prCatGroup" style="display:grid;grid-template-columns:1fr 1fr 1fr;">
+      <div class="seg-control full-w" id="prCatGroup" style="display:grid;grid-template-columns:1fr 1fr 1fr;" role="tablist">
         <button type="button" class="seg-btn active" data-prcat="static" data-i18n="pr_cat_static">Statica</button>
         <button type="button" class="seg-btn" data-prcat="freestyle" data-i18n="pr_cat_freestyle">Freestyle</button>
         <button type="button" class="seg-btn" data-prcat="street" data-i18n="pr_cat_street">Streetlifting &amp; BW</button>
@@ -1473,15 +1512,15 @@
           <span class="section-label" data-i18n="pr_w_head">STREETLIFTING / ZAVORRATI (1RM +KG)</span>
           <div class="form-row-3">
             <div>
-              <label class="field-label">W. MUSCLE-UP</label>
+              <label class="field-label" for="prWMu">W. MUSCLE-UP</label>
               <input type="number" step="0.5" id="prWMu" class="text-input mono" min="0" placeholder="+kg" />
             </div>
             <div>
-              <label class="field-label">W. PULL-UP</label>
+              <label class="field-label" for="prWPull">W. PULL-UP</label>
               <input type="number" step="0.5" id="prWPull" class="text-input mono" min="0" placeholder="+kg" />
             </div>
             <div>
-              <label class="field-label">W. DIP</label>
+              <label class="field-label" for="prWDip">W. DIP</label>
               <input type="number" step="0.5" id="prWDip" class="text-input mono" min="0" placeholder="+kg" />
             </div>
           </div>
@@ -1490,15 +1529,15 @@
           <span class="section-label" data-i18n="pr_bw_head">MASSIMALI CORPO LIBERO (MAX REPS)</span>
           <div class="form-row-3">
             <div>
-              <label class="field-label">MUSCLE-UP</label>
+              <label class="field-label" for="prBwMu">MUSCLE-UP</label>
               <input type="number" id="prBwMu" class="text-input mono" min="0" placeholder="0" />
             </div>
             <div>
-              <label class="field-label">PULL-UP</label>
+              <label class="field-label" for="prBwPull">PULL-UP</label>
               <input type="number" id="prBwPull" class="text-input mono" min="0" placeholder="0" />
             </div>
             <div>
-              <label class="field-label">DIP</label>
+              <label class="field-label" for="prBwDip">DIP</label>
               <input type="number" id="prBwDip" class="text-input mono" min="0" placeholder="0" />
             </div>
           </div>
@@ -1510,14 +1549,14 @@
   </div>
 
   <!-- ==================== MODAL: COMBOS & ENDURANCE CIRCUITS ==================== -->
-  <div id="comboModal" class="modal hidden" role="dialog" aria-modal="true">
+  <div id="comboModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="comboModalTitle">
     <div class="modal-sheet">
       <div class="modal-head">
-        <h3 data-i18n="combo_title">Combo &amp; Circuiti Endurance</h3>
-        <button type="button" class="icon-btn" data-close-modal="comboModal">✕</button>
+        <h3 id="comboModalTitle" data-i18n="combo_title">Combo &amp; Circuiti Endurance</h3>
+        <button type="button" class="icon-btn" data-close-modal="comboModal" aria-label="Chiudi" data-i18n-aria="a11y_close"><span aria-hidden="true">✕</span></button>
       </div>
 
-      <div class="seg-control full-w" id="comboTabGroup" style="display:grid;grid-template-columns:1fr 1fr 1fr;">
+      <div class="seg-control full-w" id="comboTabGroup" style="display:grid;grid-template-columns:1fr 1fr 1fr;" role="tablist">
         <button type="button" class="seg-btn active" data-ctab="combo" data-i18n="combo_tab_combo">Combo</button>
         <button type="button" class="seg-btn" data-ctab="circuit" data-i18n="combo_tab_circuit">Circuiti</button>
         <button type="button" class="seg-btn" data-ctab="create" data-i18n="combo_tab_create">+ Crea</button>
@@ -1530,14 +1569,14 @@
       <form id="comboCreateForm" class="modal-form hidden">
         <div class="form-row-2">
           <div>
-            <label class="field-label" data-i18n="combo_type">TIPO</label>
+            <label class="field-label" data-i18n="combo_type" for="comboKind">TIPO</label>
             <select id="comboKind" class="text-input">
               <option value="combo">Combo Skill (Static / Freestyle)</option>
               <option value="circuit">Endurance Circuit</option>
             </select>
           </div>
           <div>
-            <label class="field-label" data-i18n="combo_name">NOME</label>
+            <label class="field-label" data-i18n="combo_name" for="comboName">NOME</label>
             <input type="text" id="comboName" class="text-input" required placeholder="es. 360 to Full Planche" />
           </div>
         </div>
@@ -1551,17 +1590,17 @@
         <div id="circuitExtraFields" class="modal-form hidden">
           <div class="form-row-2">
             <div>
-              <label class="field-label" data-i18n="combo_rest_int">RECUPERO INTERNO (SEC)</label>
+              <label class="field-label" data-i18n="combo_rest_int" for="circuitRestSec">RECUPERO INTERNO (SEC)</label>
               <input type="number" id="circuitRestSec" class="text-input mono" value="30" min="0" />
             </div>
             <div>
-              <label class="field-label" data-i18n="combo_rounds">GIRI (ROUNDS)</label>
+              <label class="field-label" data-i18n="combo_rounds" for="circuitRounds">GIRI (ROUNDS)</label>
               <input type="number" id="circuitRounds" class="text-input mono" value="3" min="1" />
             </div>
           </div>
         </div>
 
-        <label class="field-label" data-i18n="combo_notes">NOTE</label>
+        <label class="field-label" data-i18n="combo_notes" for="comboNotes">NOTE</label>
         <input type="text" id="comboNotes" class="text-input" placeholder="es. Senza scendere dalla sbarra..." />
 
         <button type="submit" class="btn-primary btn-lg full-w" data-i18n="combo_save_workout">SALVA &amp; USA IN ALLENA</button>
@@ -1570,28 +1609,28 @@
   </div>
 
   <!-- ==================== MODAL: STORY 9:16 STUDIO (FOTO + OVERLAY PNG) ==================== -->
-  <div id="storyModal" class="modal hidden" role="dialog" aria-modal="true">
+  <div id="storyModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="storyModalTitle">
     <div class="modal-sheet">
       <div class="modal-head">
-        <h3 data-i18n="story_title">Story 9:16 Studio</h3>
-        <button type="button" class="icon-btn" data-close-modal="storyModal">✕</button>
+        <h3 id="storyModalTitle" data-i18n="story_title">Story 9:16 Studio</h3>
+        <button type="button" class="icon-btn" data-close-modal="storyModal" aria-label="Chiudi" data-i18n-aria="a11y_close"><span aria-hidden="true">✕</span></button>
       </div>
 
       <div class="story-preview-wrap">
-        <canvas id="storyCanvas" width="1080" height="1920"></canvas>
+        <canvas id="storyCanvas" role="img" aria-label="Anteprima card Story allenamento 9:16" width="1080" height="1920"></canvas>
       </div>
 
       <div class="form-row-2">
         <label class="btn-ghost-md full-w" for="storyPhotoInput" style="cursor:pointer;" data-i18n="story_upload_photo">
           Carica Foto Galleria
         </label>
-        <input type="file" id="storyPhotoInput" accept="image/*" class="hidden" />
+        <input type="file" id="storyPhotoInput" accept="image/*" class="sr-only" />
         <button type="button" id="btnStoryClearPhoto" class="btn-ghost-md" data-i18n="story_oled_bg">Sfondo OLED</button>
       </div>
 
       <div id="storyDimRow" class="slider-row hidden" style="padding:4px 0;border:none;">
         <div class="slider-head">
-          <span class="field-label" data-i18n="story_dim">OSCURAMENTO FOTO</span>
+          <label class="field-label" for="storyDimSlider" data-i18n="story_dim">OSCURAMENTO FOTO</label>
           <span id="storyDimVal" class="val-badge mono">45%</span>
         </div>
         <input type="range" id="storyDimSlider" class="range-input" min="0" max="85" step="5" value="45" />
@@ -1613,17 +1652,17 @@
   </div>
 
   <!-- ==================== MODAL: PRO ATHLETE PROFILE VIEWER (SELF & FRIENDS v25) ==================== -->
-  <div id="friendProfileModal" class="modal hidden" role="dialog" aria-modal="true">
+  <div id="friendProfileModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="fpName">
     <div class="modal-sheet">
       <div class="modal-head">
         <span id="fpRankBadge" class="badge-sa">LIVELLO</span>
-        <button type="button" class="icon-btn" data-close-modal="friendProfileModal">✕</button>
+        <button type="button" class="icon-btn" data-close-modal="friendProfileModal" aria-label="Chiudi" data-i18n-aria="a11y_close"><span aria-hidden="true">✕</span></button>
       </div>
 
       <div class="profile-hero">
         <div id="fpAvatarWrap" class="avatar-ring avatar-lg">
-          <img id="fpAvatarImg" class="avatar-img hidden" alt="Avatar" />
-          <span id="fpAvatarInitials" class="avatar-initials">A</span>
+          <img id="fpAvatarImg" class="avatar-img hidden" alt="" />
+          <span id="fpAvatarInitials" class="avatar-initials" aria-hidden="true">A</span>
         </div>
         <h2 id="fpName" class="profile-hero-name">Atleta</h2>
         <div id="fpBodyPills" class="profile-body-pills"></div>
@@ -1649,14 +1688,14 @@
   </div>
 
   <!-- ==================== MODAL: SHARE PROFILE PNG + INVITE LINK (v26/v27) ==================== -->
-  <div id="shareProfileModal" class="modal hidden" role="dialog" aria-modal="true">
+  <div id="shareProfileModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="shareProfileModalTitle">
     <div class="modal-sheet sp-sheet">
       <div class="modal-head">
-        <h3 data-i18n="sp_title">Condividi Scheda Atleta</h3>
-        <button type="button" class="icon-btn" data-close-modal="shareProfileModal">✕</button>
+        <h3 id="shareProfileModalTitle" data-i18n="sp_title">Condividi Scheda Atleta</h3>
+        <button type="button" class="icon-btn" data-close-modal="shareProfileModal" aria-label="Chiudi" data-i18n-aria="a11y_close"><span aria-hidden="true">✕</span></button>
       </div>
       <div class="story-preview-wrap sp-preview-wrap">
-        <canvas id="shareProfileCanvas" width="1080" height="1920"></canvas>
+        <canvas id="shareProfileCanvas" role="img" aria-label="Anteprima card condivisione profilo atleta" width="1080" height="1920"></canvas>
       </div>
 
       <div class="sp-controls-scroll">
@@ -1686,40 +1725,40 @@
   </div>
 
   <!-- ==================== MODAL: EDIT ATHLETE PROFILE (v25) ==================== -->
-  <div id="editProfileModal" class="modal hidden" role="dialog" aria-modal="true">
+  <div id="editProfileModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="editProfileModalTitle">
     <div class="modal-sheet">
       <div class="modal-head">
-        <h3 data-i18n="edit_profile_title">Modifica Profilo Atleta</h3>
-        <button type="button" class="icon-btn" data-close-modal="editProfileModal">✕</button>
+        <h3 id="editProfileModalTitle" data-i18n="edit_profile_title">Modifica Profilo Atleta</h3>
+        <button type="button" class="icon-btn" data-close-modal="editProfileModal" aria-label="Chiudi" data-i18n-aria="a11y_close"><span aria-hidden="true">✕</span></button>
       </div>
       <form id="editProfileForm" class="modal-form">
         <div class="ep-avatar-row">
           <div class="avatar-ring avatar-md">
             <img id="epAvatarImg" class="avatar-img hidden" alt="Avatar" />
-            <span id="epAvatarInitials" class="avatar-initials">A</span>
+            <span id="epAvatarInitials" class="avatar-initials" aria-hidden="true">A</span>
           </div>
           <div style="display:flex;flex-direction:column;gap:6px;flex:1;">
             <label class="btn-ghost-sm full-w" for="epAvatarInput" style="cursor:pointer;justify-content:center;" data-i18n="ep_photo_change">Cambia Foto</label>
-            <input type="file" id="epAvatarInput" accept="image/*" class="hidden" />
+            <input type="file" id="epAvatarInput" accept="image/*" class="sr-only" />
             <button type="button" id="btnRemoveAvatar" class="chip-sm danger hidden" data-i18n="ep_photo_remove">Rimuovi Foto</button>
           </div>
         </div>
 
-        <label class="field-label" data-i18n="settings_name">NOME VISUALIZZATO</label>
+        <label class="field-label" data-i18n="settings_name" for="epDisplayName">NOME VISUALIZZATO</label>
         <input type="text" id="epDisplayName" class="text-input" required />
 
         <div class="form-row-2">
           <div>
-            <label class="field-label" data-i18n="ep_height_label">ALTEZZA (CM)</label>
+            <label class="field-label" data-i18n="ep_height_label" for="epHeightCm">ALTEZZA (CM)</label>
             <input type="number" id="epHeightCm" class="text-input mono" min="100" max="240" step="1" placeholder="180" />
           </div>
           <div>
-            <label class="field-label" data-i18n="ep_weight_label">PESO (KG)</label>
+            <label class="field-label" data-i18n="ep_weight_label" for="epWeightKg">PESO (KG)</label>
             <input type="number" id="epWeightKg" class="text-input mono" min="30" max="200" step="0.1" placeholder="75.0" />
           </div>
         </div>
 
-        <label class="field-label" data-i18n="ep_start_date_label">DATA INIZIO ALLENAMENTO</label>
+        <label class="field-label" data-i18n="ep_start_date_label" for="epTrainingStart">DATA INIZIO ALLENAMENTO</label>
         <input type="date" id="epTrainingStart" class="text-input mono" />
 
         <label class="toggle-inline">
@@ -1733,25 +1772,29 @@
   </div>
 
   <!-- ==================== MODAL: 1-TO-1 FRIEND CHAT & SHARING (v17) ==================== -->
-  <div id="chatModal" class="modal hidden" role="dialog" aria-modal="true">
+  <div id="chatModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="chatFriendName">
     <div class="modal-sheet chat-sheet">
       <div class="modal-head chat-head">
         <div>
           <h3 id="chatFriendName">Chat</h3>
           <span id="chatFriendRank" class="badge-sa" style="margin-top:4px;">BASE</span>
         </div>
-        <button type="button" class="icon-btn" data-close-modal="chatModal">✕</button>
+        <div class="chat-head-actions">
+          <button type="button" id="btnChatUnfriend" class="chip-sm" data-i18n="chat_unfriend_btn">Rimuovi amico</button>
+          <button type="button" id="btnChatBlock" class="chip-sm danger" data-i18n="chat_block_btn">Blocca</button>
+          <button type="button" class="icon-btn" data-close-modal="chatModal" aria-label="Chiudi" data-i18n-aria="a11y_close"><span aria-hidden="true">✕</span></button>
+        </div>
       </div>
 
-      <div id="chatMessagesList" class="chat-messages"></div>
+      <div id="chatMessagesList" class="chat-messages" role="log" aria-live="polite" aria-relevant="additions"></div>
 
       <!-- Inline Share Picker (Combos / Workouts) -->
       <div id="chatSharePanel" class="chat-share-panel hidden">
         <div class="section-head no-margin">
           <span class="section-label accent" data-i18n="chat_share_title">CONDIVIDI IN CHAT</span>
-          <button type="button" id="btnCloseChatShare" class="icon-btn" style="width:28px;height:28px;font-size:13px;">✕</button>
+          <button type="button" id="btnCloseChatShare" class="icon-btn" style="width:28px;height:28px;font-size:13px;" aria-label="Chiudi" data-i18n-aria="a11y_close">✕</button>
         </div>
-        <div class="seg-control full-w" id="chatShareTabGroup" style="display:grid;grid-template-columns:1fr 1fr;">
+        <div class="seg-control full-w" id="chatShareTabGroup" style="display:grid;grid-template-columns:1fr 1fr;" role="tablist">
           <button type="button" class="seg-btn active" data-cshare="combos" data-i18n="chat_share_combos">Combo / Circuiti</button>
           <button type="button" class="seg-btn" data-cshare="workouts" data-i18n="chat_share_workouts">Allenamenti</button>
         </div>
@@ -1759,34 +1802,34 @@
       </div>
 
       <form id="chatForm" class="chat-input-bar">
-        <button type="button" id="btnToggleChatShare" class="icon-btn chat-plus-btn" title="Share Combo / Workout">+</button>
-        <input type="text" id="chatInput" class="text-input" placeholder="Scrivi un messaggio..." data-i18n-ph="chat_input_ph" autocomplete="off" maxlength="1000" />
+        <button type="button" id="btnToggleChatShare" class="icon-btn chat-plus-btn" title="Share Combo / Workout" aria-label="Condividi combo o allenamento in chat" data-i18n-aria="a11y_chat_share">+</button>
+        <input type="text" id="chatInput" class="text-input" placeholder="Scrivi un messaggio..." data-i18n-ph="chat_input_ph" autocomplete="off" maxlength="1000"  aria-label="Messaggio chat" data-i18n-aria="a11y_chat_input"/>
         <button type="submit" class="btn-primary btn-md" data-i18n="chat_send">Invia</button>
       </form>
     </div>
   </div>
 
   <!-- ==================== MODAL: QUICK EDIT LOGGED SET (v24) ==================== -->
-  <div id="editSetModal" class="modal hidden" role="dialog" aria-modal="true">
+  <div id="editSetModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="editSetModalTitle">
     <div class="modal-sheet">
       <div class="modal-head">
-        <h3 data-i18n="edit_set_title">Modifica Serie</h3>
-        <button type="button" class="icon-btn" data-close-modal="editSetModal">✕</button>
+        <h3 id="editSetModalTitle" data-i18n="edit_set_title">Modifica Serie</h3>
+        <button type="button" class="icon-btn" data-close-modal="editSetModal" aria-label="Chiudi" data-i18n-aria="a11y_close"><span aria-hidden="true">✕</span></button>
       </div>
       <form id="editSetForm" class="modal-form">
         <input type="hidden" id="editSetId" />
         <div id="editSetExLabel" class="plan-item-title">Straddle Planche</div>
         <div class="form-row-2">
           <div>
-            <label class="field-label" data-i18n="edit_set_val">VALORE (SEC / REPS)</label>
+            <label class="field-label" data-i18n="edit_set_val" for="editSetValue">VALORE (SEC / REPS)</label>
             <input type="number" step="0.1" min="0.1" id="editSetValue" class="text-input mono" required />
           </div>
           <div>
-            <label class="field-label" data-i18n="load_label">CARICO / SETUP</label>
+            <label class="field-label" data-i18n="load_label" for="editSetLoad">CARICO / SETUP</label>
             <input type="text" id="editSetLoad" class="text-input" />
           </div>
         </div>
-        <label class="field-label" data-i18n="combo_notes">NOTE</label>
+        <label class="field-label" data-i18n="combo_notes" for="editSetNotes">NOTE</label>
         <input type="text" id="editSetNotes" class="text-input" />
         <button type="submit" class="btn-primary btn-lg full-w" data-i18n="edit_set_save">Salva Modifiche ✓</button>
       </form>
@@ -1794,15 +1837,15 @@
   </div>
 
   <!-- ==================== MODAL: COPY SHARED WORKOUT DATE PICKER (v24) ==================== -->
-  <div id="copyWorkoutDateModal" class="modal hidden" role="dialog" aria-modal="true">
+  <div id="copyWorkoutDateModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="copyWorkoutDateModalTitle">
     <div class="modal-sheet">
       <div class="modal-head">
-        <h3 data-i18n="copy_date_title">Scegli data del Piano</h3>
-        <button type="button" class="icon-btn" data-close-modal="copyWorkoutDateModal">✕</button>
+        <h3 id="copyWorkoutDateModalTitle" data-i18n="copy_date_title">Scegli data del Piano</h3>
+        <button type="button" class="icon-btn" data-close-modal="copyWorkoutDateModal" aria-label="Chiudi" data-i18n-aria="a11y_close"><span aria-hidden="true">✕</span></button>
       </div>
       <form id="copyWorkoutDateForm" class="modal-form">
         <div id="copyWorkoutPreviewName" class="muted-text"></div>
-        <input type="date" id="copyWorkoutDateInput" class="text-input mono" required />
+        <input type="date" id="copyWorkoutDateInput" class="text-input mono" required  aria-label="Data destinazione copia allenamento" data-i18n-aria="a11y_copy_date"/>
         <div class="form-row-2">
           <button type="button" class="btn-ghost-lg" data-close-modal="copyWorkoutDateModal" data-i18n="cancel_btn">Annulla</button>
           <button type="submit" class="btn-primary btn-lg" data-i18n="copy_date_confirm">Copia nel Piano ✓</button>
@@ -1812,20 +1855,20 @@
   </div>
 
   <!-- ==================== SIDE MENU DRAWER ==================== -->
-  <div id="sideDrawerBackdrop" class="drawer-backdrop hidden" role="dialog" aria-modal="true">
+  <div id="sideDrawerBackdrop" class="drawer-backdrop hidden" role="dialog" aria-modal="true" aria-label="Menu laterale">
     <aside class="side-drawer">
       <div class="drawer-head">
         <button type="button" id="btnDrawerProfileHeader" class="drawer-profile-btn">
           <div class="avatar-ring avatar-sm">
-            <img id="drawerAvatarImg" class="avatar-img hidden" alt="Avatar" />
-            <span id="drawerAvatarInitials" class="avatar-initials">A</span>
+            <img id="drawerAvatarImg" class="avatar-img hidden" alt="" />
+            <span id="drawerAvatarInitials" class="avatar-initials" aria-hidden="true">A</span>
           </div>
           <div>
             <div id="drawerUserName" class="drawer-name">Atleta</div>
             <span id="drawerRankBadge" class="badge-sa" style="margin-top:4px;">LIVELLO: BASE</span>
           </div>
         </button>
-        <button type="button" id="btnCloseDrawer" class="icon-btn" aria-label="Close menu">✕</button>
+        <button type="button" id="btnCloseDrawer" class="icon-btn" aria-label="Chiudi menu" data-i18n-aria="a11y_close_menu">✕</button>
       </div>
 
       <button id="btnSync" class="sync-pill synced drawer-sync-btn" type="button" title="Sync">
@@ -1835,28 +1878,28 @@
 
       <div class="drawer-nav">
         <button type="button" id="btnOpenMyProfile" class="drawer-item">
-          <svg class="ico" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+          <svg aria-hidden="true" focusable="false" class="ico" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
           <span data-i18n="drawer_my_profile">Il mio Profilo</span>
         </button>
 
         <button type="button" id="btnOpenComboTop" class="drawer-item">
-          <svg class="ico" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+          <svg aria-hidden="true" focusable="false" class="ico" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
           <span data-i18n="drawer_combos">Combo &amp; Circuiti</span>
         </button>
 
         <button type="button" id="btnOpenPRs" class="drawer-item">
-          <svg class="ico" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>
+          <svg aria-hidden="true" focusable="false" class="ico" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>
           <span data-i18n="drawer_prs">Record &amp; PR Personali</span>
         </button>
 
         <button type="button" id="btnOpenFriends" class="drawer-item">
-          <svg class="ico" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+          <svg aria-hidden="true" focusable="false" class="ico" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
           <span data-i18n="drawer_friends">Amici &amp; Community</span>
           <span id="friendReqBadge" class="notif-dot hidden">0</span>
         </button>
 
         <button type="button" id="btnDrawerCoach" class="drawer-item hidden">
-          <svg class="ico" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+          <svg aria-hidden="true" focusable="false" class="ico" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
           <span data-i18n="drawer_coach">Pannello Coach / Atleti</span>
           <span id="drawerPendingBadge" class="notif-dot hidden">0</span>
         </button>
@@ -1864,20 +1907,27 @@
         <hr class="divider" />
 
         <button type="button" id="btnSettings" class="drawer-item">
-          <svg class="ico" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+          <svg aria-hidden="true" focusable="false" class="ico" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
           <span data-i18n="drawer_settings">Profilo &amp; Impostazioni</span>
         </button>
 
         <button type="button" id="btnOpenTutorial" class="drawer-item">
-          <svg class="ico" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+          <svg class="ico" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
           <span data-i18n="drawer_tutorial">Guida &amp; Tutorial App</span>
         </button>
+
+        <hr class="divider" />
+        <nav class="legal-links drawer-legal" aria-label="Documenti legali">
+          <a href="./privacy.html" target="_blank" rel="noopener noreferrer" data-i18n="legal_privacy">Informativa Privacy</a>
+          <span aria-hidden="true">·</span>
+          <a href="./terms.html" target="_blank" rel="noopener noreferrer" data-i18n="legal_terms">Termini &amp; Disclaimer</a>
+        </nav>
       </div>
     </aside>
   </div>
 
   <!-- ==================== MODAL: NEW USER TUTORIAL (v42) ==================== -->
-  <div id="tutorialModal" class="modal hidden" role="dialog" aria-modal="true">
+  <div id="tutorialModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="tutTitle">
     <div class="modal-card tutorial-card">
       <div class="modal-head">
         <span id="tutStepPill" class="badge-sa mono">1 / 5</span>
@@ -1895,9 +1945,46 @@
     </div>
   </div>
 
-  <!-- Toast Notification -->
-  <div id="toast" class="toast hidden" role="status"></div>
+  <!-- ==================== MODAL: CONFIRM FRIEND INVITE LINK (HIGH-9) ==================== -->
+  <div id="friendInviteConfirmModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="friendInviteConfirmTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="friendInviteConfirmTitle">Richiesta di amicizia</h3>
+        <button type="button" class="icon-btn" data-close-modal="friendInviteConfirmModal" aria-label="Chiudi" data-i18n-aria="a11y_close"><span aria-hidden="true">✕</span></button>
+      </div>
+      <p id="friendInviteConfirmText" class="muted-text">Vuoi inviare una richiesta di amicizia a questo utente?</p>
+      <div class="form-row-2" style="margin-top:8px;">
+        <button type="button" id="btnCancelFriendInvite" class="btn-ghost-lg" data-close-modal="friendInviteConfirmModal">Annulla</button>
+        <button type="button" id="btnConfirmFriendInvite" class="btn-primary btn-lg">Invia richiesta</button>
+      </div>
+    </div>
+  </div>
 
-  <script type="module" src="./app.js?v=53"></script>
+  <!-- ==================== MODAL: DELETE ACCOUNT CONFIRMATION (CRIT-7 / GDPR Art. 17) ==================== -->
+  <div id="deleteAccountModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="deleteAccountModalTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="deleteAccountModalTitle" data-i18n="delete_account_title">Elimina Account Definitivamente</h3>
+        <button type="button" class="icon-btn" data-close-modal="deleteAccountModal" aria-label="Chiudi" data-i18n-aria="a11y_close"><span aria-hidden="true">✕</span></button>
+      </div>
+      <form id="deleteAccountForm" class="modal-form">
+        <p class="muted-text" data-i18n="delete_account_warn">
+          Questa azione è irreversibile: elimina il tuo account, profilo, avatar, allenamenti, piani, chat, amicizie e contenuti privati. Digita ELIMINA o DELETE per confermare.
+        </p>
+        <label class="field-label" for="deleteAccountConfirmInput" data-i18n="delete_account_ph">Digita ELIMINA o DELETE</label>
+        <input type="text" id="deleteAccountConfirmInput" class="text-input mono" autocomplete="off" required placeholder="ELIMINA / DELETE" data-i18n-ph="delete_account_ph" />
+        <div id="deleteAccountError" class="alert-warn hidden" role="alert"></div>
+        <div class="form-row-2" style="margin-top:6px;">
+          <button type="button" class="btn-ghost-lg" data-close-modal="deleteAccountModal" data-i18n="cancel_btn">Annulla</button>
+          <button type="submit" id="btnConfirmDeleteAccount" class="btn-primary btn-lg" data-i18n="delete_account_confirm_btn">Elimina Definitivamente</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notification (always mounted for reliable screen reader announcements) -->
+  <div id="toast" class="toast toast-hidden" role="status" aria-live="polite" aria-atomic="true"></div>
+
+  <script type="module" src="./app.js?v=58"></script>
 </body>
 </html>

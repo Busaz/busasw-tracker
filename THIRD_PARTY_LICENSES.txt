@@ -1,0 +1,51 @@
+THIRD-PARTY SOFTWARE AND ASSET LICENSES
+=======================================
+
+This application bundles the following third-party open-source libraries,
+fonts, and icon assets locally under `vendor/` and `fonts/`:
+
+1. @supabase/supabase-js (v2.120.0)
+   File: vendor/supabase.min.js
+   Source: https://github.com/supabase/supabase-js
+   License: MIT License
+   Copyright (c) Supabase, Inc.
+
+2. Chart.js (v4.4.4)
+   File: vendor/chart.umd.min.js
+   Source: https://github.com/chartjs/Chart.js
+   License: MIT License
+   Copyright (c) 2014-2024 Chart.js Contributors
+
+3. Plus Jakarta Sans (weights 400-800)
+   Files: fonts/fonts.css, fonts/font_*.woff2
+   Source: https://github.com/tokotype/PlusJakartaSans
+   License: SIL Open Font License 1.1 (OFL-1.1)
+   Copyright (c) 2020 The Plus Jakarta Sans Project Authors
+
+4. JetBrains Mono (weights 500-800)
+   Files: fonts/fonts.css, fonts/font_*.woff2
+   Source: https://github.com/JetBrains/JetBrainsMono
+   License: SIL Open Font License 1.1 (OFL-1.1)
+   Copyright (c) 2020 JetBrains s.r.o.
+
+5. Inline UI SVG Icons (Feather / Lucide style)
+   Source: https://feathericons.com / https://lucide.dev
+   License: MIT License / ISC License
+   Copyright (c) Cole Bemis / Lucide Contributors
+
+---------------------------------------------------------------------------
+MIT License Summary:
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+
+SIL Open Font License 1.1 (OFL-1.1):
+Full license text available at https://openfontlicense.org/open-font-license-official-text/

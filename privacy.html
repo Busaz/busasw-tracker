@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="robots" content="noindex" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'self'; form-action 'none';" />
+  <title>Informativa Privacy / Privacy Policy — SW Tracker</title>
+  <link rel="stylesheet" href="./fonts/fonts.css?v=58" />
+  <link rel="stylesheet" href="./legal.css?v=58" />
+</head>
+<body>
+  <a href="#main" class="skip-link">Salta al contenuto principale / Skip to main content</a>
+
+  <header class="legal-header">
+    <nav class="legal-nav" aria-label="Navigazione documento legale">
+      <a class="legal-btn" href="./index.html">&larr; Torna all'app / Back to App</a>
+      <a class="legal-btn" href="#it">Italiano</a>
+      <a class="legal-btn" href="#en" lang="en">English</a>
+      <a class="legal-btn" href="./terms.html">Termini / Terms</a>
+    </nav>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <!-- ==================== ITALIANO ==================== -->
+    <section id="it" aria-labelledby="title-it">
+      <h1 id="title-it">Informativa sulla Privacy (GDPR)</h1>
+      <p class="meta">Ultimo aggiornamento: 2026-12-14 &middot; Applicazione: <strong>SW Tracker (@busa.sw)</strong></p>
+
+      <div class="callout">
+        <p><strong>Titolare del trattamento:</strong> <code>busa.sw</code></p>
+        <p><strong>Indirizzo:</strong> <code>Padova, Italia</code></p>
+        <p><strong>Email per richieste privacy e diritti GDPR:</strong> <code>waggggsff@gmail.com</code></p>
+      </div>
+
+      <h2>1. Dati personali raccolti</h2>
+      <ul>
+        <li><strong>Dati di account e autenticazione:</strong> indirizzo email, password (gestita in forma cifrata/hash da Supabase Auth), nome visualizzato (<code>display_name</code>), codice invito alla registrazione, identificativo univoco (UUID) e ruolo (<code>athlete</code> / <code>coach</code>).</li>
+        <li><strong>Profilo e immagine avatar:</strong> data di inizio allenamento, massimali/PR (<code>prs</code>), esercizi fissati ed eventuale immagine avatar salvata in un bucket Storage con <strong>URL pubblico</strong> (<code>avatars/&lt;uid&gt;/avatar.jpg</code> — chiunque conosca l'URL esatto può visualizzare l'immagine; i metadati EXIF/GPS vengono rimossi sul dispositivo prima del caricamento).</li>
+        <li><strong>Dati di allenamento e interazione sociale:</strong> serie registrate (esercizio, ripetizioni/secondi, carico, recupero, RPE, note), schede/piani, esercizi e combo/circuiti personalizzati (soggetti a moderazione del Coach), amicizie, messaggi di chat 1-a-1 e feedback del Coach.</li>
+        <li><strong>Dati facoltativi relativi alla salute (Art. 9 GDPR):</strong> valutazioni di dolore/fastidio articolare (<code>pain_1</code>, <code>pain_2</code> 0–10 e relative etichette anatomiche), qualità del sonno (1–5), altezza e peso corporeo. Questi dati sono raccolti e trattati <strong>solo previo consenso esplicito e separato</strong> ai sensi dell'Art. 9(2)(a) GDPR, revocabile in qualsiasi momento da <em>Impostazioni</em> con possibilità di cancellazione immediata.</li>
+        <li><strong>Dati tecnici di connessione:</strong> indirizzo IP, User-Agent e log tecnici generati dai fornitori di infrastruttura (GitHub Pages e Supabase).</li>
+      </ul>
+
+      <h2>2. Finalità e basi giuridiche</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Finalità</th>
+              <th>Dati</th>
+              <th>Base giuridica (GDPR)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Creazione account, login, salvataggio allenamenti, schede, chat 1-a-1 e funzioni coaching</td>
+              <td>Account, profilo, allenamenti, piani, chat, esercizi/combo</td>
+              <td>Esecuzione del contratto / servizio richiesto (Art. 6(1)(b))</td>
+            </tr>
+            <tr>
+              <td>Monitoraggio facoltativo di dolore/fastidio, sonno, altezza e peso</td>
+              <td><code>pain_1</code>, <code>pain_2</code>, <code>sleep</code>, <code>height_cm</code>, <code>weight_kg</code></td>
+              <td>Consenso esplicito dell'interessato (Art. 9(2)(a)), revocabile in ogni momento</td>
+            </tr>
+            <tr>
+              <td>Sicurezza applicativa, prevenzione abusi/spam e gestione log</td>
+              <td>IP, metadati di sessione, rate-limit database</td>
+              <td>Legittimo interesse del Titolare (Art. 6(1)(f))</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>3. Visibilità dei dati (Coach, Amici e altri utenti)</h2>
+      <ul>
+        <li><strong>Coach (@busa.sw):</strong> può visualizzare profilo, indirizzo email, allenamenti, piani, note, esercizi/combo proposti e (se hai prestato consenso Art. 9) metriche di dolore/sonno e peso/altezza per finalità di coaching e moderazione.</li>
+        <li><strong>Amici accettati:</strong> vedono nome visualizzato, avatar, livello/PR, altezza, data di inizio allenamento, date di allenamento/riposo, streak e classifica amici. Il peso corporeo è <strong>nascosto per impostazione predefinita</strong> (<code>hide_weight = true</code>) ed è visibile agli amici solo se disattivi esplicitamente tale opzione.</li>
+        <li><strong>Altri utenti autenticati:</strong> cercando per nome (minimo 2 caratteri) possono vedere soltanto nome visualizzato e avatar per inviare una richiesta di amicizia. Nessun dato di allenamento o salute è visibile ai non-amici.</li>
+      </ul>
+
+      <h2>4. Fornitori terzi, hosting e trasferimenti internazionali</h2>
+      <p>Tutti i font (<em>Plus Jakarta Sans</em>, <em>JetBrains Mono</em>) e le librerie JavaScript (<em>supabase-js</em>, <em>Chart.js</em>) sono ospitati localmente (self-hosted): l'app <strong>non effettua richieste</strong> a Google Fonts, jsDelivr, reti pubblicitarie o strumenti di analytics. La precedente integrazione Google Apps Script è stata dismessa e archiviata; il solo account Coach può eseguire un backup manuale lato server esclusivamente dei <em>propri</em> allenamenti e piani verso un Google Sheet privato ad accesso ristretto tramite Google Sheets API autenticata (nessun dato di altri atleti viene mai inviato a Google).</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Fornitore</th>
+              <th>Ruolo / Hosting</th>
+              <th>Ubicazione &amp; Garanzie (Capo V GDPR)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Supabase Inc.</strong></td>
+              <td>Autenticazione, database PostgreSQL, Realtime chat e Storage avatar (<code>pzzbljlrqkfgnldgqraz.supabase.co</code>)</td>
+              <td>Database e Storage ospitati in <strong>UE — Francoforte (<code>eu-central-1</code>)</strong>. DPA Supabase e Clausole Contrattuali Tipo (SCC) per eventuale supporto USA.</td>
+            </tr>
+            <tr>
+              <td><strong>GitHub Inc. (GitHub Pages / Fastly CDN)</strong></td>
+              <td>Distribuzione statica di HTML, CSS, JS e asset (<code>busaz.github.io</code>)</td>
+              <td>USA / Edge CDN globale. Trasferimento basato su EU-US Data Privacy Framework (DPF) e SCC.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>5. Cookie e archiviazione locale (localStorage / Cache)</h2>
+      <p>SW Tracker <strong>non utilizza cookie di profilazione, analytics o pubblicità</strong>. L'app usa esclusivamente archiviazione tecnica strettamente necessaria sul dispositivo:</p>
+      <ul>
+        <li><code>sb-*-auth-token</code> (<code>localStorage</code>): token di sessione Supabase per mantenerti connesso.</li>
+        <li><code>busasw_prefs_v7</code>, <code>busasw_tutorial_done_v1</code>, <code>busasw_pending_add_friend_v26</code> (<code>localStorage</code>): preferenze di lingua/timer/consenso salute, stato tutorial e invito amico in attesa di conferma.</li>
+        <li><strong>Service Worker Cache Storage:</strong> copia offline dei soli file statici dell'app (le risposte API Supabase non vengono mai memorizzate in cache).</li>
+      </ul>
+      <p>Alla disconnessione (<em>Esci</em>), la sessione e tutte le chiavi <code>localStorage</code> applicative vengono cancellate.</p>
+
+      <h2>6. Conservazione dei dati</h2>
+      <p>I dati dell'account e degli allenamenti sono conservati finché l'account rimane attivo o fino alla richiesta di cancellazione. I messaggi di chat 1-a-1 restano salvati fino alla cancellazione del singolo messaggio da parte del mittente, alla rimozione dell'amicizia/blocco o alla cancellazione dell'account. Le foto usate per generare le schede Story 9:16 restano al 100% sul dispositivo e non vengono mai caricate su alcun server.</p>
+
+      <h2>7. Minori</h2>
+      <p>In Italia il consenso digitale diretto è valido a partire dai <strong>14 anni</strong> (art. 2-quinquies D.Lgs. 196/2003); negli altri Paesi UE la soglia è 16 anni (o inferiore se previsto dalla legge nazionale). Se hai un'età inferiore è necessario il consenso verificabile di un genitore o tutore legale.</p>
+
+      <h2>8. Diritti dell'interessato (Artt. 15–22 GDPR)</h2>
+      <p>Hai diritto di accedere ai tuoi dati, rettificarli, ottenerne la <strong>portabilità</strong> (pulsante <em>Esporta Backup JSON</em> in Impostazioni, che include tutte le tue tabelle personali), <strong>revocare il consenso</strong> alle metriche salute (toggle dedicato in Impostazioni con cancellazione immediata), opporti o limitare il trattamento e ottenere la <strong>cancellazione definitiva dell'account</strong> (pulsante <em>Elimina Account</em> in Impostazioni o scrivendo a <code>waggggsff@gmail.com</code>).</p>
+      <p>Hai inoltre il diritto di proporre reclamo al <strong>Garante per la protezione dei dati personali</strong> (<a href="https://www.garanteprivacy.it" target="_blank" rel="noopener noreferrer">www.garanteprivacy.it</a>) o alla tua autorità di controllo UE.</p>
+    </section>
+
+    <hr class="lang-divider" />
+
+    <!-- ==================== ENGLISH ==================== -->
+    <section id="en" lang="en" aria-labelledby="title-en">
+      <h1 id="title-en">Privacy Policy (GDPR)</h1>
+      <p class="meta">Last updated: 2026-12-14 &middot; Application: <strong>SW Tracker (@busa.sw)</strong></p>
+
+      <div class="callout">
+        <p><strong>Data Controller:</strong> <code>busa.sw</code></p>
+        <p><strong>Address:</strong> <code>Padova, Italia</code></p>
+        <p><strong>Privacy &amp; GDPR Contact Email:</strong> <code>waggggsff@gmail.com</code></p>
+      </div>
+
+      <h2>1. Personal Data We Collect</h2>
+      <ul>
+        <li><strong>Account &amp; authentication data:</strong> email address, password (hashed by Supabase Auth), display name, registration invite code, unique user UUID, and role (<code>athlete</code> / <code>coach</code>).</li>
+        <li><strong>Profile &amp; avatar image:</strong> training start date, personal records (<code>prs</code>), pinned exercises, and an optional profile avatar stored in a <strong>public-URL</strong> Storage bucket (<code>avatars/&lt;uid&gt;/avatar.jpg</code> — anyone with the exact URL can view the image; EXIF/GPS metadata is stripped on-device before upload).</li>
+        <li><strong>Training &amp; social data:</strong> logged sets (exercise, reps/seconds, load, rest, RPE, notes), workout plans, custom exercises/combos (submitted for Coach moderation), friendships, 1-to-1 chat messages, and Coach feedback.</li>
+        <li><strong>Optional health-related data (GDPR Art. 9):</strong> joint/muscle discomfort ratings (<code>pain_1</code>, <code>pain_2</code> 0–10 and custom anatomical labels), sleep quality (1–5), height, and body weight. These fields are collected and processed <strong>only with your separate explicit opt-in consent</strong> under GDPR Art. 9(2)(a), which you can withdraw at any time in <em>Settings</em> (including immediate erasure of stored health metrics).</li>
+        <li><strong>Technical connection logs:</strong> IP address, User-Agent, and standard access logs generated by infrastructure providers (GitHub Pages and Supabase).</li>
+      </ul>
+
+      <h2>2. Purposes &amp; Legal Bases</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Purpose</th>
+              <th>Data</th>
+              <th>Legal Basis (GDPR)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Account creation, authentication, workout/plan tracking, 1-to-1 chat, and coaching</td>
+              <td>Account, profile, workouts, plans, chat, exercises/combos</td>
+              <td>Performance of a contract / requested service (Art. 6(1)(b))</td>
+            </tr>
+            <tr>
+              <td>Optional pain/discomfort, sleep, height, and body-weight logging</td>
+              <td><code>pain_1</code>, <code>pain_2</code>, <code>sleep</code>, <code>height_cm</code>, <code>weight_kg</code></td>
+              <td>Explicit consent (Art. 9(2)(a)), withdrawable at any time</td>
+            </tr>
+            <tr>
+              <td>Application security, abuse/spam rate-limiting, and infrastructure logs</td>
+              <td>IP address, session metadata, DB quotas</td>
+              <td>Legitimate interest of the Controller (Art. 6(1)(f))</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>3. Who Can See Your Data</h2>
+      <ul>
+        <li><strong>Coach (@busa.sw):</strong> can view athlete profiles, email addresses, workouts, plans, notes, submitted exercises/combos, and (when Art. 9 consent is granted) pain/sleep/body metrics for coaching and moderation.</li>
+        <li><strong>Accepted friends:</strong> see your display name, avatar, rank/PRs, height, training start date, workout/rest dates, streak, and leaderboard scores. Body weight is <strong>hidden by default</strong> (<code>hide_weight = true</code>) and shared only if you explicitly uncheck that option.</li>
+        <li><strong>Other signed-in users:</strong> searching by name (minimum 2 characters) shows only display name and avatar so they can send a friend request. Non-friends cannot view your workouts, PRs, or health metrics.</li>
+      </ul>
+
+      <h2>4. Third-Party Processors &amp; International Transfers</h2>
+      <p>All fonts (<em>Plus Jakarta Sans</em>, <em>JetBrains Mono</em>) and JavaScript libraries (<em>supabase-js</em>, <em>Chart.js</em>) are self-hosted locally: the app makes <strong>zero network requests</strong> to Google Fonts, jsDelivr, ad networks, or third-party analytics. The legacy Google Apps Script integration has been discontinued and archived; only the Coach account may manually trigger a server-side backup of <em>exclusively the Coach's own</em> workouts and plans to a private, restricted Google Sheet via authenticated Google Sheets API (no other athlete's data is ever sent to Google).</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Processor</th>
+              <th>Service</th>
+              <th>Location &amp; Safeguards (GDPR Chapter V)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Supabase Inc.</strong></td>
+              <td>Auth, PostgreSQL database, Realtime chat, Avatar storage (<code>pzzbljlrqkfgnldgqraz.supabase.co</code>)</td>
+              <td>Hosted in <strong>EU — Frankfurt (<code>eu-central-1</code>)</strong>. Covered by Supabase DPA and Standard Contractual Clauses (SCCs) for any US-based support.</td>
+            </tr>
+            <tr>
+              <td><strong>GitHub Inc. (GitHub Pages / Fastly CDN)</strong></td>
+              <td>Static hosting of HTML, CSS, JS, and assets (<code>busaz.github.io</code>)</td>
+              <td>USA / Global Edge CDN. Safeguarded under EU-US Data Privacy Framework (DPF) and SCCs.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>5. Cookies &amp; Local Device Storage</h2>
+      <p>SW Tracker sets <strong>no tracking, analytics, or advertising cookies</strong>. It uses strictly necessary on-device storage only:</p>
+      <ul>
+        <li><code>sb-*-auth-token</code> (<code>localStorage</code>): Supabase Auth session token.</li>
+        <li><code>busasw_prefs_v7</code>, <code>busasw_tutorial_done_v1</code>, <code>busasw_pending_add_friend_v26</code> (<code>localStorage</code>): language/timer/health-consent preferences, tutorial flag, and pending friend-invite confirmation ID.</li>
+        <li><strong>Service Worker Cache Storage:</strong> offline cache of same-origin static files only (Supabase API responses are never cached).</li>
+      </ul>
+      <p>Signing out clears your session and all application <code>localStorage</code> keys.</p>
+
+      <h2>6. Retention</h2>
+      <p>Account and training data are retained while your account remains active or until you request deletion. 1-to-1 chat messages remain until deleted by the sender, removed/unfriended, or your account is deleted. Photos selected for 9:16 Story cards stay 100% on your device and are never uploaded.</p>
+
+      <h2>7. Minors</h2>
+      <p>In Italy, users must be at least <strong>14 years old</strong> (Italian Legislative Decree 196/2003, Art. 2-quinquies); in other EU Member States, 16 years old (or lower where national law permits), unless verifiable parental or guardian consent is provided.</p>
+
+      <h2>8. Your GDPR Rights (Arts. 15–22)</h2>
+      <p>You have the right to access, rectify, export (<strong>Export JSON Backup</strong> in Settings covers all your personal tables), withdraw health-data consent (Settings toggle with instant data wipe), restrict or object to processing, and request <strong>complete account deletion</strong> (<strong>Delete Account</strong> in Settings or by emailing <code>waggggsff@gmail.com</code>).</p>
+      <p>You also have the right to lodge a complaint with the Italian Data Protection Authority (<strong>Garante per la protezione dei dati personali</strong>, <a href="https://www.garanteprivacy.it" target="_blank" rel="noopener noreferrer">www.garanteprivacy.it</a>) or your local EU supervisory authority.</p>
+    </section>
+  </main>
+
+  <footer class="legal-footer">
+    <span>SW Tracker &middot; <code>busa.sw</code></span>
+    <a href="./terms.html">Termini di Servizio / Terms of Service</a>
+  </footer>
+</body>
+</html>
