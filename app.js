@@ -692,6 +692,8 @@ async function loadUserData(silent = false) {
     updateOfflineSyncPill();
     if (navigator.onLine) flushOfflineQueue();
     handleAppShortcut();
+    handlePendingDeepLink();
+    syncPushToggleUI();
     setSyncState('Cloud ✓', 'synced');
     if (!silent) showToast(L('synced_toast'));
   } catch (err) {
@@ -5271,6 +5273,9 @@ function openModal(id) {
   if (!el) return;
   el.classList.remove('hidden');
   pushOverlayFocus(id, () => closeModal(id));
+  if (id === 'settingsModal' && typeof syncPushToggleUI === 'function') {
+    syncPushToggleUI();
+  }
 }
 function closeModal(id) {
   if (id === 'dayDetailModal') saveDaySessionMeta();
@@ -7209,6 +7214,7 @@ function initEvents() {
     releaseWakeLock();
     releaseIsoWakeLock();
     updateAppBadgeCount(0);
+    await disableWebPush(true);
     await clearOfflineQueue();
 
     try { await sb.auth.signOut(); } catch {}
@@ -7281,6 +7287,202 @@ function initEvents() {
   document.getElementById('btnSwUpdateDismiss')?.addEventListener('click', () => {
     document.getElementById('swUpdateBanner')?.classList.add('hidden');
   });
+
+  // Web Push Notifications opt-in toggle (direct user gesture only)
+  document.getElementById('toggleWebPush')?.addEventListener('change', async (e) => {
+    const chk = e.currentTarget;
+    chk.disabled = true;
+    try {
+      if (chk.checked) {
+        await enableWebPush();
+      } else {
+        await disableWebPush(false);
+      }
+    } finally {
+      chk.disabled = false;
+      await syncPushToggleUI();
+    }
+  });
+}
+
+// ==================== WEB PUSH SUBSCRIPTIONS & SAFE DEEP-LINKS ====================
+const VAPID_PUBLIC_KEY = 'BGodcRckzqSPRdsS3vXaGv_DUv4yFgiH7yxq3tBXFea7wyKIrlh1ekuCCbSam2cr87ZscEScyNCRHEcsHeloamE';
+const DEEP_LINK_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+let _pendingDeepLink = null;
+
+function urlBase64ToUint8Array(base64String) {
+  const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const raw = atob(base64);
+  const out = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+  return out;
+}
+
+function getSwReadyWithTimeout(ms = 2500) {
+  if (!('serviceWorker' in navigator)) return Promise.resolve(null);
+  return Promise.race([
+    navigator.serviceWorker.ready,
+    new Promise((resolve) => setTimeout(() => resolve(null), ms)),
+  ]).catch(() => null);
+}
+
+async function syncPushToggleUI() {
+  const chk = document.getElementById('toggleWebPush');
+  const note = document.getElementById('pushStatusNote');
+  const iosGuide = document.getElementById('iosPushGuide');
+  if (!chk) return;
+
+  const iosNotStandalone = isIosSafari() && !isStandalonePwa();
+  if (iosGuide) iosGuide.classList.toggle('hidden', !iosNotStandalone);
+
+  const supported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  if (iosNotStandalone || !supported) {
+    chk.checked = false;
+    chk.disabled = true;
+    if (note) {
+      note.textContent = iosNotStandalone ? '' : L('push_unsupported');
+      note.classList.toggle('hidden', iosNotStandalone);
+    }
+    return;
+  }
+
+  chk.disabled = false;
+  const reg = await getSwReadyWithTimeout(1500);
+  const sub = reg ? await reg.pushManager.getSubscription().catch(() => null) : null;
+  chk.checked = Boolean(sub && Notification.permission === 'granted');
+  if (note) {
+    if (Notification.permission === 'denied') {
+      note.textContent = L('push_perm_denied');
+      note.classList.remove('hidden');
+    } else if (chk.checked) {
+      note.textContent = L('push_enabled_ok');
+      note.classList.remove('hidden');
+    } else {
+      note.textContent = '';
+      note.classList.add('hidden');
+    }
+  }
+}
+
+async function enableWebPush() {
+  if (!state.user?.id || !sb) return;
+  if (!VAPID_PUBLIC_KEY || VAPID_PUBLIC_KEY.includes('PASTE_VAPID')) {
+    showToast(L('push_not_configured'));
+    return;
+  }
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+    showToast(L('push_unsupported'));
+    return;
+  }
+  try {
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') {
+      showToast(L('push_perm_denied'));
+      return;
+    }
+    const reg = await getSwReadyWithTimeout(4000);
+    if (!reg) {
+      showToast(L('push_error'));
+      return;
+    }
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
+      });
+    }
+    const json = sub.toJSON();
+    const p256dh = json?.keys?.p256dh || '';
+    const auth = json?.keys?.auth || '';
+    if (!sub.endpoint || !p256dh || !auth) {
+      throw new Error('Incomplete push subscription');
+    }
+    const { error } = await sb.from('push_subscriptions').upsert(
+      {
+        user_id: state.user.id,
+        endpoint: sub.endpoint,
+        p256dh,
+        auth,
+        user_agent: String(navigator.userAgent || '').slice(0, 300),
+      },
+      { onConflict: 'endpoint' }
+    );
+    if (error) throw error;
+    showToast(L('push_enabled_ok'));
+  } catch (err) {
+    console.error('enableWebPush error:', err?.message || 'unknown');
+    showToast(L('push_error'));
+  }
+}
+
+async function disableWebPush(silent = false) {
+  try {
+    const reg = await getSwReadyWithTimeout(2000);
+    if (!reg || !reg.pushManager) return;
+    const sub = await reg.pushManager.getSubscription().catch(() => null);
+    if (!sub) return;
+    const endpoint = sub.endpoint;
+    if (sb && state.user?.id && endpoint) {
+      try {
+        await sb
+          .from('push_subscriptions')
+          .delete()
+          .eq('endpoint', endpoint)
+          .eq('user_id', state.user.id);
+      } catch {}
+    }
+    try { await sub.unsubscribe(); } catch {}
+    if (!silent) showToast(L('push_disabled_ok'));
+  } catch (err) {
+    console.error('disableWebPush error:', err?.message || 'unknown');
+  }
+}
+
+function captureDeepLinkFromUrl(href) {
+  try {
+    const u = new URL(href, window.location.origin);
+    if (u.origin !== window.location.origin) return false;
+    const open = u.searchParams.get('open');
+    if (open === 'chat') {
+      const friendId = u.searchParams.get('friend') || '';
+      if (UUID_RE.test(friendId)) {
+        _pendingDeepLink = { open: 'chat', friendId };
+        return true;
+      }
+    } else if (open === 'friends') {
+      _pendingDeepLink = { open: 'friends' };
+      return true;
+    } else if (open === 'plan') {
+      const dateStr = u.searchParams.get('date') || '';
+      _pendingDeepLink = {
+        open: 'plan',
+        date: DEEP_LINK_DATE_RE.test(dateStr) ? dateStr : '',
+      };
+      return true;
+    }
+  } catch {}
+  return false;
+}
+
+function handlePendingDeepLink() {
+  if (!_pendingDeepLink || !state.user) return;
+  const link = _pendingDeepLink;
+  _pendingDeepLink = null;
+  if (link.open === 'friends') {
+    switchTab('friends');
+  } else if (link.open === 'chat' && UUID_RE.test(link.friendId)) {
+    switchTab('friends');
+    if (typeof openFriendChat === 'function') {
+      openFriendChat(link.friendId);
+    }
+  } else if (link.open === 'plan') {
+    switchTab('plan');
+    if (link.date && DEEP_LINK_DATE_RE.test(link.date) && typeof openDayDetailModal === 'function') {
+      openDayDetailModal(link.date);
+    }
+  }
 }
 
 // ==================== OFFLINE WORKOUT QUEUE (IndexedDB), BADGES, INSTALL & SW UPDATES ====================
@@ -7748,6 +7950,8 @@ async function init() {
     if (addFriendId && UUID_RE.test(addFriendId)) {
       localStorage.setItem(PENDING_ADD_FRIEND_KEY, addFriendId);
       window.history.replaceState({}, '', window.location.pathname);
+    } else if (captureDeepLinkFromUrl(window.location.href)) {
+      window.history.replaceState({}, '', window.location.pathname);
     }
     if (localStorage.getItem(PENDING_ADD_FRIEND_KEY)) {
       const n = document.getElementById('authFriendInviteNotice');
@@ -7782,6 +7986,13 @@ async function init() {
   updateOfflineSyncPill();
 
   if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.addEventListener('message', (event) => {
+      if (event.data && event.data.type === 'SW_NAVIGATE' && typeof event.data.url === 'string') {
+        if (captureDeepLinkFromUrl(event.data.url) && state.user) {
+          handlePendingDeepLink();
+        }
+      }
+    });
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       if (_swReloading) return;
       _swReloading = true;

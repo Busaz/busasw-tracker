@@ -1068,6 +1068,14 @@
         <!-- Notifications & Daily Workout Reminder (v24) -->
         <hr class="divider" />
         <span class="section-label" data-i18n="notif_section">NOTIFICHE &amp; PROMEMORIA</span>
+        <label class="consent-check" for="toggleWebPush">
+          <input type="checkbox" id="toggleWebPush" />
+          <span data-i18n="push_toggle_label">Notifiche Push in background (Chat, Amici, Feedback Coach)</span>
+        </label>
+        <p id="pushStatusNote" class="muted-text hidden" role="status" aria-live="polite"></p>
+        <div id="iosPushGuide" class="alert-warn hidden" role="note" data-i18n="push_ios_guide">
+          Su iPhone/iPad le notifiche push funzionano solo dall'app installata: tocca Condividi → Aggiungi alla schermata Home, poi riapri SW Tracker dalla Home.
+        </div>
         <div class="form-row-2">
           <button type="button" id="btnEnableNotifs" class="btn-ghost-md" data-i18n="notif_enable">Attiva Notifiche</button>
           <button type="button" id="btnTestNotif" class="btn-ghost-md" data-i18n="notif_test">Testa notifica</button>
@@ -2042,6 +2050,6 @@
   <!-- Toast Notification (always mounted for reliable screen reader announcements) -->
   <div id="toast" class="toast toast-hidden" role="status" aria-live="polite" aria-atomic="true"></div>
 
-  <script type="module" src="./app.js?v=59"></script>
+  <script type="module" src="./app.js?v=61"></script>
 </body>
 </html>

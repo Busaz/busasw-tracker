@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sw-tracker-v60';
+const CACHE_NAME = 'sw-tracker-v61';
 const ASSETS = [
   './',
   './index.html',
@@ -9,7 +9,7 @@ const ASSETS = [
   './styles.css?v=60',
   './vendor/supabase.min.js?v=2.120.0',
   './vendor/chart.umd.min.js?v=4.4.4',
-  './app.js?v=59',
+  './app.js?v=61',
   './i18n.js',
   './data/exercises.js',
   './manifest.json?v=14',
@@ -69,14 +69,80 @@ self.addEventListener('fetch', (event) => {
   );
 });
 
+function sanitizeRelativeUrl(raw) {
+  if (typeof raw !== 'string') return './';
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith('./') || trimmed.includes('://') || trimmed.startsWith('./\\')) {
+    return './';
+  }
+  try {
+    const resolved = new URL(trimmed, self.registration.scope);
+    if (resolved.origin !== self.location.origin) return './';
+    return trimmed;
+  } catch {
+    return './';
+  }
+}
+
+self.addEventListener('push', (event) => {
+  let payload = {};
+  if (event.data) {
+    try {
+      payload = event.data.json() || {};
+    } catch {
+      try {
+        payload = { body: String(event.data.text() || '').slice(0, 140) };
+      } catch {}
+    }
+  }
+
+  const title = typeof payload.title === 'string' && payload.title.trim()
+    ? payload.title.trim().slice(0, 80)
+    : 'SW Tracker';
+  const body = typeof payload.body === 'string' && payload.body.trim()
+    ? payload.body.trim().slice(0, 180)
+    : 'Hai una nuova notifica';
+  const tag = typeof payload.tag === 'string' && payload.tag.trim()
+    ? payload.tag.trim().slice(0, 64)
+    : 'sw-general';
+  const safeUrl = sanitizeRelativeUrl(payload.url);
+  const badgeCount = Number(payload.badgeCount);
+
+  const tasks = [
+    self.registration.showNotification(title, {
+      body,
+      icon: './icons/icon-192.png?v=13',
+      badge: './icons/icon-192.png?v=13',
+      tag,
+      renotify: false,
+      data: { url: safeUrl },
+    }),
+  ];
+
+  if (Number.isFinite(badgeCount) && badgeCount > 0 && self.navigator && typeof self.navigator.setAppBadge === 'function') {
+    tasks.push(self.navigator.setAppBadge(badgeCount).catch(() => {}));
+  }
+
+  event.waitUntil(Promise.all(tasks));
+});
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
+  const safeRel = sanitizeRelativeUrl(event.notification?.data?.url);
+  const targetUrl = new URL(safeRel, self.registration.scope);
+  if (targetUrl.origin !== self.location.origin) return;
+
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
       for (const client of clients) {
-        if ('focus' in client) return client.focus();
+        if (new URL(client.url).origin === self.location.origin && 'focus' in client) {
+          client.postMessage({ type: 'SW_NAVIGATE', url: targetUrl.href });
+          return client.focus();
+        }
       }
-      if (self.clients.openWindow) return self.clients.openWindow('./');
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl.href);
+      }
     })
   );
 });
