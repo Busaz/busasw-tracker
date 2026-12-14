@@ -5476,7 +5476,14 @@ function initEvents() {
       submitBtn.dataset.i18n = isReg ? 'auth_submit_reg' : 'auth_submit_login';
       submitBtn.textContent = isReg ? L('auth_submit_reg') : L('auth_submit_login');
       const pwdInp = document.getElementById('authPassword');
-      if (pwdInp) pwdInp.setAttribute('autocomplete', isReg ? 'new-password' : 'current-password');
+      if (pwdInp) {
+        pwdInp.setAttribute('autocomplete', isReg ? 'new-password' : 'current-password');
+        if (isReg) pwdInp.setAttribute('minlength', '8');
+        else pwdInp.removeAttribute('minlength');
+        const phKey = isReg ? 'auth_pwd_ph' : 'auth_pwd_login_ph';
+        pwdInp.dataset.i18nPh = phKey;
+        pwdInp.placeholder = L(phKey);
+      }
       document.getElementById('authError').classList.add('hidden');
     });
   });
