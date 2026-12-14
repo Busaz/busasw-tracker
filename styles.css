@@ -76,6 +76,7 @@ html {
   width: 100%;
   background: var(--bg);
   overscroll-behavior-y: contain;
+  touch-action: pan-x pan-y;
 }
 
 body {
@@ -92,6 +93,7 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overscroll-behavior-y: contain;
+  touch-action: pan-x pan-y;
 }
 
 button, input, select, textarea {

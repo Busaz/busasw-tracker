@@ -7270,6 +7270,14 @@ function initEvents() {
   // Swipe-to-dismiss on modal sheets & side drawer
   initSwipeToDismiss();
 
+  // Lock pinch-zoom & double-tap zoom inside the web app (iOS Safari + Android)
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach((evt) => {
+    document.addEventListener(evt, (e) => e.preventDefault(), { passive: false });
+  });
+  document.addEventListener('touchmove', (e) => {
+    if (e.touches && e.touches.length > 1) e.preventDefault();
+  }, { passive: false });
+
   // PWA Install & SW Update buttons
   document.getElementById('btnBannerInstall')?.addEventListener('click', triggerInstallFlow);
   document.getElementById('btnBannerInstallDismiss')?.addEventListener('click', () => {
