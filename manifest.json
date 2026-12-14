@@ -1,26 +1,72 @@
 {
   "name": "Calisthenics Tracker",
   "short_name": "SW Tracker",
-  "description": "Calisthenics Performance & Coaching Tracker",
+  "description": "Calisthenics Performance & Coaching Tracker — Isometric Stopwatch, Combo Flow, Training Planner, Leaderboards & Friends Chat.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#060606",
-  "theme_color": "#060606",
+  "background_color": "#070709",
+  "theme_color": "#070709",
   "lang": "it",
+  "categories": ["fitness", "health", "sports"],
   "icons": [
     {
       "src": "./icons/icon-192.png?v=13",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
       "src": "./icons/icon-512.png?v=13",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512-maskable.png?v=14",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Log Workout",
+      "short_name": "Workout",
+      "description": "Apri subito il timer e registra una serie",
+      "url": "./index.html#shortcut=workout",
+      "icons": [{ "src": "./icons/icon-192.png?v=13", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Combo Flow",
+      "short_name": "Combo",
+      "description": "Avvia Combo & Circuiti guidati",
+      "url": "./index.html#shortcut=combo",
+      "icons": [{ "src": "./icons/icon-192.png?v=13", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Friends Chat",
+      "short_name": "Friends",
+      "description": "Apri Amici, Classifiche e Chat 1-a-1",
+      "url": "./index.html#shortcut=friends",
+      "icons": [{ "src": "./icons/icon-192.png?v=13", "sizes": "192x192", "type": "image/png" }]
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "./icons/screenshot-mobile-1.png",
+      "sizes": "540x960",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Isometric Stopwatch & Workout Log"
+    },
+    {
+      "src": "./icons/screenshot-mobile-2.png",
+      "sizes": "540x960",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Progress Dashboard & PRs"
     }
   ]
 }

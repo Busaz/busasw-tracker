@@ -491,34 +491,47 @@ function checkDailyWorkoutReminder() {
   }
 }
 
+function withViewTransition(fn) {
+  if (typeof document.startViewTransition === 'function' && !prefersReducedMotion()) {
+    try {
+      document.startViewTransition(() => { fn(); });
+      return;
+    } catch {}
+  }
+  fn();
+}
+
 function switchTab(target) {
   if (target === 'social' && !isCoach()) target = 'workouts';
-  document.querySelectorAll('.nav-btn').forEach((b) => {
-    const active = b.dataset.tab === target;
-    b.classList.toggle('active', active);
-    if (active) b.setAttribute('aria-current', 'page');
-    else b.removeAttribute('aria-current');
-  });
-  document.querySelectorAll('.tab-panel').forEach((p) => p.classList.remove('active'));
-  document.getElementById(`tab-${target}`).classList.add('active');
-  const tabHeadingMap = {
-    workouts: 'nav_workouts',
-    plan: 'nav_plan',
-    friends: 'nav_friends',
-    social: 'nav_social',
-    dashboard: 'nav_dashboard',
+  const applySwitch = () => {
+    document.querySelectorAll('.nav-btn').forEach((b) => {
+      const active = b.dataset.tab === target;
+      b.classList.toggle('active', active);
+      if (active) b.setAttribute('aria-current', 'page');
+      else b.removeAttribute('aria-current');
+    });
+    document.querySelectorAll('.tab-panel').forEach((p) => p.classList.remove('active'));
+    document.getElementById(`tab-${target}`).classList.add('active');
+    const tabHeadingMap = {
+      workouts: 'nav_workouts',
+      plan: 'nav_plan',
+      friends: 'nav_friends',
+      social: 'nav_social',
+      dashboard: 'nav_dashboard',
+    };
+    const h1 = document.getElementById('activeTabHeading');
+    if (h1 && tabHeadingMap[target]) {
+      h1.dataset.i18n = tabHeadingMap[target];
+      h1.textContent = L(tabHeadingMap[target]);
+    }
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    if (target === 'dashboard') renderDashboard();
+    if (target === 'social') renderSocialTab();
+    if (target === 'plan') renderPlannerTab();
+    if (target === 'friends') renderFriendsTab();
+    if (target === 'workouts') renderTodayPlanRunner();
   };
-  const h1 = document.getElementById('activeTabHeading');
-  if (h1 && tabHeadingMap[target]) {
-    h1.dataset.i18n = tabHeadingMap[target];
-    h1.textContent = L(tabHeadingMap[target]);
-  }
-  window.scrollTo({ top: 0, behavior: 'instant' });
-  if (target === 'dashboard') renderDashboard();
-  if (target === 'social') renderSocialTab();
-  if (target === 'plan') renderPlannerTab();
-  if (target === 'friends') renderFriendsTab();
-  if (target === 'workouts') renderTodayPlanRunner();
+  withViewTransition(applySwitch);
 }
 
 // ==================== SUPABASE DATA LAYER ====================
@@ -675,6 +688,10 @@ async function loadUserData(silent = false) {
     renderAll();
     checkDailyWorkoutReminder();
     maybeShowFirstTimeTutorial();
+    requestPersistentStorageOnce();
+    updateOfflineSyncPill();
+    if (navigator.onLine) flushOfflineQueue();
+    handleAppShortcut();
     setSyncState('Cloud ✓', 'synced');
     if (!silent) showToast(L('synced_toast'));
   } catch (err) {
@@ -768,6 +785,7 @@ function applyRoleAndProfileUI() {
     navFrDot.textContent = String(friendNotifs);
     navFrDot.classList.toggle('hidden', friendNotifs === 0);
   }
+  updateAppBadgeCount(friendNotifs);
 
   const pendingCoach = isCoach() ? state.pendingExercises.length + state.pendingCombos.length : 0;
   const totalNotifs = friendNotifs + pendingCoach;
@@ -1494,7 +1512,10 @@ function finishComboFlow() {
 
 function stopComboFlow(resetPos = false) {
   clearInterval(cf.prepTimer);
+  cf.prepTimer = null;
+  cf.prepEndTs = 0;
   clearInterval(cf.bgTimer);
+  cf.bgTimer = null;
   cancelAnimationFrame(cf.rafId);
   cf.prepping = false;
   cf.running = false;
@@ -1513,6 +1534,31 @@ function resetComboFlow() {
   stopComboFlow(true);
 }
 
+function reconcileComboFlow() {
+  if (cf.prepping && cf.prepEndTs) {
+    const remSec = Math.ceil((cf.prepEndTs - Date.now()) / 1000);
+    const numEl = document.getElementById('cfPrepBigNum');
+    if (remSec > 0) {
+      if (remSec !== cf.prepLastShown) {
+        cf.prepLastShown = remSec;
+        if (numEl) numEl.textContent = String(remSec);
+        playBeep(660, 0.08, 1);
+      }
+    } else {
+      clearInterval(cf.prepTimer);
+      cf.prepTimer = null;
+      cf.prepEndTs = 0;
+      cf.prepping = false;
+      cf.running = true;
+      runComboFlowStep();
+    }
+    return;
+  }
+  if (cf.running && cf.stepEndTs) {
+    tickComboFlow();
+  }
+}
+
 function toggleComboFlow() {
   if (cf.running || cf.prepping) {
     stopComboFlow(false);
@@ -1529,25 +1575,16 @@ function toggleComboFlow() {
   const prepSec = getPrepSeconds();
   if (prepSec > 0 && cf.roundIdx === 0 && cf.stepIdx === 0) {
     cf.prepping = true;
-    let count = prepSec;
+    cf.prepEndTs = Date.now() + prepSec * 1000;
+    cf.prepLastShown = prepSec;
     const numEl = document.getElementById('cfPrepBigNum');
     const first = cf.item.steps[0];
     document.getElementById('cfPrepFirstHint').textContent = first ? `1. ${formatComboStep(first)}` : '';
-    if (numEl) numEl.textContent = String(count);
+    if (numEl) numEl.textContent = String(prepSec);
     renderComboFlowUI();
     playBeep(660, 0.08, 1);
-    cf.prepTimer = setInterval(() => {
-      count--;
-      if (count > 0) {
-        if (numEl) numEl.textContent = String(count);
-        playBeep(660, 0.08, 1);
-      } else {
-        clearInterval(cf.prepTimer);
-        cf.prepping = false;
-        cf.running = true;
-        runComboFlowStep();
-      }
-    }, 1000);
+    clearInterval(cf.prepTimer);
+    cf.prepTimer = setInterval(reconcileComboFlow, 150);
   } else {
     cf.running = true;
     runComboFlowStep();
@@ -1680,10 +1717,69 @@ function releaseIsoWakeLock() {
   } catch {}
 }
 
+function hasActiveWakeLockConsumer() {
+  return Boolean(
+    state.isoRunning ||
+    state.isoPrepActive ||
+    state.fsMode ||
+    (typeof cf !== 'undefined' && cf && (cf.running || cf.prepping))
+  );
+}
+
+function reconcileIsoPrep() {
+  if (!state.isoPrepActive || !state.isoPrepEndTs) return;
+  const now = Date.now();
+  const remSec = Math.ceil((state.isoPrepEndTs - now) / 1000);
+  const overlay = document.getElementById('prepOverlay');
+  const countEl = document.getElementById('prepCount');
+  if (remSec > 0) {
+    if (remSec !== state.isoPrepLastShown) {
+      state.isoPrepLastShown = remSec;
+      if (countEl) countEl.textContent = String(remSec);
+      triggerBigPrepNum(remSec, state.isoPrepTotalSec || remSec);
+      playBeep(660, 0.08, 1);
+    }
+  } else {
+    const startAt = state.isoPrepEndTs;
+    clearInterval(state.isoPrepTimer);
+    state.isoPrepTimer = null;
+    state.isoPrepEndTs = 0;
+    state.isoPrepActive = false;
+    if (overlay) overlay.classList.add('hidden');
+    startStopwatchNow(startAt);
+  }
+}
+
+function reconcileRestTimer() {
+  if (!state.restRunning || !state.restEndTs) return;
+  const rem = Math.max(0, (state.restEndTs - Date.now()) / 1000);
+  state.restRemainingSec = rem;
+  updateRestUI();
+  if (rem <= 0) {
+    stopRestTimer(true);
+    playBeep(980, 0.14, 3);
+    showToast(L('notif_rest_done'));
+    sendAppNotification('SW Tracker', L('notif_rest_done'));
+  }
+}
+
+function reconcileAllTimers() {
+  if (state.isoPrepActive) reconcileIsoPrep();
+  if (state.isoRunning) checkStopwatchCueAndRender();
+  if (state.restRunning) reconcileRestTimer();
+  if (typeof cf !== 'undefined' && cf && (cf.prepping || cf.running)) reconcileComboFlow();
+}
+
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && (state.isoRunning || state.isoPrepActive)) {
-    requestIsoWakeLock();
-    if (state.isoRunning) checkStopwatchCueAndRender();
+  if (!document.hidden) {
+    reconcileAllTimers();
+    if (hasActiveWakeLockConsumer()) {
+      requestIsoWakeLock();
+      if (state.fsMode) acquireWakeLock();
+    }
+    if (typeof flushOfflineQueue === 'function' && navigator.onLine && state.user) {
+      flushOfflineQueue();
+    }
   }
 });
 
@@ -1720,10 +1816,10 @@ function tickStopwatch() {
   state.isoRafId = requestAnimationFrame(tickStopwatch);
 }
 
-function startStopwatchNow() {
+function startStopwatchNow(customStartTs = null) {
   if (state.isoElapsedMs === 0) state.isoCueLastMark = 0;
   state.isoRunning = true;
-  state.isoStartTs = Date.now() - state.isoElapsedMs;
+  state.isoStartTs = customStartTs ? customStartTs : Date.now() - state.isoElapsedMs;
   document.getElementById('stopwatchBox').classList.add('running');
   const btn = document.getElementById('btnIsoStartStop');
   btn.textContent = '■ STOP';
@@ -1739,6 +1835,8 @@ function startStopwatchNow() {
 
 function stopStopwatch() {
   clearInterval(state.isoPrepTimer);
+  state.isoPrepTimer = null;
+  state.isoPrepEndTs = 0;
   clearInterval(isoBgTimer);
   isoBgTimer = null;
   state.isoPrepActive = false;
@@ -1746,7 +1844,7 @@ function stopStopwatch() {
   state.isoRunning = false;
   cancelAnimationFrame(state.isoRafId);
   stopBgAudioKeepAlive();
-  releaseIsoWakeLock();
+  if (!hasActiveWakeLockConsumer()) releaseIsoWakeLock();
   document.getElementById('stopwatchBox').classList.remove('running');
   const btn = document.getElementById('btnIsoStartStop');
   btn.textContent = state.isoElapsedMs > 0 ? L('fs_resume') : L('iso_start');
@@ -1785,30 +1883,21 @@ function toggleStopwatch() {
   const prepSec = getPrepSeconds();
   if (prepSec > 0 && state.isoElapsedMs === 0) {
     state.isoPrepActive = true;
+    state.isoPrepTotalSec = prepSec;
+    state.isoPrepLastShown = prepSec;
+    state.isoPrepEndTs = Date.now() + prepSec * 1000;
     requestIsoWakeLock();
     startBgAudioKeepAlive();
-    let count = prepSec;
     const overlay = document.getElementById('prepOverlay');
     const countEl = document.getElementById('prepCount');
     overlay.classList.remove('hidden');
-    countEl.textContent = String(count);
-    triggerBigPrepNum(count, prepSec);
+    countEl.textContent = String(prepSec);
+    triggerBigPrepNum(prepSec, prepSec);
     document.getElementById('btnIsoStartStop').textContent = L('fs_cancel');
     syncFullscreenIsoUI();
     playBeep(660, 0.08, 1);
-    state.isoPrepTimer = setInterval(() => {
-      count--;
-      if (count > 0) {
-        countEl.textContent = String(count);
-        triggerBigPrepNum(count, prepSec);
-        playBeep(660, 0.08, 1);
-      } else {
-        clearInterval(state.isoPrepTimer);
-        state.isoPrepActive = false;
-        overlay.classList.add('hidden');
-        startStopwatchNow();
-      }
-    }, 1000);
+    clearInterval(state.isoPrepTimer);
+    state.isoPrepTimer = setInterval(reconcileIsoPrep, 150);
   } else {
     startStopwatchNow();
   }
@@ -1824,18 +1913,7 @@ function startRestTimer(seconds) {
   document.getElementById('btnRestToggle').textContent = L('pause');
   updateRestUI();
 
-  state.restInterval = setInterval(() => {
-    if (!state.restRunning) return;
-    const rem = Math.max(0, (state.restEndTs - Date.now()) / 1000);
-    state.restRemainingSec = rem;
-    updateRestUI();
-    if (rem <= 0) {
-      stopRestTimer(true);
-      playBeep(980, 0.14, 3);
-      showToast(L('notif_rest_done'));
-      sendAppNotification('SW Tracker', L('notif_rest_done'));
-    }
-  }, 200);
+  state.restInterval = setInterval(reconcileRestTimer, 200);
 }
 
 function updateRestUI() {
@@ -1957,7 +2035,7 @@ async function commitCurrentSet() {
   showToast(`#${entry.setNumber} · ${val}${state.metricType === 'sec' ? 's' : ' reps'} ✓`);
   checkAndPromptNewPR(entry);
 
-  const { error } = await sb.from('workouts').insert({
+  const rowPayload = {
     id: entry.id,
     user_id: state.user.id,
     timestamp: entry.timestamp,
@@ -1974,27 +2052,83 @@ async function commitCurrentSet() {
     pain_2: entry.bicepPain,
     sleep: entry.sleep,
     notes: entry.notes,
-  });
-  if (error) {
-    state.workouts = state.workouts.filter((w) => w.id !== entry.id);
-    renderActiveExerciseHeader();
-    renderTodayPlanRunner();
-    renderTodayLog();
-    renderRecentHistory();
-    checkSbError(error);
+  };
+
+  maybeShowInstallBanner();
+
+  if (!navigator.onLine) {
+    await enqueueOfflineWorkoutOp({ op: 'insert', id: entry.id, payload: rowPayload });
+    showToast(L('pwa_saved_offline'));
+    return;
+  }
+
+  try {
+    const { error } = await sb.from('workouts').insert(rowPayload);
+    if (error) {
+      if (isNetworkError(error)) {
+        await enqueueOfflineWorkoutOp({ op: 'insert', id: entry.id, payload: rowPayload });
+        showToast(L('pwa_saved_offline'));
+      } else {
+        state.workouts = state.workouts.filter((w) => w.id !== entry.id);
+        renderActiveExerciseHeader();
+        renderTodayPlanRunner();
+        renderTodayLog();
+        renderRecentHistory();
+        checkSbError(error);
+      }
+    }
+  } catch (err) {
+    if (isNetworkError(err)) {
+      await enqueueOfflineWorkoutOp({ op: 'insert', id: entry.id, payload: rowPayload });
+      showToast(L('pwa_saved_offline'));
+    } else {
+      state.workouts = state.workouts.filter((w) => w.id !== entry.id);
+      renderActiveExerciseHeader();
+      renderTodayPlanRunner();
+      renderTodayLog();
+      renderRecentHistory();
+      checkSbError(err);
+    }
   }
 }
 
 async function deleteSet(id) {
   if (isViewingOther() || isWorkoutLocked(state.activeDate)) return;
-  const { error } = await sb.from('workouts').delete().eq('id', id);
-  if (checkSbError(error)) return;
-  state.workouts = state.workouts.filter((w) => w.id !== id);
-  renderActiveExerciseHeader();
-  renderTodayPlanRunner();
-  renderTodayLog();
-  renderRecentHistory();
-  showToast(currentLang() === 'en' ? 'Set deleted' : 'Serie eliminata');
+  const applyLocalDelete = () => {
+    state.workouts = state.workouts.filter((w) => w.id !== id);
+    renderActiveExerciseHeader();
+    renderTodayPlanRunner();
+    renderTodayLog();
+    renderRecentHistory();
+  };
+  if (!navigator.onLine) {
+    await enqueueOfflineWorkoutOp({ op: 'delete', id, payload: null });
+    applyLocalDelete();
+    showToast(L('pwa_saved_offline'));
+    return;
+  }
+  try {
+    const { error } = await sb.from('workouts').delete().eq('id', id);
+    if (error) {
+      if (isNetworkError(error)) {
+        await enqueueOfflineWorkoutOp({ op: 'delete', id, payload: null });
+        applyLocalDelete();
+        showToast(L('pwa_saved_offline'));
+        return;
+      }
+      if (checkSbError(error)) return;
+    }
+    applyLocalDelete();
+    showToast(currentLang() === 'en' ? 'Set deleted' : 'Serie eliminata');
+  } catch (err) {
+    if (isNetworkError(err)) {
+      await enqueueOfflineWorkoutOp({ op: 'delete', id, payload: null });
+      applyLocalDelete();
+      showToast(L('pwa_saved_offline'));
+    } else {
+      checkSbError(err);
+    }
+  }
 }
 
 function getFeedbackForDate(dateStr) {
@@ -4887,8 +5021,10 @@ function renderSocialChart() {
   }
 }
 
-// ==================== MODALS, FOCUS TRAP & EXERCISE SEARCH ====================
+// ==================== MODALS, FOCUS TRAP, BACK HISTORY & SWIPE-TO-DISMISS ====================
 const _overlayStack = [];
+let _closingViaPopstate = false;
+let _ignoreNextPopstate = 0;
 
 function getFocusableIn(container) {
   if (!container) return [];
@@ -4903,9 +5039,20 @@ function pushOverlayFocus(id, onClose) {
   const el = document.getElementById(id);
   if (!el) return;
   const existingIdx = _overlayStack.findIndex((o) => o.id === id);
-  if (existingIdx !== -1) _overlayStack.splice(existingIdx, 1);
+  let alreadyHadHistory = false;
+  if (existingIdx !== -1) {
+    alreadyHadHistory = Boolean(_overlayStack[existingIdx].hasHistory);
+    _overlayStack.splice(existingIdx, 1);
+  }
   const prevFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  _overlayStack.push({ id, prevFocus, onClose });
+  let hasHistory = alreadyHadHistory;
+  if (!alreadyHadHistory) {
+    try {
+      window.history.pushState({ busaswOverlay: id, ts: Date.now() }, '');
+      hasHistory = true;
+    } catch {}
+  }
+  _overlayStack.push({ id, prevFocus, onClose, hasHistory });
   const shell = document.getElementById('appShell');
   if (shell) shell.inert = true;
   if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
@@ -4923,8 +5070,157 @@ function popOverlayFocus(id) {
     const shell = document.getElementById('appShell');
     if (shell) shell.inert = false;
   }
+  if (popped && popped.hasHistory && !_closingViaPopstate) {
+    _ignoreNextPopstate++;
+    try { window.history.back(); } catch { _ignoreNextPopstate = Math.max(0, _ignoreNextPopstate - 1); }
+  }
   if (popped && popped.prevFocus && document.contains(popped.prevFocus)) {
     try { popped.prevFocus.focus({ preventScroll: true }); } catch {}
+  }
+}
+
+window.addEventListener('popstate', () => {
+  if (_ignoreNextPopstate > 0) {
+    _ignoreNextPopstate--;
+    return;
+  }
+  if (_overlayStack.length > 0) {
+    const top = _overlayStack[_overlayStack.length - 1];
+    _closingViaPopstate = true;
+    try {
+      if (top && typeof top.onClose === 'function') top.onClose();
+    } finally {
+      _closingViaPopstate = false;
+    }
+  }
+});
+
+function initSwipeToDismiss() {
+  // 1. Vertical downward swipe-to-dismiss on modal sheets (only from header/drag-handle or scrollTop === 0)
+  document.querySelectorAll('.modal').forEach((modal) => {
+    const sheet = modal.querySelector('.modal-sheet');
+    if (!sheet) return;
+    let startY = 0;
+    let startX = 0;
+    let startTime = 0;
+    let eligible = false;
+    let dragging = false;
+    let currentDy = 0;
+
+    sheet.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 1) return;
+      const t = e.touches[0];
+      const rect = sheet.getBoundingClientRect();
+      const inHandleOrHead = (t.clientY - rect.top) <= 44 || Boolean(e.target.closest('.modal-head'));
+      eligible = inHandleOrHead || sheet.scrollTop <= 0;
+      dragging = false;
+      currentDy = 0;
+      startY = t.clientY;
+      startX = t.clientX;
+      startTime = Date.now();
+    }, { passive: true });
+
+    sheet.addEventListener('touchmove', (e) => {
+      if (!eligible || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      const dy = t.clientY - startY;
+      const dx = t.clientX - startX;
+      if (!dragging) {
+        if (dy < 8 || Math.abs(dx) > Math.abs(dy) * 0.85) {
+          if (dy < -4) eligible = false;
+          return;
+        }
+        if (sheet.scrollTop > 0 && !e.target.closest('.modal-head') && (startY - sheet.getBoundingClientRect().top) > 44) {
+          eligible = false;
+          return;
+        }
+        dragging = true;
+        sheet.classList.add('is-dragging');
+      }
+      if (dragging) {
+        currentDy = Math.max(0, dy);
+        if (!prefersReducedMotion()) {
+          sheet.style.transform = `translateY(${currentDy}px)`;
+        }
+        e.preventDefault();
+      }
+    }, { passive: false });
+
+    const finishDrag = () => {
+      if (!dragging) return;
+      sheet.classList.remove('is-dragging');
+      const elapsed = Math.max(1, Date.now() - startTime);
+      const velocity = currentDy / elapsed;
+      dragging = false;
+      eligible = false;
+      if (currentDy > 95 || (currentDy > 45 && velocity > 0.55)) {
+        sheet.style.transform = '';
+        closeModal(modal.id);
+      } else {
+        sheet.style.transform = '';
+      }
+      currentDy = 0;
+    };
+    sheet.addEventListener('touchend', finishDrag, { passive: true });
+    sheet.addEventListener('touchcancel', finishDrag, { passive: true });
+  });
+
+  // 2. Horizontal rightward swipe-to-dismiss on the right-anchored side drawer
+  const drawerBackdrop = document.getElementById('sideDrawerBackdrop');
+  const drawer = drawerBackdrop?.querySelector('.side-drawer');
+  if (drawerBackdrop && drawer) {
+    let startX = 0;
+    let startY = 0;
+    let startTime = 0;
+    let dragging = false;
+    let currentDx = 0;
+
+    drawer.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 1) return;
+      startX = e.touches[0].clientX;
+      startY = e.touches[0].clientY;
+      startTime = Date.now();
+      dragging = false;
+      currentDx = 0;
+    }, { passive: true });
+
+    drawer.addEventListener('touchmove', (e) => {
+      if (e.touches.length !== 1) return;
+      const dx = e.touches[0].clientX - startX;
+      const dy = e.touches[0].clientY - startY;
+      if (!dragging) {
+        if (dx > 12 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+          dragging = true;
+          drawer.classList.add('is-dragging');
+        } else {
+          return;
+        }
+      }
+      if (dragging) {
+        currentDx = Math.max(0, dx);
+        if (!prefersReducedMotion()) {
+          drawer.style.transform = `translateX(${currentDx}px)`;
+        }
+        e.preventDefault();
+      }
+    }, { passive: false });
+
+    const finishDrawerDrag = () => {
+      if (!dragging) return;
+      drawer.classList.remove('is-dragging');
+      const velocity = currentDx / Math.max(1, Date.now() - startTime);
+      dragging = false;
+      if (currentDx > 85 || (currentDx > 40 && velocity > 0.5)) {
+        drawer.style.transform = '';
+        drawerBackdrop.classList.add('hidden');
+        popOverlayFocus('sideDrawerBackdrop');
+      } else {
+        drawer.style.transform = '';
+      }
+      currentDx = 0;
+    };
+    drawer.addEventListener('touchend', finishDrawerDrag, { passive: true });
+    drawer.addEventListener('touchcancel', finishDrawerDrag, { passive: true });
   }
 }
 
@@ -6200,15 +6496,43 @@ function initEvents() {
       if (!Number.isFinite(val) || val <= 0 || val > 100000) return;
       const s = state.workouts.find((w) => w.id === id);
       if (!s) return;
-      const { error } = await sb.from('workouts').update({ value: val, load, notes }).eq('id', id);
-      if (checkSbError(error)) return;
-      s.value = val;
-      s.load = load;
-      s.notes = notes;
-      closeModal('editSetModal');
-      renderTodayLog();
-      renderRecentHistory();
-      showToast(L('set_updated'));
+      const patch = { value: val, load, notes };
+      const applyLocalUpdate = () => {
+        s.value = val;
+        s.load = load;
+        s.notes = notes;
+        closeModal('editSetModal');
+        renderTodayLog();
+        renderRecentHistory();
+      };
+      if (!navigator.onLine) {
+        await enqueueOfflineWorkoutOp({ op: 'update', id, payload: patch });
+        applyLocalUpdate();
+        showToast(L('pwa_saved_offline'));
+        return;
+      }
+      try {
+        const { error } = await sb.from('workouts').update(patch).eq('id', id);
+        if (error) {
+          if (isNetworkError(error)) {
+            await enqueueOfflineWorkoutOp({ op: 'update', id, payload: patch });
+            applyLocalUpdate();
+            showToast(L('pwa_saved_offline'));
+            return;
+          }
+          if (checkSbError(error)) return;
+        }
+        applyLocalUpdate();
+        showToast(L('set_updated'));
+      } catch (err) {
+        if (isNetworkError(err)) {
+          await enqueueOfflineWorkoutOp({ op: 'update', id, payload: patch });
+          applyLocalUpdate();
+          showToast(L('pwa_saved_offline'));
+        } else {
+          checkSbError(err);
+        }
+      }
     });
   });
   document.getElementById('btnFinishWorkout').addEventListener('click', openConfirmFinishModal);
@@ -6873,10 +7197,19 @@ function initEvents() {
     clearTimeout(friendSearchTimer);
     if (state.restInterval) { clearInterval(state.restInterval); state.restInterval = null; }
     if (state.isoRafId) { cancelAnimationFrame(state.isoRafId); state.isoRafId = null; }
-    if (state.isoPrepTimer) { clearTimeout(state.isoPrepTimer); state.isoPrepTimer = null; }
-    if (state.isoBgTimer) { clearInterval(state.isoBgTimer); state.isoBgTimer = null; }
-    if (typeof cf !== 'undefined' && cf && cf.bgTimer) { clearInterval(cf.bgTimer); cf.bgTimer = null; }
-    if (state.wakeLock) { try { state.wakeLock.release(); } catch {} state.wakeLock = null; }
+    if (state.isoPrepTimer) { clearInterval(state.isoPrepTimer); state.isoPrepTimer = null; }
+    if (isoBgTimer) { clearInterval(isoBgTimer); isoBgTimer = null; }
+    if (typeof cf !== 'undefined' && cf) {
+      clearInterval(cf.prepTimer);
+      clearInterval(cf.bgTimer);
+      cancelAnimationFrame(cf.rafId);
+      cf.running = false;
+      cf.prepping = false;
+    }
+    releaseWakeLock();
+    releaseIsoWakeLock();
+    updateAppBadgeCount(0);
+    await clearOfflineQueue();
 
     try { await sb.auth.signOut(); } catch {}
 
@@ -6920,7 +7253,332 @@ function initEvents() {
   document.querySelectorAll('.modal').forEach((m) => {
     m.addEventListener('click', (e) => { if (e.target === m) closeModal(m.id); });
   });
+
+  // Swipe-to-dismiss on modal sheets & side drawer
+  initSwipeToDismiss();
+
+  // PWA Install & SW Update buttons
+  document.getElementById('btnBannerInstall')?.addEventListener('click', triggerInstallFlow);
+  document.getElementById('btnBannerInstallDismiss')?.addEventListener('click', () => {
+    try { localStorage.setItem(INSTALL_DISMISSED_KEY, '1'); } catch {}
+    document.getElementById('installPwaBanner')?.classList.add('hidden');
+  });
+  document.getElementById('btnDrawerInstallApp')?.addEventListener('click', () => {
+    document.getElementById('sideDrawerBackdrop')?.classList.add('hidden');
+    popOverlayFocus('sideDrawerBackdrop');
+    triggerInstallFlow();
+  });
+  document.getElementById('btnSettingsInstallApp')?.addEventListener('click', () => {
+    closeModal('settingsModal');
+    triggerInstallFlow();
+  });
+  document.getElementById('btnSwUpdateNow')?.addEventListener('click', () => {
+    if (_waitingSwWorker) {
+      _waitingSwWorker.postMessage({ type: 'SKIP_WAITING' });
+    }
+    document.getElementById('swUpdateBanner')?.classList.add('hidden');
+  });
+  document.getElementById('btnSwUpdateDismiss')?.addEventListener('click', () => {
+    document.getElementById('swUpdateBanner')?.classList.add('hidden');
+  });
 }
+
+// ==================== OFFLINE WORKOUT QUEUE (IndexedDB), BADGES, INSTALL & SW UPDATES ====================
+const OFFLINE_DB_NAME = 'busasw_offline_queue_v1';
+const OFFLINE_STORE = 'queue';
+const INSTALL_DISMISSED_KEY = 'busasw_install_dismissed_v1';
+let _flushingOfflineQueue = false;
+let _storagePersistRequested = false;
+let _deferredInstallPrompt = null;
+let _waitingSwWorker = null;
+let _swReloading = false;
+let _shortcutHandled = false;
+
+function isNetworkError(err) {
+  if (!navigator.onLine) return true;
+  const msg = String(err?.message || err || '');
+  return /failed to fetch|networkerror|load failed|network request failed|fetch/i.test(msg);
+}
+
+function openOfflineQueueDB() {
+  return new Promise((resolve, reject) => {
+    if (!('indexedDB' in window)) {
+      reject(new Error('IndexedDB unavailable'));
+      return;
+    }
+    const req = indexedDB.open(OFFLINE_DB_NAME, 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(OFFLINE_STORE)) {
+        db.createObjectStore(OFFLINE_STORE, { keyPath: 'seq', autoIncrement: true });
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error || new Error('IndexedDB open error'));
+  });
+}
+
+async function enqueueOfflineWorkoutOp({ op, id, payload }) {
+  if (!state.user?.id) return;
+  try {
+    const db = await openOfflineQueueDB();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(OFFLINE_STORE, 'readwrite');
+      tx.objectStore(OFFLINE_STORE).add({
+        user_id: state.user.id,
+        op,
+        id,
+        payload,
+        created_at: Date.now(),
+      });
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  } catch (err) {
+    console.error('Offline queue enqueue error:', err?.message || 'unknown');
+  }
+  await updateOfflineSyncPill();
+}
+
+async function getOfflineQueueAll() {
+  try {
+    const db = await openOfflineQueueDB();
+    const rows = await new Promise((resolve, reject) => {
+      const tx = db.transaction(OFFLINE_STORE, 'readonly');
+      const req = tx.objectStore(OFFLINE_STORE).getAll();
+      req.onsuccess = () => resolve(req.result || []);
+      req.onerror = () => reject(req.error);
+    });
+    db.close();
+    return rows.sort((a, b) => (a.seq || 0) - (b.seq || 0));
+  } catch {
+    return [];
+  }
+}
+
+async function deleteOfflineQueueItem(seq) {
+  try {
+    const db = await openOfflineQueueDB();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(OFFLINE_STORE, 'readwrite');
+      tx.objectStore(OFFLINE_STORE).delete(seq);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  } catch {}
+}
+
+async function clearOfflineQueue() {
+  try {
+    const db = await openOfflineQueueDB();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(OFFLINE_STORE, 'readwrite');
+      tx.objectStore(OFFLINE_STORE).clear();
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  } catch {}
+  await updateOfflineSyncPill();
+}
+
+async function updateOfflineSyncPill(isSyncing = false) {
+  const pill = document.getElementById('offlineSyncPill');
+  const txt = document.getElementById('offlineSyncText');
+  if (!pill || !txt) return;
+  const rows = await getOfflineQueueAll();
+  const myCount = state.user?.id
+    ? rows.filter((r) => r.user_id === state.user.id).length
+    : 0;
+  const offline = !navigator.onLine;
+  if (!offline && myCount === 0 && !isSyncing) {
+    pill.classList.add('hidden');
+    pill.classList.remove('syncing');
+    return;
+  }
+  pill.classList.remove('hidden');
+  if (isSyncing && myCount > 0) {
+    pill.classList.add('syncing');
+    txt.textContent = L('pwa_syncing').replace('{n}', String(myCount));
+  } else if (offline && myCount > 0) {
+    pill.classList.remove('syncing');
+    txt.textContent = L('pwa_offline_queued').replace('{n}', String(myCount));
+  } else if (offline) {
+    pill.classList.remove('syncing');
+    txt.textContent = L('pwa_offline');
+  } else {
+    pill.classList.add('syncing');
+    txt.textContent = L('pwa_syncing').replace('{n}', String(myCount));
+  }
+}
+
+async function flushOfflineQueue() {
+  if (_flushingOfflineQueue || !navigator.onLine || !sb || !state.user?.id) return;
+  _flushingOfflineQueue = true;
+  let synced = 0;
+  try {
+    const rows = await getOfflineQueueAll();
+    if (rows.length === 0) return;
+    await updateOfflineSyncPill(true);
+    for (const item of rows) {
+      // Strict account isolation: purge any queued op belonging to another user_id
+      if (item.user_id !== state.user.id) {
+        await deleteOfflineQueueItem(item.seq);
+        continue;
+      }
+      let res = { error: null };
+      try {
+        if (item.op === 'insert') {
+          res = await sb.from('workouts').upsert(item.payload, { onConflict: 'id' });
+        } else if (item.op === 'update') {
+          res = await sb.from('workouts').update(item.payload).eq('id', item.id);
+        } else if (item.op === 'delete') {
+          res = await sb.from('workouts').delete().eq('id', item.id);
+        }
+      } catch (err) {
+        if (isNetworkError(err)) break;
+        await deleteOfflineQueueItem(item.seq);
+        continue;
+      }
+      if (res.error) {
+        if (isNetworkError(res.error)) break;
+        // Non-network server/constraint error: drop invalid op to avoid blocking FIFO queue
+        await deleteOfflineQueueItem(item.seq);
+        continue;
+      }
+      await deleteOfflineQueueItem(item.seq);
+      synced++;
+    }
+    if (synced > 0) {
+      showToast(L('pwa_synced_queue').replace('{n}', String(synced)));
+    }
+  } finally {
+    _flushingOfflineQueue = false;
+    await updateOfflineSyncPill(false);
+  }
+}
+
+function requestPersistentStorageOnce() {
+  if (_storagePersistRequested) return;
+  _storagePersistRequested = true;
+  try {
+    if (navigator.storage && typeof navigator.storage.persist === 'function') {
+      navigator.storage.persist().catch(() => {});
+    }
+  } catch {}
+}
+
+function updateAppBadgeCount(count) {
+  try {
+    const n = Number(count) || 0;
+    if (n > 0 && typeof navigator.setAppBadge === 'function') {
+      navigator.setAppBadge(n).catch(() => {});
+    } else if (typeof navigator.clearAppBadge === 'function') {
+      navigator.clearAppBadge().catch(() => {});
+    }
+  } catch {}
+}
+
+function isStandalonePwa() {
+  return Boolean(
+    (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+    window.navigator.standalone === true
+  );
+}
+
+function isIosSafari() {
+  const ua = navigator.userAgent || '';
+  const isIos = /iphone|ipad|ipod/i.test(ua);
+  const isWebkit = /webkit/i.test(ua);
+  const isOtherIosBrowser = /crios|fxios|edgios|opios/i.test(ua);
+  return isIos && isWebkit && !isOtherIosBrowser;
+}
+
+function updateInstallUI() {
+  const standalone = isStandalonePwa();
+  const canInstall = !standalone && Boolean(_deferredInstallPrompt || isIosSafari());
+  document.getElementById('btnDrawerInstallApp')?.classList.toggle('hidden', !canInstall);
+  document.getElementById('btnSettingsInstallApp')?.classList.toggle('hidden', !canInstall);
+  if (standalone) {
+    document.getElementById('installPwaBanner')?.classList.add('hidden');
+  }
+}
+
+function maybeShowInstallBanner() {
+  if (isStandalonePwa()) return;
+  if (!_deferredInstallPrompt && !isIosSafari()) return;
+  try {
+    if (localStorage.getItem(INSTALL_DISMISSED_KEY)) return;
+  } catch {}
+  if (getRealWorkouts().length < 1) return;
+  const swBanner = document.getElementById('swUpdateBanner');
+  if (swBanner && !swBanner.classList.contains('hidden')) return;
+  document.getElementById('installPwaBanner')?.classList.remove('hidden');
+}
+
+async function triggerInstallFlow() {
+  if (isStandalonePwa()) return;
+  if (_deferredInstallPrompt) {
+    try {
+      _deferredInstallPrompt.prompt();
+      const choice = await _deferredInstallPrompt.userChoice;
+      _deferredInstallPrompt = null;
+      document.getElementById('installPwaBanner')?.classList.add('hidden');
+      updateInstallUI();
+      if (choice && choice.outcome === 'accepted') {
+        showToast(L('pwa_installed_ok'));
+      }
+    } catch {}
+  } else if (isIosSafari()) {
+    document.getElementById('installPwaBanner')?.classList.add('hidden');
+    openModal('iosInstallModal');
+  }
+}
+
+function showSwUpdateBanner(worker) {
+  _waitingSwWorker = worker;
+  document.getElementById('installPwaBanner')?.classList.add('hidden');
+  document.getElementById('swUpdateBanner')?.classList.remove('hidden');
+}
+
+function handleAppShortcut() {
+  if (_shortcutHandled || !state.user) return;
+  const hash = String(window.location.hash || '');
+  const m = /^#shortcut=(workout|combo|friends)$/.exec(hash);
+  if (!m) return;
+  _shortcutHandled = true;
+  try { window.history.replaceState({}, '', window.location.pathname); } catch {}
+  const action = m[1];
+  if (action === 'workout') {
+    switchTab('workouts');
+  } else if (action === 'friends') {
+    switchTab('friends');
+  } else if (action === 'combo') {
+    switchTab('workouts');
+    document.getElementById('btnOpenComboModal')?.click();
+  }
+}
+
+window.addEventListener('online', () => {
+  updateOfflineSyncPill();
+  flushOfflineQueue();
+});
+window.addEventListener('offline', () => {
+  updateOfflineSyncPill();
+});
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  _deferredInstallPrompt = e;
+  updateInstallUI();
+});
+window.addEventListener('appinstalled', () => {
+  _deferredInstallPrompt = null;
+  document.getElementById('installPwaBanner')?.classList.add('hidden');
+  updateInstallUI();
+  showToast(L('pwa_installed_ok'));
+});
 
 // ==================== NEW USER TUTORIAL (v42) ====================
 let tutIndex = 0;
@@ -7120,8 +7778,30 @@ async function init() {
     showAuthScreen();
   }
 
+  updateInstallUI();
+  updateOfflineSyncPill();
+
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').then((reg) => { state.swReg = reg; }).catch(() => {});
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (_swReloading) return;
+      _swReloading = true;
+      window.location.reload();
+    });
+    navigator.serviceWorker.register('./sw.js').then((reg) => {
+      state.swReg = reg;
+      if (reg.waiting && navigator.serviceWorker.controller) {
+        showSwUpdateBanner(reg.waiting);
+      }
+      reg.addEventListener('updatefound', () => {
+        const newWorker = reg.installing;
+        if (!newWorker) return;
+        newWorker.addEventListener('statechange', () => {
+          if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+            showSwUpdateBanner(newWorker);
+          }
+        });
+      });
+    }).catch(() => {});
   }
 }
 

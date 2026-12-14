@@ -1,27 +1,34 @@
-const CACHE_NAME = 'sw-tracker-v58';
+const CACHE_NAME = 'sw-tracker-v59';
 const ASSETS = [
   './',
   './index.html',
   './privacy.html',
   './terms.html',
   './legal.css?v=58',
-  './fonts/fonts.css?v=58',
-  './styles.css?v=58',
+  './fonts/fonts.css?v=59',
+  './styles.css?v=59',
   './vendor/supabase.min.js?v=2.120.0',
   './vendor/chart.umd.min.js?v=4.4.4',
-  './app.js?v=58',
+  './app.js?v=59',
   './i18n.js',
   './data/exercises.js',
-  './manifest.json?v=13',
+  './manifest.json?v=14',
   './icons/icon-192.png?v=13',
   './icons/icon-512.png?v=13',
+  './icons/icon-512-maskable.png?v=14',
   './icons/apple-touch-icon.png?v=13',
 ];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS))
   );
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener('activate', (event) => {
@@ -47,7 +54,7 @@ self.addEventListener('fetch', (event) => {
   // Never cache authenticated requests or URLs carrying friend-invite UUID parameters
   if (req.headers.has('authorization') || url.searchParams.has('add_friend')) return;
 
-  // Network-first so iOS PWA always gets matching HTML+CSS+JS when online
+  // Network-first so iOS/Android PWA always gets matching HTML+CSS+JS when online
   event.respondWith(
     fetch(req)
       .then((res) => {

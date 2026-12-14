@@ -6,18 +6,18 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://pzzbljlrqkfgnldgqraz.supabase.co; connect-src 'self' https://pzzbljlrqkfgnldgqraz.supabase.co wss://pzzbljlrqkfgnldgqraz.supabase.co; manifest-src 'self'; worker-src 'self'; media-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self';" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="robots" content="noindex, nofollow" />
-  <meta name="theme-color" content="#060606" />
+  <meta name="theme-color" content="#070709" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="SW Tracker" />
 
   <title>Calisthenics Tracker</title>
-  <link rel="manifest" href="./manifest.json?v=13" />
+  <link rel="manifest" href="./manifest.json?v=14" />
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png?v=13" />
   <link rel="icon" type="image/png" href="./icons/icon-192.png?v=13" />
 
-  <link rel="stylesheet" href="./fonts/fonts.css?v=58" />
-  <link rel="stylesheet" href="./styles.css?v=58" />
+  <link rel="stylesheet" href="./fonts/fonts.css?v=59" />
+  <link rel="stylesheet" href="./styles.css?v=59" />
   <script defer src="./vendor/supabase.min.js?v=2.120.0"></script>
   <script defer src="./vendor/chart.umd.min.js?v=4.4.4"></script>
 </head>
@@ -121,6 +121,12 @@
         </button>
       </div>
     </header>
+
+    <!-- Offline / Pending Sync Status Pill -->
+    <div id="offlineSyncPill" class="offline-sync-pill hidden" role="status" aria-live="polite" aria-atomic="true">
+      <span class="offline-sync-dot" aria-hidden="true"></span>
+      <span id="offlineSyncText">Offline</span>
+    </div>
 
     <!-- Coach Mode Bar (ONLY visible to Coach) -->
     <div id="coachBar" class="coach-bar hidden">
@@ -1081,6 +1087,9 @@
         <hr class="divider" />
         <span class="section-label" data-i18n="danger_zone_title">PRIVACY &amp; GESTIONE ACCOUNT (GDPR)</span>
         <div class="settings-links">
+          <button type="button" id="btnSettingsInstallApp" class="btn-ghost-lg full-w hidden" data-i18n="pwa_install_btn">
+            Installa App
+          </button>
           <button type="button" id="btnForceUpdate" class="btn-ghost-lg full-w" data-i18n="settings_force_update">
             Forza aggiornamento app (svuota cache)
           </button>
@@ -1916,6 +1925,11 @@
           <span data-i18n="drawer_tutorial">Guida &amp; Tutorial App</span>
         </button>
 
+        <button type="button" id="btnDrawerInstallApp" class="drawer-item hidden">
+          <svg class="ico" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+          <span data-i18n="pwa_install_btn">Installa App</span>
+        </button>
+
         <hr class="divider" />
         <nav class="legal-links drawer-legal" aria-label="Documenti legali">
           <a href="./privacy.html" target="_blank" rel="noopener noreferrer" data-i18n="legal_privacy">Informativa Privacy</a>
@@ -1982,9 +1996,52 @@
     </div>
   </div>
 
+  <!-- iOS Safari 2-Step Install Modal -->
+  <div id="iosInstallModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="iosInstallTitle">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h3 id="iosInstallTitle" data-i18n="pwa_ios_title">Installa su iPhone / iPad</h3>
+        <button type="button" class="icon-btn" data-close-modal="iosInstallModal" aria-label="Chiudi" data-i18n-aria="a11y_close">✕</button>
+      </div>
+      <p class="muted-text" data-i18n="pwa_ios_sub">Aggiungi SW Tracker alla schermata Home per usarlo a schermo intero come una vera app.</p>
+      <div class="ios-install-steps">
+        <div class="ios-step-card">
+          <span class="ios-step-num" aria-hidden="true">1</span>
+          <span data-i18n="pwa_ios_step1">Tocca il pulsante Condividi (quadrato con freccia verso l'alto) nella barra di Safari.</span>
+        </div>
+        <div class="ios-step-card">
+          <span class="ios-step-num" aria-hidden="true">2</span>
+          <span data-i18n="pwa_ios_step2">Scorri e tocca «Aggiungi alla schermata Home», poi conferma con «Aggiungi».</span>
+        </div>
+      </div>
+      <button type="button" class="btn-primary btn-lg full-w" data-close-modal="iosInstallModal" data-i18n="pwa_ios_done">Ho capito</button>
+    </div>
+  </div>
+
+  <!-- SW Update Banner -->
+  <div id="swUpdateBanner" class="sw-update-banner hidden" role="status" aria-live="polite">
+    <div class="pwa-banner-text" data-i18n="pwa_update_msg">Nuova versione disponibile</div>
+    <div class="pwa-banner-actions">
+      <button type="button" id="btnSwUpdateNow" class="btn-primary-sm" data-i18n="pwa_update_btn">Aggiorna</button>
+      <button type="button" id="btnSwUpdateDismiss" class="icon-btn" aria-label="Chiudi" data-i18n-aria="a11y_close">✕</button>
+    </div>
+  </div>
+
+  <!-- Dismissible Context-Aware PWA Install Banner -->
+  <div id="installPwaBanner" class="install-banner hidden" role="region" aria-label="Installa App" data-i18n-aria="pwa_install_btn">
+    <div class="pwa-banner-text">
+      <span data-i18n="pwa_install_title">Installa SW Tracker</span>
+      <span class="pwa-banner-sub" data-i18n="pwa_install_sub">Accesso rapido offline e schermo intero</span>
+    </div>
+    <div class="pwa-banner-actions">
+      <button type="button" id="btnBannerInstall" class="btn-primary-sm" data-i18n="pwa_install_cta">Installa</button>
+      <button type="button" id="btnBannerInstallDismiss" class="icon-btn" aria-label="Chiudi" data-i18n-aria="a11y_close">✕</button>
+    </div>
+  </div>
+
   <!-- Toast Notification (always mounted for reliable screen reader announcements) -->
   <div id="toast" class="toast toast-hidden" role="status" aria-live="polite" aria-atomic="true"></div>
 
-  <script type="module" src="./app.js?v=58"></script>
+  <script type="module" src="./app.js?v=59"></script>
 </body>
 </html>

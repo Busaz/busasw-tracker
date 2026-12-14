@@ -75,6 +75,7 @@ html {
   padding: 0;
   width: 100%;
   background: var(--bg);
+  overscroll-behavior-y: contain;
 }
 
 body {
@@ -90,12 +91,54 @@ body {
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  overscroll-behavior-y: none;
+  overscroll-behavior-y: contain;
 }
 
 button, input, select, textarea {
   font-family: inherit;
   margin: 0;
+}
+
+/* Native touch physics: eliminate 300ms double-tap zoom delay on controls while keeping page pinch-zoom intact */
+button,
+[role="button"],
+.nav-btn,
+.seg-btn,
+.icon-btn,
+.drawer-item,
+.combo-step-btn,
+.pin-btn,
+.ac-item,
+.ex-item,
+.chip-btn {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Prevent accidental text selection / iOS callout on UI chrome, buttons & timers */
+button,
+.top-bar,
+.bottom-nav,
+.stopwatch-box,
+.fs-timer,
+.rest-banner,
+.modal-head,
+.side-drawer {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Keep text selectable in inputs, textareas, notes, and chat messages */
+input,
+textarea,
+select,
+.chat-bubble,
+.chat-messages,
+.locked-notes {
+  user-select: text;
+  -webkit-user-select: text;
+  -webkit-touch-callout: default;
 }
 
 :focus-visible {
@@ -234,6 +277,7 @@ h1, h2, h3, .brand-title, .exercise-title, .cal-month-title, .fs-title {
   flex-direction: column;
   background: var(--bg);
   position: relative;
+  overscroll-behavior-y: contain;
 }
 
 @media (min-width: 820px) {
@@ -1797,7 +1841,7 @@ input[type="range"].range-input::-moz-range-thumb {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 24px var(--edge);
+  padding: calc(24px + var(--safe-top)) var(--edge) calc(24px + var(--safe-bottom));
   background:
     radial-gradient(ellipse 75% 42% at 50% 18%, rgba(217, 30, 42, 0.16) 0%, rgba(217, 30, 42, 0.03) 50%, transparent 75%),
     var(--bg);
@@ -2149,4 +2193,132 @@ input[type="range"].range-input::-moz-range-thumb {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none !important;
+  }
+}
+
+/* ==================== NATIVE PWA ENHANCEMENTS (v59) ==================== */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 160ms;
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+
+.modal-sheet,
+.side-drawer {
+  will-change: transform;
+  transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.modal-sheet.is-dragging,
+.side-drawer.is-dragging {
+  transition: none !important;
+}
+
+.offline-sync-pill {
+  position: sticky;
+  top: calc(58px + var(--safe-top));
+  z-index: 28;
+  margin: 0 var(--edge) 8px;
+  padding: 7px 12px;
+  border-radius: var(--radius-pill);
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.42);
+  color: #FDE68A;
+  font-size: 12px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+.offline-sync-pill.syncing {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(16, 185, 129, 0.42);
+  color: #A7F3D0;
+}
+.offline-sync-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.sw-update-banner,
+.install-banner {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(calc(100% - 24px), 468px);
+  z-index: 75;
+  background: var(--surface-2);
+  border: 1px solid var(--accent-border);
+  border-radius: 18px;
+  padding: 11px 14px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.sw-update-banner {
+  bottom: calc(82px + var(--safe-bottom));
+}
+.install-banner {
+  bottom: calc(82px + var(--safe-bottom));
+}
+.pwa-banner-text {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.35;
+  min-width: 0;
+}
+.pwa-banner-sub {
+  display: block;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-2);
+  margin-top: 2px;
+}
+.pwa-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.ios-install-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ios-step-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--hairline-strong);
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+.ios-step-num {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--accent-dim);
+  border: 1px solid var(--accent-border);
+  color: var(--accent-soft);
+  font-weight: 800;
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
