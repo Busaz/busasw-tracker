@@ -2057,6 +2057,9 @@ async function commitCurrentSet() {
   };
 
   maybeShowInstallBanner();
+  if (!isViewingOther()) {
+    resolveActiveBreakOnDate(entry.date).catch(() => {});
+  }
 
   if (!navigator.onLine) {
     await enqueueOfflineWorkoutOp({ op: 'insert', id: entry.id, payload: rowPayload });
@@ -2188,6 +2191,17 @@ function renderLockState() {
 
   if (locked) {
     document.getElementById('lockedDateBadge').textContent = state.activeDate;
+    const lockedIntBox = document.getElementById('lockedIntensityBox');
+    if (lockedIntBox) {
+      const info = computeSessionIntensity(todaySets);
+      if (info) {
+        lockedIntBox.className = `intensity-meter-box zone-${info.zone}`;
+        lockedIntBox.innerHTML = renderIntensityHtml(info);
+        lockedIntBox.classList.remove('hidden');
+      } else {
+        lockedIntBox.classList.add('hidden');
+      }
+    }
     const notesBox = document.getElementById('lockedNotesBox');
     if (summary.notes) {
       notesBox.textContent = `Note generali: ${summary.notes}`;
@@ -2205,9 +2219,14 @@ function openConfirmFinishModal() {
   const exCount = new Set(todaySets.map((s) => s.exercise)).size;
   const generalNotes = document.getElementById('sessionGeneralNotes').value.trim();
   const en = currentLang() === 'en';
+  const intInfo = computeSessionIntensity(todaySets);
+  const intRow = intInfo
+    ? `<div><strong>${en ? 'Intensity' : 'Intensità'}:</strong> <span class="mono">${intInfo.pct}%</span> (${escapeHtml(intInfo.label)} · RPE ${intInfo.avgRpe.toFixed(1)})</div>`
+    : '';
   document.getElementById('confirmFinishSummary').innerHTML = `
     <div><strong>${en ? 'Date' : 'Data'}:</strong> <span class="mono">${escapeHtml(state.activeDate)}</span> (${escapeHtml(state.sessionType)})</div>
     <div><strong>Volume:</strong> ${todaySets.length} ${en ? 'sets across' : 'serie su'} ${exCount} ${en ? 'exercises' : 'esercizi'}</div>
+    ${intRow}
     <div><strong>${en ? 'General notes' : 'Note generali'}:</strong> ${generalNotes ? escapeHtml(generalNotes) : `<span class="muted-text">${en ? 'No notes' : 'Nessuna nota'}</span>`}</div>
   `;
   openModal('confirmFinishModal');
@@ -2325,6 +2344,8 @@ function renderTodayLog() {
   document.getElementById('todaySetsCount').textContent = String(todaySets.length);
   const storyBtnW = document.getElementById('btnStoryFromWorkout');
   if (storyBtnW) storyBtnW.classList.toggle('hidden', todaySets.length === 0);
+  renderLiveIntensityMeter(todaySets);
+  renderSmartCoachHints();
   renderLockState();
 
   if (todaySets.length === 0) {
@@ -2431,13 +2452,235 @@ function formatDateIt(iso) {
   return `${days[new Date(y, m - 1, d).getDay()]} ${d} ${months[m - 1]}`;
 }
 
+function isBreakRow(p) {
+  return Boolean(p && (p.sessionType === 'BREAK' || p.exercise === '__BREAK__'));
+}
+
+function getBreakRows(plansArr = state.plans) {
+  return (plansArr || [])
+    .filter(isBreakRow)
+    .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+}
+
+function getActiveBreak(plansArr = state.plans) {
+  const today = todayISO();
+  const rows = getBreakRows(plansArr);
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const b = rows[i];
+    if (!b.date) continue;
+    if (!b.targetValue || b.targetValue > today) return b;
+  }
+  return null;
+}
+
+function isDateInBreak(dateStr, plansArr = state.plans) {
+  if (!dateStr) return false;
+  const today = todayISO();
+  for (const b of getBreakRows(plansArr)) {
+    if (!b.date) continue;
+    const end = b.targetValue || '';
+    if (!end) {
+      if (dateStr >= b.date && dateStr <= today) return true;
+    } else if (dateStr >= b.date && dateStr < end) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function diffDaysISO(startIso, endIso) {
+  if (!startIso || !endIso) return 0;
+  const [y1, m1, d1] = startIso.split('-').map(Number);
+  const [y2, m2, d2] = endIso.split('-').map(Number);
+  const t1 = new Date(y1, m1 - 1, d1, 12, 0, 0).getTime();
+  const t2 = new Date(y2, m2 - 1, d2, 12, 0, 0).getTime();
+  return Math.round((t2 - t1) / 86400000);
+}
+
+function computeSessionIntensity(sets) {
+  const rated = (sets || [])
+    .map((s) => Number(s.rpe))
+    .filter((v) => Number.isFinite(v) && v >= 1 && v <= 10);
+  if (rated.length === 0) return null;
+  const avgRpe = rated.reduce((a, b) => a + b, 0) / rated.length;
+  const pct = Math.min(100, Math.max(0, Math.round(avgRpe * 10)));
+  let zone = 'easy';
+  if (pct >= 85) zone = 'peak';
+  else if (pct >= 75) zone = 'hard';
+  else if (pct >= 60) zone = 'moderate';
+  return {
+    pct,
+    avgRpe,
+    zone,
+    label: L(`intensity_${zone}`),
+    ratedCount: rated.length,
+  };
+}
+
+function renderIntensityHtml(info) {
+  const en = currentLang() === 'en';
+  const sub = en
+    ? `Avg RPE ${info.avgRpe.toFixed(1)}/10 · ${info.ratedCount} rated ${info.ratedCount === 1 ? 'set' : 'sets'}`
+    : `RPE medio ${info.avgRpe.toFixed(1)}/10 · ${info.ratedCount} ${info.ratedCount === 1 ? 'serie' : 'serie'} valutate`;
+  return `
+    <div class="intensity-meter-top">
+      <span class="intensity-meter-label">${escapeHtml(L('intensity_label'))}</span>
+      <span class="intensity-meter-val">
+        <span class="mono">${info.pct}%</span>
+        <span class="intensity-zone-pill">${escapeHtml(info.label)}</span>
+      </span>
+    </div>
+    <div class="intensity-bar-track" aria-hidden="true">
+      <div class="intensity-bar-fill" style="width:${info.pct}%"></div>
+    </div>
+    <div class="muted-text mono">${escapeHtml(sub)}</div>
+  `;
+}
+
+function renderLiveIntensityMeter(todaySets) {
+  const card = document.getElementById('liveIntensityCard');
+  if (!card) return;
+  const info = computeSessionIntensity(todaySets);
+  if (!info || isWorkoutLocked(state.activeDate)) {
+    card.classList.add('hidden');
+    return;
+  }
+  card.className = `intensity-meter-box zone-${info.zone}`;
+  document.getElementById('liveIntensityPct').textContent = `${info.pct}%`;
+  document.getElementById('liveIntensityZone').textContent = info.label;
+  document.getElementById('liveIntensityFill').style.width = `${info.pct}%`;
+  const en = currentLang() === 'en';
+  document.getElementById('liveIntensitySub').textContent = en
+    ? `Avg RPE ${info.avgRpe.toFixed(1)}/10 · ${info.ratedCount} rated ${info.ratedCount === 1 ? 'set' : 'sets'}`
+    : `RPE medio ${info.avgRpe.toFixed(1)}/10 · ${info.ratedCount} serie valutate`;
+}
+
+function renderSmartCoachHints() {
+  const banner = document.getElementById('smartCoachHintBanner');
+  const textEl = document.getElementById('smartCoachHintText');
+  if (!banner || !textEl) return;
+  if (isViewingOther() || !state.user) {
+    banner.classList.add('hidden');
+    return;
+  }
+
+  const today = todayISO();
+  const realSets = getRealWorkouts();
+  let hintId = '';
+  let hintText = '';
+  let isRecovery = false;
+
+  // 1. Post-Break Ramp-Up hint (returned from a 5+ day break, < 2 sessions logged since return)
+  const endedBreaks = getBreakRows().filter((b) => b.date && b.targetValue && b.targetValue <= today);
+  if (endedBreaks.length > 0) {
+    const lastBrk = endedBreaks[endedBreaks.length - 1];
+    const breakDays = diffDaysISO(lastBrk.date, lastBrk.targetValue);
+    const daysSinceReturn = diffDaysISO(lastBrk.targetValue, today);
+    const postBreakDates = new Set(realSets.filter((w) => w.date >= lastBrk.targetValue).map((w) => w.date));
+    if (breakDays >= 5 && daysSinceReturn >= 0 && daysSinceReturn <= 7 && postBreakDates.size < 2) {
+      hintId = `ramp_${lastBrk.date}_${lastBrk.targetValue}`;
+      hintText = L('hint_ramp_up');
+      isRecovery = false;
+    }
+  }
+
+  // 2. Peak Intensity Recovery hint (last 3 consecutive rated sessions all >= 85%)
+  if (!hintId) {
+    const byDate = new Map();
+    for (const w of realSets) {
+      if (!w.date) continue;
+      if (!byDate.has(w.date)) byDate.set(w.date, []);
+      byDate.get(w.date).push(w);
+    }
+    const recentDates = [...byDate.keys()].sort().reverse();
+    const ratedSessions = [];
+    for (const d of recentDates) {
+      const info = computeSessionIntensity(byDate.get(d));
+      if (info) ratedSessions.push({ date: d, pct: info.pct });
+      if (ratedSessions.length >= 3) break;
+    }
+    if (ratedSessions.length === 3 && ratedSessions.every((s) => s.pct >= 85)) {
+      hintId = `peak3_${ratedSessions[0].date}`;
+      hintText = L('hint_peak_recovery');
+      isRecovery = true;
+    }
+  }
+
+  let dismissed = '';
+  try { dismissed = sessionStorage.getItem('busasw_hint_dismissed') || ''; } catch {}
+  if (!hintId || dismissed === hintId) {
+    banner.classList.add('hidden');
+    return;
+  }
+  banner.dataset.hintId = hintId;
+  banner.classList.toggle('is-recovery', isRecovery);
+  textEl.textContent = hintText;
+  banner.classList.remove('hidden');
+}
+
+async function startStreakBreak() {
+  if (isViewingOther() || !state.user) return;
+  if (getActiveBreak()) return;
+  const startDate = todayISO();
+  const breakEntry = {
+    id: `break_${state.user.id}_${startDate}`,
+    userId: state.user.id,
+    date: startDate,
+    sessionName: 'Break',
+    sessionType: 'BREAK',
+    order: 0,
+    exercise: '__BREAK__',
+    targetSets: 0,
+    metricType: 'sec',
+    targetValue: '',
+    load: '',
+    restSec: 0,
+    notes: '',
+    completed: false,
+    assignedByCoach: false,
+  };
+  state.plans = state.plans.filter((p) => p.id !== breakEntry.id);
+  state.plans.push(breakEntry);
+  const { error } = await upsertPlanDB(breakEntry);
+  if (checkSbError(error)) {
+    state.plans = state.plans.filter((p) => p.id !== breakEntry.id);
+    return;
+  }
+  renderCalendar();
+  renderTodayPlanRunner();
+  renderSmartCoachHints();
+  showToast(L('break_started_toast'));
+}
+
+async function resolveActiveBreakOnDate(returnDate) {
+  if (!returnDate || isViewingOther() || !state.user) return;
+  const breaks = getBreakRows();
+  let changed = false;
+  for (const b of breaks) {
+    if (!b.date || returnDate < b.date) continue;
+    const isOpen = !b.targetValue;
+    const isEarlierReturn = Boolean(b.targetValue && returnDate < b.targetValue);
+    if (isOpen || isEarlierReturn) {
+      b.targetValue = returnDate;
+      b.completed = true;
+      await upsertPlanDB(b);
+      changed = true;
+    }
+  }
+  if (changed) {
+    renderCalendar();
+    renderSmartCoachHints();
+    showToast(L('break_ended_toast'));
+  }
+}
+
 function isRestDay(dateStr) {
   return state.plans.some((p) => p.date === dateStr && (p.sessionType === 'REST' || p.exercise === '__REST__'));
 }
 
 function getPlanForDate(dateStr) {
   return state.plans
-    .filter((p) => p.date === dateStr && p.sessionType !== 'REST' && p.exercise !== '__REST__')
+    .filter((p) => p.date === dateStr && p.sessionType !== 'REST' && p.exercise !== '__REST__' && !isBreakRow(p))
     .sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0));
 }
 
@@ -2445,6 +2688,7 @@ function getDayState(dateStr) {
   if (getRealWorkouts().some((w) => w.date === dateStr)) return 'done';
   if (isRestDay(dateStr)) return 'rest';
   if (getPlanForDate(dateStr).length > 0) return 'plan';
+  if (isDateInBreak(dateStr)) return 'break';
   return 'empty';
 }
 
@@ -2462,19 +2706,26 @@ function computeStreakStats(workoutsArr = state.workouts, plansArr = state.plans
     }
   }
 
+  const isFrozenNow = Boolean(getActiveBreak(plansArr)) && !workoutSet.has(today);
   const toISO = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   let current = 0;
   let consecRest = 0;
   let hasRealWorkout = false;
   const cursor = new Date();
   cursor.setHours(12, 0, 0, 0);
-  if (!workoutSet.has(toISO(cursor)) && !restSet.has(toISO(cursor))) cursor.setDate(cursor.getDate() - 1);
-  while (true) {
+  if (!workoutSet.has(toISO(cursor)) && !restSet.has(toISO(cursor)) && !isDateInBreak(toISO(cursor), plansArr)) {
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  let guard = 0;
+  while (guard < 2000) {
+    guard++;
     const iso = toISO(cursor);
     if (workoutSet.has(iso)) {
       current++;
       consecRest = 0;
       hasRealWorkout = true;
+    } else if (isDateInBreak(iso, plansArr)) {
+      // Break day freezes/pauses streak: neither adds to count nor breaks it
     } else if (restSet.has(iso) && consecRest < MAX_CONSEC_REST) {
       current++;
       consecRest++;
@@ -2486,12 +2737,28 @@ function computeStreakStats(workoutsArr = state.workouts, plansArr = state.plans
   if (!hasRealWorkout) current = 0;
 
   const sorted = [...new Set([...workoutSet, ...restSet])].sort();
-  let best = 0, run = 0, prevTime = null, runRest = 0, runHasWorkout = false;
+  let best = 0, run = 0, prevIso = null, runRest = 0, runHasWorkout = false;
   for (const iso of sorted) {
-    const [y, m, d] = iso.split('-').map(Number);
-    const t = new Date(y, m - 1, d, 12, 0, 0).getTime();
-    const isConsec = prevTime !== null && Math.round((t - prevTime) / 86400000) === 1;
-    if (!isConsec) {
+    let bridged = false;
+    if (prevIso !== null) {
+      const gap = diffDaysISO(prevIso, iso);
+      if (gap === 1) {
+        bridged = true;
+      } else if (gap > 1 && gap <= 365) {
+        // Check if every intervening day was covered by a Break freeze
+        bridged = true;
+        const [y, m, d] = prevIso.split('-').map(Number);
+        const step = new Date(y, m - 1, d, 12, 0, 0);
+        for (let k = 1; k < gap; k++) {
+          step.setDate(step.getDate() + 1);
+          if (!isDateInBreak(toISO(step), plansArr)) {
+            bridged = false;
+            break;
+          }
+        }
+      }
+    }
+    if (!bridged) {
       run = 0;
       runRest = 0;
       runHasWorkout = false;
@@ -2509,13 +2776,13 @@ function computeStreakStats(workoutsArr = state.workouts, plansArr = state.plans
       runHasWorkout = false;
     }
     if (runHasWorkout && run > best) best = run;
-    prevTime = t;
+    prevIso = iso;
   }
 
   const prefix = `${state.calYear}-${String(state.calMonth + 1).padStart(2, '0')}-`;
   const monthWorkouts = new Set(workoutsArr.filter((w) => !isSummaryRow(w) && w.date && w.date.startsWith(prefix)).map((w) => w.date)).size;
   const monthRest = new Set(plansArr.filter((p) => p.date && p.date.startsWith(prefix) && (p.sessionType === 'REST' || p.exercise === '__REST__')).map((p) => p.date)).size;
-  return { current, best, monthWorkouts, monthRest };
+  return { current, best, monthWorkouts, monthRest, isFrozenNow };
 }
 
 function formatPlanTargetVal(metricType, targetValue, short = false) {
@@ -2602,8 +2869,20 @@ function renderCalendar() {
   const stats = computeStreakStats();
   const unit = currentLang() === 'en' ? 'd' : 'g';
   const hdrStreak = document.getElementById('headerStreakVal');
-  if (hdrStreak) hdrStreak.textContent = `${stats.current}${unit}`;
+  const hdrPill = document.getElementById('headerStreakPill');
+  if (hdrStreak) hdrStreak.textContent = `${stats.isFrozenNow ? '❄ ' : ''}${stats.current}${unit}`;
+  if (hdrPill) hdrPill.classList.toggle('is-frozen', Boolean(stats.isFrozenNow));
   document.getElementById('streakCount').textContent = String(stats.current);
+  document.getElementById('streakFrozenBadge')?.classList.toggle('hidden', !stats.isFrozenNow);
+
+  const activeBreak = getActiveBreak();
+  const breakRow = document.getElementById('streakBreakRow');
+  const btnBreak = document.getElementById('btnStartBreak');
+  const breakNotice = document.getElementById('breakActiveNotice');
+  if (breakRow) breakRow.classList.toggle('hidden', isViewingOther() && !activeBreak);
+  if (btnBreak) btnBreak.classList.toggle('hidden', Boolean(activeBreak) || isViewingOther());
+  if (breakNotice) breakNotice.classList.toggle('hidden', !activeBreak);
+
   document.getElementById('monthWorkoutsCount').textContent = String(stats.monthWorkouts);
   document.getElementById('monthRestCount').textContent = String(stats.monthRest);
   document.getElementById('bestStreakCount').textContent = `${stats.best}${unit}`;
@@ -2626,9 +2905,9 @@ function renderCalendar() {
     const iso = `${state.calYear}-${String(state.calMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
     const st = getDayState(iso);
     const hasFb = Boolean(getFeedbackForDate(iso));
-    let tag = st === 'done' ? '✓' : st === 'rest' ? 'REST' : st === 'plan' ? (getPlanForDate(iso)[0]?.sessionType || '•') : '';
+    let tag = st === 'done' ? '✓' : st === 'rest' ? 'REST' : st === 'break' ? '❄' : st === 'plan' ? (getPlanForDate(iso)[0]?.sessionType || '•') : '';
     if (hasFb) tag += ' ·';
-    const stateLbl = st === 'done' ? (currentLang() === 'en' ? 'completed' : 'completato') : st === 'rest' ? 'Rest Day' : st === 'plan' ? (currentLang() === 'en' ? 'planned' : 'pianificato') : (currentLang() === 'en' ? 'free' : 'libero');
+    const stateLbl = st === 'done' ? (currentLang() === 'en' ? 'completed' : 'completato') : st === 'rest' ? 'Rest Day' : st === 'break' ? (currentLang() === 'en' ? 'streak break' : 'pausa streak') : st === 'plan' ? (currentLang() === 'en' ? 'planned' : 'pianificato') : (currentLang() === 'en' ? 'free' : 'libero');
     html += `<button type="button" class="cal-cell state-${st} ${iso === today ? 'today' : ''}" data-cal-date="${iso}" aria-label="${escapeHtml(formatDateIt(iso))} — ${escapeHtml(stateLbl)}">
       <span class="cal-day-num mono" aria-hidden="true">${day}</span>
       <span class="cal-day-tag" aria-hidden="true">${escapeHtml(tag)}</span>
@@ -2699,8 +2978,19 @@ function renderDayDetailModal() {
   }
 
   const logBlock = document.getElementById('dayLoggedBlock');
+  const dayIntBox = document.getElementById('dayIntensityBox');
   if (logged.length > 0 || summary) {
     logBlock.classList.remove('hidden');
+    if (dayIntBox) {
+      const info = computeSessionIntensity(logged);
+      if (info) {
+        dayIntBox.className = `intensity-meter-box zone-${info.zone}`;
+        dayIntBox.innerHTML = renderIntensityHtml(info);
+        dayIntBox.classList.remove('hidden');
+      } else {
+        dayIntBox.classList.add('hidden');
+      }
+    }
     const viewed = getViewedProfile() || state.profile;
     const rawPLabels = (viewed && viewed.pain_labels) || ['Dolore 1', 'Dolore 2'];
     const pLabels = rawPLabels.map((lbl) => {
@@ -2777,6 +3067,9 @@ async function upsertPlanDB(p) {
     },
     { onConflict: 'id' }
   );
+  if (!error && !isBreakRow(p) && p.sessionType !== 'REST' && p.exercise !== '__REST__' && !isViewingOther()) {
+    resolveActiveBreakOnDate(p.date).catch(() => {});
+  }
   return { error };
 }
 
@@ -2786,7 +3079,7 @@ async function setRestDay(dateStr, enable) {
   if (enable) {
     const existing = getPlanForDate(dateStr);
     for (const it of existing) await sb.from('plans').delete().eq('id', it.id);
-    state.plans = state.plans.filter((p) => p.date !== dateStr);
+    state.plans = state.plans.filter((p) => p.date !== dateStr || isBreakRow(p));
     const restEntry = {
       id: restId,
       userId: targetUserId,
@@ -2868,7 +3161,8 @@ async function saveDaySessionMeta() {
     .update({ session_name: newName, session_type: newType })
     .eq('user_id', targetUserId)
     .eq('date', state.planDate)
-    .neq('session_type', 'REST');
+    .neq('session_type', 'REST')
+    .neq('session_type', 'BREAK');
 }
 
 function renderPlannerTab() {
@@ -2877,7 +3171,7 @@ function renderPlannerTab() {
   const en = currentLang() === 'en';
   const byDate = new Map();
   for (const p of state.plans) {
-    if (p.sessionType === 'REST' || p.exercise === '__REST__') continue;
+    if (p.sessionType === 'REST' || p.exercise === '__REST__' || isBreakRow(p)) continue;
     if (!byDate.has(p.date)) byDate.set(p.date, []);
     byDate.get(p.date).push(p);
   }
@@ -4644,7 +4938,7 @@ function getShareableWorkouts() {
   // 2. Planned workouts grouped by date
   const byPlanDate = new Map();
   for (const p of state.plans) {
-    if (p.sessionType === 'REST' || p.exercise === '__REST__') continue;
+    if (p.sessionType === 'REST' || p.exercise === '__REST__' || isBreakRow(p)) continue;
     if (!byPlanDate.has(p.date)) byPlanDate.set(p.date, []);
     byPlanDate.get(p.date).push(p);
   }
@@ -4934,7 +5228,58 @@ function renderDashboard() {
   if (typeof window.Chart === 'undefined') return;
   renderIsoChart();
   renderWeightedChart();
+  renderIntensityTrendChart();
   if (isCoach() && !isViewingOther()) renderSocialChart();
+}
+
+function renderIntensityTrendChart() {
+  const ctx = document.getElementById('intensityTrendChart');
+  if (!ctx) return;
+  const byDate = new Map();
+  for (const w of getRealWorkouts()) {
+    if (!w.date) continue;
+    if (!byDate.has(w.date)) byDate.set(w.date, []);
+    byDate.get(w.date).push(w);
+  }
+  const points = [];
+  for (const d of [...byDate.keys()].sort()) {
+    const info = computeSessionIntensity(byDate.get(d));
+    if (info) points.push({ date: d, pct: info.pct });
+  }
+  const recent = points.slice(-20);
+  const labels = recent.length ? recent.map((p) => p.date.slice(5)) : ['—'];
+  const data = recent.length ? recent.map((p) => p.pct) : [0];
+  const pointColors = recent.length
+    ? recent.map((p) => (p.pct >= 85 ? '#D91E2A' : p.pct >= 75 ? '#F59E0B' : p.pct >= 60 ? '#38BDF8' : '#10B981'))
+    : ['#71717A'];
+
+  if (state.charts.intensity) state.charts.intensity.destroy();
+  state.charts.intensity = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        {
+          label: currentLang() === 'en' ? 'Intensity (%)' : 'Intensità (%)',
+          data,
+          borderColor: '#38BDF8',
+          backgroundColor: 'rgba(56, 189, 248, 0.14)',
+          fill: true,
+          tension: 0.3,
+          pointRadius: 4,
+          pointBackgroundColor: pointColors,
+          pointBorderColor: pointColors,
+        },
+      ],
+    },
+    options: {
+      ...CHART_COMMON,
+      scales: {
+        ...CHART_COMMON.scales,
+        y: { ...CHART_COMMON.scales.y, min: 0, max: 100 },
+      },
+    },
+  });
 }
 
 const CHART_COMMON = {
@@ -6572,6 +6917,16 @@ function initEvents() {
   });
 
   // Calendar & Planner
+  document.getElementById('btnStartBreak')?.addEventListener('click', (e) =>
+    withBusy('startBreak', e.currentTarget, () => startStreakBreak()),
+  );
+  document.getElementById('btnDismissCoachHint')?.addEventListener('click', () => {
+    const banner = document.getElementById('smartCoachHintBanner');
+    if (banner) {
+      try { if (banner.dataset.hintId) sessionStorage.setItem('busasw_hint_dismissed', banner.dataset.hintId); } catch {}
+      banner.classList.add('hidden');
+    }
+  });
   document.getElementById('btnCalPrev').addEventListener('click', () => {
     state.calMonth--;
     if (state.calMonth < 0) { state.calMonth = 11; state.calYear--; }

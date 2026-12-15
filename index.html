@@ -17,7 +17,7 @@
   <link rel="icon" type="image/png" href="./icons/icon-192.png?v=13" />
 
   <link rel="stylesheet" href="./fonts/fonts.css?v=59" />
-  <link rel="stylesheet" href="./styles.css?v=63" />
+  <link rel="stylesheet" href="./styles.css?v=64" />
   <script defer src="./vendor/supabase.min.js?v=2.120.0"></script>
   <script defer src="./vendor/chart.umd.min.js?v=4.4.4"></script>
 </head>
@@ -186,6 +186,12 @@
           </div>
         </div>
 
+        <!-- Smart Ramp-Up / Recovery Coaching Hint -->
+        <div id="smartCoachHintBanner" class="coach-hint-banner hidden" role="status" aria-live="polite">
+          <div id="smartCoachHintText"></div>
+          <button type="button" id="btnDismissCoachHint" class="icon-btn" aria-label="Chiudi" data-i18n-aria="a11y_close"><span aria-hidden="true">✕</span></button>
+        </div>
+
         <!-- Locked Session Banner -->
         <div id="lockedSessionCard" class="card locked-card hidden">
           <div class="locked-head">
@@ -193,6 +199,7 @@
             <span class="badge-set mono" id="lockedDateBadge"></span>
           </div>
           <div class="locked-text" data-i18n="locked_desc">Questa giornata è stata salvata e bloccata (sola lettura).</div>
+          <div id="lockedIntensityBox" class="intensity-meter-box hidden"></div>
           <div id="lockedNotesBox" class="locked-notes hidden"></div>
           <div class="form-row-2">
             <button type="button" id="btnStoryFromLocked" class="btn-primary btn-md" data-i18n="create_story_btn">Crea Story 9:16</button>
@@ -396,6 +403,19 @@
               <span data-i18n="sets_unit">serie</span>
             </span>
           </div>
+          <div id="liveIntensityCard" class="intensity-meter-box hidden" role="status" aria-live="polite">
+            <div class="intensity-meter-top">
+              <span class="intensity-meter-label" data-i18n="intensity_label">INTENSITÀ SESSIONE</span>
+              <span class="intensity-meter-val">
+                <span id="liveIntensityPct" class="mono">0%</span>
+                <span id="liveIntensityZone" class="intensity-zone-pill">—</span>
+              </span>
+            </div>
+            <div class="intensity-bar-track" aria-hidden="true">
+              <div id="liveIntensityFill" class="intensity-bar-fill"></div>
+            </div>
+            <div id="liveIntensitySub" class="muted-text mono"></div>
+          </div>
           <div id="todayLogList" class="log-list"></div>
           <button type="button" id="btnStoryFromWorkout" class="btn-ghost-sm full-w hidden">Story 9:16</button>
           <div class="log-actions-row">
@@ -439,7 +459,7 @@
               <div class="streak-icon-box" aria-hidden="true">
                 <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"></path></svg>
               </div>
-              <div class="streak-num mono"><span id="streakCount">0</span> <span class="streak-unit" data-i18n="streak_days">giorni</span></div>
+              <div class="streak-num mono"><span id="streakCount">0</span> <span class="streak-unit" data-i18n="streak_days">giorni</span> <span id="streakFrozenBadge" class="streak-frozen-pill hidden"><span aria-hidden="true">❄</span> <span data-i18n="break_frozen_badge">PAUSA</span></span></div>
             </div>
             <div class="streak-stats">
               <div class="streak-mini">
@@ -457,6 +477,10 @@
             </div>
           </div>
           <div class="streak-sub" data-i18n="streak_sub">Streak intelligente (Allenamenti + Rest Day)</div>
+          <div id="streakBreakRow" class="streak-break-row">
+            <span id="breakActiveNotice" class="streak-break-note hidden" data-i18n="break_active_notice">❄ Pausa attiva — pianifica un allenamento sul calendario per riprendere la streak.</span>
+            <button type="button" id="btnStartBreak" class="btn-ghost-sm" data-i18n="break_start_btn">❄ Avvia Pausa Streak</button>
+          </div>
         </div>
 
         <div id="copyModeBanner" class="copy-banner hidden">
@@ -643,6 +667,15 @@
           </div>
         </div>
 
+        <div class="card chart-card">
+          <div class="chart-head">
+            <h2 class="chart-card-title" data-i18n="chart_intensity_title">Intensità Sessioni (% da RPE)</h2>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="intensityTrendChart" role="img" aria-label="Grafico andamento intensità sessioni"></canvas>
+          </div>
+        </div>
+
         <div id="socialChartCard" class="card chart-card">
           <div class="chart-head">
             <h2 class="chart-card-title">Crescita Social @busa.sw</h2>
@@ -808,6 +841,7 @@
           <span class="section-label" style="color:var(--green);" data-i18n="day_logged_head">ALLENAMENTO REGISTRATO</span>
           <button type="button" id="btnStoryFromDayModal" class="link-btn" data-i18n="create_story_btn">Crea Story 9:16</button>
         </div>
+        <div id="dayIntensityBox" class="intensity-meter-box hidden"></div>
         <div id="dayLoggedList" class="history-list"></div>
       </div>
 
@@ -2050,6 +2084,6 @@
   <!-- Toast Notification (always mounted for reliable screen reader announcements) -->
   <div id="toast" class="toast toast-hidden" role="status" aria-live="polite" aria-atomic="true"></div>
 
-  <script type="module" src="./app.js?v=63"></script>
+  <script type="module" src="./app.js?v=64"></script>
 </body>
 </html>

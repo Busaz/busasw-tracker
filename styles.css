@@ -2334,3 +2334,137 @@ input[type="date"].text-input {
   justify-content: center;
   flex-shrink: 0;
 }
+
+/* ==================== SESSION INTENSITY METER, STREAK FREEZE & SMART HINTS (v64) ==================== */
+.intensity-meter-box {
+  background: var(--inset);
+  border: 1px solid var(--hairline-strong);
+  border-radius: 14px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.intensity-meter-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.intensity-meter-label {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+.intensity-meter-val {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 800;
+}
+.intensity-zone-pill {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  border: 1px solid transparent;
+}
+.intensity-bar-track {
+  width: 100%;
+  height: 7px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-3);
+  overflow: hidden;
+}
+.intensity-bar-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: var(--radius-pill);
+  transition: width 0.25s ease, background-color 0.25s ease;
+}
+.zone-easy .intensity-zone-pill { color: #6EE7B7; background: rgba(16, 185, 129, 0.16); border-color: rgba(16, 185, 129, 0.4); }
+.zone-easy .intensity-bar-fill { background: #10B981; }
+.zone-moderate .intensity-zone-pill { color: #7DD3FC; background: rgba(56, 189, 248, 0.16); border-color: rgba(56, 189, 248, 0.4); }
+.zone-moderate .intensity-bar-fill { background: #38BDF8; }
+.zone-hard .intensity-zone-pill { color: #FDE68A; background: rgba(245, 158, 11, 0.16); border-color: rgba(245, 158, 11, 0.4); }
+.zone-hard .intensity-bar-fill { background: #F59E0B; }
+.zone-peak .intensity-zone-pill { color: #FCA5A5; background: rgba(217, 30, 42, 0.18); border-color: rgba(217, 30, 42, 0.48); }
+.zone-peak .intensity-bar-fill { background: #D91E2A; }
+
+.streak-header-pill.is-frozen {
+  border-color: rgba(56, 189, 248, 0.55);
+  background: rgba(56, 189, 248, 0.14);
+  color: #BAE6FD;
+}
+.streak-frozen-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  color: #BAE6FD;
+}
+.streak-break-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 8px;
+  margin-top: 4px;
+  border-top: 1px solid var(--hairline);
+  flex-wrap: wrap;
+}
+.streak-break-note {
+  font-size: 12px;
+  color: #BAE6FD;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.cal-cell.state-break {
+  background: rgba(56, 189, 248, 0.12);
+  border-color: rgba(56, 189, 248, 0.36);
+  color: #BAE6FD;
+}
+.cal-cell.state-break .cal-day-tag {
+  color: #7DD3FC;
+  font-weight: 800;
+}
+.cal-dot-break {
+  background: #38BDF8;
+}
+
+.coach-hint-banner {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 13px;
+  border-radius: 16px;
+  background: rgba(56, 189, 248, 0.1);
+  border: 1px solid rgba(56, 189, 248, 0.38);
+  color: #E0F2FE;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.coach-hint-banner.is-recovery {
+  background: rgba(245, 158, 11, 0.11);
+  border-color: rgba(245, 158, 11, 0.42);
+  color: #FEF3C7;
+}
+.coach-hint-banner .icon-btn {
+  width: 28px;
+  height: 28px;
+  font-size: 12px;
+  flex-shrink: 0;
+}
